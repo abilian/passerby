@@ -29,7 +29,7 @@ from app.litestar_app.services.stats import (
     AsyncStatsService,
     Overview,
     Summary,
-    resolve_range,
+    choose_range,
 )
 from app.litestar_app.ui import Sidebar  # noqa: TC001 - Dishka
 from app.models import Dismissal, ProjectStar, User
@@ -158,7 +158,7 @@ class DashboardController(Controller):
         )
         tz = ZoneInfo(user.timezone)
         now = stats_service.now  # one clock for the period, the alerts, "live"
-        choice = resolve_range(range_key, tz, now, start, end)
+        choice = await choose_range(db, projects, range_key, tz, now, start, end)
         overview = await stats_service.get_overview(projects, choice.period, tz)
         dismissed = set(
             await db.scalars(

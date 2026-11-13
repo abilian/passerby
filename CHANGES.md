@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **Import** of Matomo's history from a `mysqldump` file, after Umami's: on each site, it stops where Umami's history, or our tracker's, starts. Imported visits are judged on their browser's name too: the headless browsers Matomo counted are left out.
+- **All time**, next to "90 days": from the day of the first visit, imported ones included.
 
 ### Changed
 

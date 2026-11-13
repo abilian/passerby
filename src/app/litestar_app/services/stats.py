@@ -102,8 +102,14 @@ ROLLING_RANGES = {
     "30d": ("Last 30 days", timedelta(days=30)),
     "90d": ("Last 90 days", timedelta(days=90)),
 }
-# Calendar ranges start at a midnight in the viewer's timezone.
-CALENDAR_RANGES = {"today": "Today", "yesterday": "Yesterday", "month": "This month"}
+# Calendar ranges start at a midnight in the viewer's timezone; "all", at
+# the one before the first visit.
+CALENDAR_RANGES = {
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "month": "This month",
+    "all": "All time",
+}
 DEFAULT_RANGE = "30d"
 
 
@@ -142,30 +148,51 @@ def resolve_range(
     now: datetime,
     start: str = "",
     end: str = "",
+    first_visit: datetime | None = None,
 ) -> RangeChoice:
     """The period for a range key (see ROLLING_RANGES, CALENDAR_RANGES), or
     for custom dates (key "custom", inclusive local days). Anything invalid
     falls back to the default range. `now` is the request's (see
-    AsyncStatsService.now): its figures agree with one another."""
+    AsyncStatsService.now): its figures agree with one another. "All time"
+    starts on the day of `first_visit`, today without one."""
     today = now.astimezone(tz).date()
 
     if key in ROLLING_RANGES:
         label, length = ROLLING_RANGES[key]
         return RangeChoice(key, label, Period.last(length, now))
-    if key == "today":
-        today_start = local_midnight(today, tz)
-        return RangeChoice(key, CALENDAR_RANGES[key], Period(today_start, now))
-    if key == "yesterday":
-        yesterday = today - timedelta(days=1)
-        period = Period(local_midnight(yesterday, tz), local_midnight(today, tz))
+    if key in CALENDAR_RANGES:
+        first_day = {
+            "today": today,
+            "yesterday": today - timedelta(days=1),
+            "month": today.replace(day=1),
+            "all": (first_visit or now).astimezone(tz).date(),
+        }[key]
+        end_at = local_midnight(today, tz) if key == "yesterday" else now
+        period = Period(local_midnight(first_day, tz), end_at)
         return RangeChoice(key, CALENDAR_RANGES[key], period)
-    if key == "month":
-        first = today.replace(day=1)
-        month = Period(local_midnight(first, tz), now)
-        return RangeChoice(key, CALENDAR_RANGES[key], month)
     if key == "custom" and (custom := _custom_period(start, end, tz)):
         return RangeChoice(key, f"{start} to {end}", custom)
     return resolve_range(DEFAULT_RANGE, tz, now)
+
+
+async def choose_range(
+    db: AsyncSession,
+    projects: list[Project],
+    key: str,
+    tz: ZoneInfo,
+    now: datetime,
+    start: str = "",
+    end: str = "",
+) -> RangeChoice:
+    """resolve_range for these projects: "All time" starts at their first
+    visit."""
+    first_visit = None
+    if key == "all":
+        ids = [project.id for project in projects]
+        first_visit = await db.scalar(
+            select(func.min(Visit.started_at)).where(Visit.project_id.in_(ids))
+        )
+    return resolve_range(key, tz, now, start, end, first_visit)
 
 
 @dataclass(frozen=True)

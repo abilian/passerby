@@ -17,6 +17,7 @@ from app.litestar_app.services.stats import (
     Period,
     SiteShare,
     Summary,
+    choose_range,
 )
 from app.models import ExcludedReason, Project
 from tests.b_integration.conftest import NOW
@@ -32,6 +33,29 @@ WEEK = Period(NOW - timedelta(days=7), NOW)
 @pytest.fixture
 def stats(db_session: AsyncSession) -> AsyncStatsService:
     return AsyncStatsService(db_session, NOW)
+
+
+async def test_all_time_starts_with_the_first_visit(world, db_session) -> None:
+    lab, other = await world.project("Lab"), await world.project("Other")
+    await world.visit(await world.site(lab), datetime(2019, 3, 5, 23, 30, tzinfo=UTC))
+    await world.visit(await world.site(other), datetime(2018, 1, 1, tzinfo=UTC))
+    paris = ZoneInfo("Europe/Paris")
+
+    choice = await choose_range(db_session, [lab], "all", paris, NOW)
+
+    # March 6 had begun in Paris: its midnight, in UTC.
+    assert choice.period == Period(datetime(2019, 3, 5, 23, tzinfo=UTC), NOW)
+    assert choice.label == "All time"
+    both = await choose_range(db_session, [lab, other], "all", paris, NOW)
+    assert both.period.start.year == 2017  # Paris's January 1, in UTC
+
+
+async def test_all_time_without_visits_is_today(world, db_session) -> None:
+    project = await world.project()
+
+    choice = await choose_range(db_session, [project], "all", ZoneInfo("UTC"), NOW)
+
+    assert choice.period.start == NOW.replace(hour=0, minute=0, second=0, microsecond=0)
 
 
 async def test_headline_figures(world, stats) -> None:

@@ -17,7 +17,7 @@ from app.litestar_app.services.stats import (
     FILTER_NAMES,
     AsyncStatsService,
     Filters,
-    resolve_range,
+    choose_range,
 )
 
 if TYPE_CHECKING:
@@ -103,7 +103,15 @@ async def report_page(
         if chosen != default
     }
     now = stats_service.now
-    choice = resolve_range(query.range_key, tz, now, query.start, query.end)
+    choice = await choose_range(
+        stats_service.session,
+        [project],
+        query.range_key,
+        tz,
+        now,
+        query.start,
+        query.end,
+    )
     return {
         "project": project,
         "filters": filters,

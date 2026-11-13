@@ -24,7 +24,7 @@
 
 {# The period picker: rolling ranges and this month as one control; today, yesterday and
    custom dates in a menu. Reads what routes.projects.range_context provides. #}
-{% set RANGE_BUTTONS = [("24h", "24 h"), ("7d", "7 days"), ("30d", "30 days"), ("90d", "90 days"), ("month", "This month")] %}
+{% set RANGE_BUTTONS = [("24h", "24 h"), ("7d", "7 days"), ("30d", "30 days"), ("90d", "90 days"), ("all", "All time"), ("month", "This month")] %}
 {% macro range_picker() %}
 <div class="ads-segmented" role="group" aria-label="Period">
   {% for key, label in RANGE_BUTTONS %}

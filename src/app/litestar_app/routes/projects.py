@@ -80,7 +80,7 @@ from app.litestar_app.services.icons import (
 )
 from app.litestar_app.services.stats import (
     AsyncStatsService,
-    resolve_range,
+    choose_range,
 )
 from app.litestar_app.ui import Sidebar  # noqa: TC001 - Dishka
 from app.models import (
@@ -318,8 +318,9 @@ async def back_after_reapplying(
 ) -> Redirect:
     """Re-apply the rules to the visits since the period's start, and go back
     to the filtering page, which says how many changed."""
-    choice = resolve_range(
-        data.range, ZoneInfo(user.timezone), utcnow(), data.start, data.end
+    tz = ZoneInfo(user.timezone)
+    choice = await choose_range(
+        db, [project], data.range, tz, utcnow(), data.start, data.end
     )
     changes = await reapply_rules(db, [project], since=choice.period.start)
     params |= {"range": choice.key, "reapplied": str(sum(changes.values()))}
@@ -684,7 +685,10 @@ class ProjectsController(Controller):
         `left_out`, the network just left out (`everywhere`: of every project);
         `spam`, the referrer just added to the spam list."""
         now = stats_service.now
-        choice = resolve_range(range_key, ZoneInfo(user.timezone), now, start, end)
+        tz = ZoneInfo(user.timezone)
+        choice = await choose_range(
+            stats_service.session, [project], range_key, tz, now, start, end
+        )
         report = await stats_service.get_filtering(project, choice.period)
         context = {
             "user": user,
