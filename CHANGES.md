@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Switching between "Pages" and "Entry pages", or "Referrers" and "Campaigns", no longer reloads the page. The address still names the tab, so a reload or a filter keeps it.
 - **Custom periods** cover up to 50 years, not two, so an imported history can be seen whole; beyond two years the chart counts per month. A period that was too long fell back to the last 30 days without saying so.
 
 ### Fixed

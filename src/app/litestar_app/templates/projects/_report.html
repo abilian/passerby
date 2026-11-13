@@ -132,26 +132,27 @@
 <div class="ads-grid ads-col-lg">
   <div class="ads-card">
     <div class="ads-card__head">
-      <nav class="ads-tabs" aria-label="Pages">
-        <a class="ads-tab" href="{{ url_with(pages=None) }}"{{ ' aria-current="true"' | safe if pages == "all" }}>Pages</a>
-        <a class="ads-tab" href="{{ url_with(pages='entry') }}"{{ ' aria-current="true"' | safe if pages == "entry" }}>Entry pages</a>
+      <nav class="ads-tabs" aria-label="Pages" data-aa-tabs="pages">
+        <a class="ads-tab" href="{{ url_with(pages=None) }}" data-aa-tab="tab-pages" aria-controls="tab-pages"{{ ' aria-current="true"' | safe if pages == "all" }}>Pages</a>
+        <a class="ads-tab" href="{{ url_with(pages='entry') }}" data-aa-tab="tab-entry-pages" aria-controls="tab-entry-pages"{{ ' aria-current="true"' | safe if pages == "entry" }}>Entry pages</a>
       </nav>
     </div>
-    <div class="ads-card__body">{{ m.breakdown(stats.entry_pages if pages == "entry" else stats.pages, "page") }}</div>
+    <div class="ads-card__body" id="tab-pages"{{ " hidden" if pages != "all" }}>{{ m.breakdown(stats.pages, "page") }}</div>
+    <div class="ads-card__body" id="tab-entry-pages"{{ " hidden" if pages != "entry" }}>{{ m.breakdown(stats.entry_pages, "page") }}</div>
   </div>
   {% if filters.referrer %}{{ card("Links from " ~ filters.referrer, stats.referrer_urls) }}
   {% else %}
   <div class="ads-card">
     <div class="ads-card__head">
-      <nav class="ads-tabs" aria-label="Sources">
-        <a class="ads-tab" href="{{ url_with(sources=None) }}"{{ ' aria-current="true"' | safe if sources == "referrers" }}>Referrers</a>
-        <a class="ads-tab" href="{{ url_with(sources='campaigns') }}"{{ ' aria-current="true"' | safe if sources == "campaigns" }}>Campaigns</a>
+      <nav class="ads-tabs" aria-label="Sources" data-aa-tabs="sources">
+        <a class="ads-tab" href="{{ url_with(sources=None) }}" data-aa-tab="tab-referrers" aria-controls="tab-referrers"{{ ' aria-current="true"' | safe if sources == "referrers" }}>Referrers</a>
+        <a class="ads-tab" href="{{ url_with(sources='campaigns') }}" data-aa-tab="tab-campaigns" aria-controls="tab-campaigns"{{ ' aria-current="true"' | safe if sources == "campaigns" }}>Campaigns</a>
       </nav>
     </div>
-    <div class="ads-card__body">
-      {% if sources == "campaigns" %}{{ m.breakdown(stats.campaigns) }}
+    <div class="ads-card__body" id="tab-referrers"{{ " hidden" if sources != "referrers" }}>{{ m.breakdown(stats.referrers, "referrer") }}</div>
+    <div class="ads-card__body" id="tab-campaigns"{{ " hidden" if sources != "campaigns" }}>
+      {{ m.breakdown(stats.campaigns) }}
       <p class="ads-help">From the <code>utm_campaign</code> and <code>utm_source</code> of the page each visit started on.</p>
-      {% else %}{{ m.breakdown(stats.referrers, "referrer") }}{% endif %}
     </div>
   </div>
   {% endif %}

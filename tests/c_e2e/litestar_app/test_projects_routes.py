@@ -826,6 +826,7 @@ async def test_the_entry_pages_tab(
         response = await client.get(f"/projects/{project.id}/?range=7d&pages=entry")
 
     assert 'aria-current="true">Entry pages<' in response.text
+    assert '<div class="ads-card__body" id="tab-pages" hidden>' in response.text
     assert ">/landing<" in response.text
     # Other links keep the tab.
     assert 'href="?range=24h&amp;pages=entry"' in response.text
@@ -916,9 +917,11 @@ async def test_the_campaigns_tab(
             f"/projects/{project.id}/?range=7d&sources=campaigns"
         )
 
-    assert "launch (x)" not in referrers.text
+    # Both panels are on the page: switching tabs needs no reload (app.js).
+    assert '<div class="ads-card__body" id="tab-campaigns" hidden>' in referrers.text
+    assert "launch (x)" in referrers.text
     assert 'aria-current="true">Campaigns<' in campaigns.text
-    assert "launch (x)" in campaigns.text
+    assert '<div class="ads-card__body" id="tab-referrers" hidden>' in campaigns.text
 
 
 async def test_search(litestar_app, db_session, owner, owner_cookies) -> None:
