@@ -1,0 +1,85 @@
+"""What a report is narrowed to: a site, a page, a referrer, a country, a
+device, a browser, a system or an event."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, fields
+from typing import TYPE_CHECKING, Any
+
+from sqlalchemy import exists, select
+
+from app.projects.models import Site
+from app.tracking.models import Event, EventType, Visit
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+    from sqlalchemy.sql import ColumnElement
+
+
+@dataclass(frozen=True)
+class Filters:
+    """What a report is narrowed to. Empty fields don't filter.
+
+    Page-level filters (site, page, referrer) keep the matching page views,
+    and the visits that include one. Visitor-level filters (country,
+    device, browser, os, and event: the visits that sent that custom event)
+    keep the matching visits and their page views.
+    """
+
+    site: str = ""
+    page: str = ""
+    referrer: str = ""
+    country: str = ""
+    device: str = ""
+    browser: str = ""
+    os: str = ""
+    event: str = ""
+
+    @classmethod
+    def from_query(cls, params: Mapping[str, str]) -> Filters:
+        return cls(**{name: params.get(name, "") for name in FILTER_NAMES})
+
+    def active(self) -> dict[str, str]:
+        """The filters in use, by query parameter name."""
+        return {name: value for name in FILTER_NAMES if (value := getattr(self, name))}
+
+    def event_conditions(self) -> list[Any]:
+        conditions = []
+        if self.site:
+            site_id = select(Site.id).where(Site.hostname == self.site)
+            conditions.append(Event.site_id == site_id.scalar_subquery())
+        if self.page:
+            conditions.append(Event.path == self.page)
+        if self.referrer:
+            conditions.append(Event.referrer_host == self.referrer)
+        return conditions
+
+    def visit_conditions(self) -> list[Any]:
+        columns = {
+            "country": Visit.country,
+            "device": Visit.device_type,
+            "browser": Visit.browser,
+            "os": Visit.os,
+        }
+        conditions: list[ColumnElement[bool]] = [
+            column == value
+            for name, column in columns.items()
+            if (value := getattr(self, name))
+        ]
+        if self.event:
+            # Correlated, so the visit's own events are looked up by its id.
+            conditions.append(
+                exists().where(
+                    Event.visit_id == Visit.id,
+                    Event.type == EventType.CUSTOM,
+                    Event.name == self.event,
+                )
+            )
+        return conditions
+
+
+FILTER_NAMES = [field.name for field in fields(Filters)]
+
+
+NO_FILTERS = Filters()

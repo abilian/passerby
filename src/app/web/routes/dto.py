@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from app.reporting.stats import (  # noqa: TC001 - Litestar reads it at runtime
+from app.reporting.stats import (  # noqa: TC001 - Litestar reads them at runtime
     Report,
     Summary,
 )

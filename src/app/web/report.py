@@ -13,13 +13,8 @@ from litestar.params import (
 )
 from litestar.response import Redirect
 
-from app.reporting.stats import (
-    FILTER_NAMES,
-    AsyncStatsService,
-    BreakdownTable,
-    Filters,
-    choose_range,
-)
+from app.reporting.filters import FILTER_NAMES, Filters
+from app.reporting.periods import choose_range
 from app.web.forms import (
     RangeKey,
     range_context,
@@ -31,6 +26,7 @@ if TYPE_CHECKING:
     from litestar import Request
 
     from app.projects.models import Project
+    from app.reporting.stats import AsyncStatsService, BreakdownTable
 
 # What the report's chart draws.
 Metric = Literal["visits", "pageviews"]

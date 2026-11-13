@@ -35,7 +35,9 @@ from app.config import get_settings
 from app.db import alembic_config
 from app.filtering.models import ExcludedReason
 from app.projects.models import HostPattern, Project, Site
-from app.reporting.stats import AsyncStatsService, Filters, resolve_range
+from app.reporting.filters import Filters
+from app.reporting.periods import resolve_range
+from app.reporting.stats import AsyncStatsService
 from app.tracking.models import DeviceType, Event, Visit
 
 TZ = ZoneInfo("Europe/Paris")

@@ -24,12 +24,8 @@ from app.reporting.attention import (
     worst,
 )
 from app.reporting.models import Dismissal
-from app.reporting.stats import (
-    AsyncStatsService,
-    Overview,
-    Summary,
-    choose_range,
-)
+from app.reporting.periods import choose_range
+from app.reporting.stats import AsyncStatsService, Overview, Summary
 from app.web.auth.guards import auth_guard
 from app.web.forms import FormBody, RangeKey, range_context
 from app.web.repositories import (  # noqa: TC001 - Dishka

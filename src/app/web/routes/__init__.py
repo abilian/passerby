@@ -7,10 +7,14 @@ from .admin import AdminController
 from .api import ApiController
 from .auth import AuthController
 from .dashboard import DashboardController
+from .filtering import FilteringController
 from .home import HomeController
 from .projects import ProjectsController
+from .reports import ReportsController
 from .share import ShareController
+from .sharing import SharingController
 from .tracker import TrackerController
+from .visits import VisitsController
 
 ROUTE_HANDLERS = [
     HomeController,
@@ -18,6 +22,10 @@ ROUTE_HANDLERS = [
     AuthController,
     DashboardController,
     ProjectsController,
+    ReportsController,
+    VisitsController,
+    FilteringController,
+    SharingController,
     AccountController,
     AdminController,
     ApiController,
@@ -31,8 +39,12 @@ __all__ = [
     "ApiController",
     "AuthController",
     "DashboardController",
+    "FilteringController",
     "HomeController",
     "ProjectsController",
+    "ReportsController",
     "ShareController",
+    "SharingController",
     "TrackerController",
+    "VisitsController",
 ]

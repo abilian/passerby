@@ -19,13 +19,8 @@ from app.projects.models import (
     parse_network_list,
     parse_pattern,
 )
-from app.reporting.stats import (
-    CALENDAR_RANGES,
-    NO_FILTERS,
-    ROLLING_RANGES,
-    Filters,
-    RangeChoice,
-)
+from app.reporting.filters import NO_FILTERS, Filters
+from app.reporting.periods import CALENDAR_RANGES, ROLLING_RANGES, RangeChoice
 from app.web.security import client_key
 
 FormBody = Body(media_type=RequestEncodingType.URL_ENCODED)

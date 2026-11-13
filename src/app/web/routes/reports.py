@@ -1,0 +1,106 @@
+"""A project's report, and its tables in full."""
+
+from __future__ import annotations
+
+from uuid import UUID  # noqa: TC003 - Litestar reads it at runtime
+from zoneinfo import ZoneInfo
+
+from dishka.integrations.litestar import FromDishka, inject
+from litestar import Controller, Request, get
+from litestar.di import NamedDependency  # noqa: TC002 - Litestar reads it
+from litestar.params import FromPath  # noqa: TC002 - Litestar reads it at runtime
+from litestar.response import Redirect, Template
+from sqlalchemy import select
+
+from app.accounts.models import User  # noqa: TC001 - Dishka
+from app.projects.models import (
+    ProjectStar,
+)
+from app.reporting.stats import AsyncStatsService  # noqa: TC001 - Dishka
+from app.web.auth.guards import (
+    auth_guard,
+    get_readable_project,
+)
+from app.web.report import (
+    DETAILS_QUERY,
+    REPORT_QUERY,
+    DetailsQuery,
+    ReportQuery,
+    details_page,
+    report_page,
+)
+from app.web.repositories import (
+    AsyncProjectRepository,  # noqa: TC001 - Dishka
+)
+from app.web.ui import Sidebar  # noqa: TC001 - Dishka
+
+
+class ReportsController(Controller):
+    path = "/projects"
+    guards = [auth_guard]  # noqa: RUF012
+    include_in_schema = False  # pages, not the API: /docs is the API's
+
+    @get("/{project_id:uuid}/", dependencies=REPORT_QUERY)
+    @inject
+    async def report(
+        self,
+        project_id: FromPath[UUID],
+        sidebar: FromDishka[Sidebar],
+        request: Request,
+        user: FromDishka[User],
+        project_repo: FromDishka[AsyncProjectRepository],
+        stats_service: FromDishka[AsyncStatsService],
+        report_query: NamedDependency[ReportQuery],
+    ) -> Template | Redirect:
+        """The project's figures over a range; see `report_page`. Its
+        viewers see it too, without the owner's links."""
+        project = await get_readable_project(project_repo, project_id, user)
+        page = await report_page(
+            request,
+            project,
+            ZoneInfo(user.timezone),
+            stats_service,
+            report_query,
+        )
+        if isinstance(page, Redirect):
+            return page
+        context = {
+            "user": user,
+            "sidebar": sidebar,
+            "read_only": project.owner_id != user.id,
+            "starred": await project_repo.session.scalar(
+                select(ProjectStar.id).where(
+                    ProjectStar.user_id == user.id,
+                    ProjectStar.project_id == project.id,
+                )
+            )
+            is not None,
+            **page,
+        }
+        return Template("projects/report.html", context=context)
+
+    @get("/{project_id:uuid}/details/{table:str}/", dependencies=DETAILS_QUERY)
+    @inject
+    async def details(
+        self,
+        project_id: FromPath[UUID],
+        table: FromPath[str],
+        sidebar: FromDishka[Sidebar],
+        request: Request,
+        user: FromDishka[User],
+        project_repo: FromDishka[AsyncProjectRepository],
+        stats_service: FromDishka[AsyncStatsService],
+        details_query: NamedDependency[DetailsQuery],
+    ) -> Template:
+        """One of the report's tables in full; see `details_page`."""
+        project = await get_readable_project(project_repo, project_id, user)
+        page = await details_page(
+            request,
+            project,
+            ZoneInfo(user.timezone),
+            stats_service,
+            table,
+            details_query,
+        )
+        context = {"user": user, "sidebar": sidebar, **page}
+        return Template("projects/details.html", context=context)

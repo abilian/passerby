@@ -10,15 +10,9 @@ import pytest
 from advanced_alchemy.filters import LimitOffset
 
 from app.filtering.models import ExcludedReason
-from app.reporting.stats import (
-    SPARK_DAYS,
-    AsyncStatsService,
-    Filters,
-    Period,
-    SiteShare,
-    Summary,
-    choose_range,
-)
+from app.reporting.filters import Filters
+from app.reporting.periods import Period, choose_range
+from app.reporting.stats import SPARK_DAYS, AsyncStatsService, SiteShare, Summary
 from app.web.repositories import NEWEST_VISITS_FIRST, AsyncVisitRepository
 from tests.b_integration.conftest import NOW
 

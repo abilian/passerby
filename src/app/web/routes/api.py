@@ -14,13 +14,9 @@ from litestar.params import FromQuery, Parameter
 from app.accounts.models import User  # noqa: TC001 - Dishka
 from app.config import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE
 from app.projects.models import Project  # noqa: TC001 - Dishka
-from app.reporting.stats import (
-    EARLIEST_DAY,
-    MAX_PERIOD,
-    AsyncStatsService,
-    Filters,
-    Period,
-)
+from app.reporting.filters import Filters
+from app.reporting.periods import EARLIEST_DAY, MAX_PERIOD, Period
+from app.reporting.stats import AsyncStatsService  # noqa: TC001 - Dishka
 from app.web.auth.api_auth import api_auth_guard
 from app.web.repositories import (
     NEWEST_EVENTS_FIRST,
