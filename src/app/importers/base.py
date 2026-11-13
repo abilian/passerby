@@ -27,13 +27,6 @@ from typing import TYPE_CHECKING, Any, ClassVar
 
 from sqlalchemy import delete, func, insert, select
 
-from app.litestar_app.ingest import find_project, get_site, kept_referrer
-from app.litestar_app.rules import (
-    InstanceRules,
-    ProjectRules,
-    classify_imported,
-    instance_rules,
-)
 from app.models import (
     DeviceType,
     Event,
@@ -48,6 +41,13 @@ from app.models import (
 )
 from app.models.project import parse_pattern
 from app.models.visit import campaign_query
+from app.web.ingest import find_project, get_site, kept_referrer
+from app.web.rules import (
+    InstanceRules,
+    ProjectRules,
+    classify_imported,
+    instance_rules,
+)
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Iterator

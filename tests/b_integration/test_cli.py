@@ -11,10 +11,10 @@ from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 
 from app import cli
-from app.litestar_app.config import get_settings
+from app.config import get_settings
+from app.db import alembic_config
 from app.models import Project
 from app.models.auth import User, hash_api_token
-from app.schema import alembic_config
 
 if TYPE_CHECKING:
     from collections.abc import Iterator

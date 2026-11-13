@@ -1,0 +1,178 @@
+"""REST API, authenticated by bearer token."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime, timedelta
+from typing import Annotated
+
+from advanced_alchemy.filters import LimitOffset
+from dishka.integrations.litestar import FromDishka, inject
+from litestar import Controller, Request, get
+from litestar.exceptions import ClientException
+from litestar.params import FromQuery, Parameter
+
+from app.config import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE
+from app.models import Project, User  # noqa: TC001 - Dishka
+from app.web.auth.api_auth import api_auth_guard
+from app.web.repositories import (
+    NEWEST_EVENTS_FIRST,
+    NEWEST_VISITS_FIRST,
+    AsyncEventRepository,
+    AsyncProjectRepository,
+    AsyncVisitRepository,
+)
+from app.web.services.stats import (
+    EARLIEST_DAY,
+    MAX_PERIOD,
+    AsyncStatsService,
+    Filters,
+    Period,
+)
+
+from .dto import (
+    EventListResponse,
+    EventRead,
+    Pagination,
+    ProjectListResponse,
+    ProjectRead,
+    ProjectSummary,
+    StatsResponse,
+    UserRead,
+    VisitListResponse,
+    VisitRead,
+)
+
+PageLimit = Annotated[int, Parameter(ge=1, le=MAX_PAGE_SIZE)]
+PageOffset = Annotated[int, Parameter(ge=0)]
+DEFAULT_PERIOD = timedelta(days=30)
+
+
+def _parse_datetime(value: str, field: str) -> datetime | None:
+    """Parse an ISO date or datetime, or None if it was not supplied.
+
+    A value without an offset is taken as UTC: stored timestamps are aware,
+    and comparing or subtracting a naive one raises TypeError.
+    """
+    if not value:
+        return None
+    try:
+        parsed = datetime.fromisoformat(value)
+    except ValueError as e:
+        raise ClientException(
+            detail=f"Invalid {field}: use an ISO date (YYYY-MM-DD) or datetime.",
+            status_code=400,
+        ) from e
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
+
+
+class ApiController(Controller):
+    # The version is in the path: a change that breaks clients gets /api/v2.
+    path = "/api/v1"
+    guards = [api_auth_guard]  # noqa: RUF012
+
+    @get("/projects")
+    @inject
+    async def list_projects(
+        self,
+        user: FromDishka[User],
+        project_repo: FromDishka[AsyncProjectRepository],
+        stats_service: FromDishka[AsyncStatsService],
+    ) -> ProjectListResponse:
+        """The user's projects, with figures for the last 30 days."""
+        projects = await project_repo.get_many(owner_id=user.id)
+        summaries = await stats_service.get_summaries(
+            projects, Period.last(DEFAULT_PERIOD, stats_service.now)
+        )
+        return ProjectListResponse(
+            projects=[
+                ProjectSummary(ProjectRead.from_model(p), summaries[p.id])
+                for p in projects
+            ]
+        )
+
+    @get("/projects/{project_id:uuid}/stats")
+    @inject
+    async def get_stats(
+        self,
+        request: Request,
+        project: FromDishka[Project],
+        stats_service: FromDishka[AsyncStatsService],
+        start: FromQuery[str] = "",
+        end: FromQuery[str] = "",
+    ) -> StatsResponse:
+        """Figures for a period: `start` and `end` are ISO dates or
+        datetimes (UTC unless an offset is given); default: last 30 days.
+        Optional filters, as in the web reports: `site`, `page`,
+        `referrer`, `country`, `device`, `browser`, `os`."""
+        end_at = _parse_datetime(end, "end") or stats_service.now
+        start_at = _parse_datetime(start, "start") or end_at - DEFAULT_PERIOD
+        if start_at >= end_at:
+            raise ClientException(detail="start must be before end", status_code=400)
+        if end_at - start_at > MAX_PERIOD:
+            raise ClientException(
+                detail=f"The period covers at most {MAX_PERIOD.days // 366} years.",
+                status_code=400,
+            )
+        if start_at.date() < EARLIEST_DAY:
+            raise ClientException(
+                detail=f"Nothing before {EARLIEST_DAY.isoformat()}.", status_code=400
+            )
+        period = Period(start_at, end_at)
+        filters = Filters.from_query(request.query_params)
+        stats = await stats_service.get_stats(project, period, filters=filters)
+        return StatsResponse(
+            project=ProjectRead.from_model(project),
+            start=start_at.isoformat(),
+            end=end_at.isoformat(),
+            stats=stats,
+        )
+
+    @get("/projects/{project_id:uuid}/visits")
+    @inject
+    async def list_visits(
+        self,
+        project: FromDishka[Project],
+        visit_repo: FromDishka[AsyncVisitRepository],
+        limit: PageLimit = DEFAULT_PAGE_SIZE,
+        offset: PageOffset = 0,
+    ) -> VisitListResponse:
+        """Visits, most recent first, excluded ones included."""
+        # Ordering is required: LIMIT/OFFSET over an unordered query can
+        # repeat or skip rows between pages.
+        visits, total = await visit_repo.get_many_and_count(
+            LimitOffset(limit=limit, offset=offset),
+            *NEWEST_VISITS_FIRST,
+            project_id=project.id,
+        )
+        return VisitListResponse(
+            project_id=str(project.id),
+            visits=[VisitRead.from_model(v) for v in visits],
+            pagination=Pagination.build(limit, offset, total),
+        )
+
+    @get("/projects/{project_id:uuid}/events")
+    @inject
+    async def list_events(
+        self,
+        project: FromDishka[Project],
+        event_repo: FromDishka[AsyncEventRepository],
+        limit: PageLimit = DEFAULT_PAGE_SIZE,
+        offset: PageOffset = 0,
+    ) -> EventListResponse:
+        """Events, most recent first."""
+        events, total = await event_repo.get_many_and_count(
+            LimitOffset(limit=limit, offset=offset),
+            *NEWEST_EVENTS_FIRST,
+            project_id=project.id,
+        )
+        return EventListResponse(
+            project_id=str(project.id),
+            events=[EventRead.from_model(e) for e in events],
+            pagination=Pagination.build(limit, offset, total),
+        )
+
+    @get("/me")
+    @inject
+    async def get_current_user(self, user: FromDishka[User]) -> UserRead:
+        """The authenticated user."""
+        return UserRead.from_model(user)

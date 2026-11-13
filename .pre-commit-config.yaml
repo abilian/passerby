@@ -1,6 +1,6 @@
 # The design system's files are written by `abilian-ds sync` and checked against the
 # package by `abilian-ds lint`: they stay byte for byte as shipped.
-exclude: ^src/app/litestar_app/(static|templates)/ads/
+exclude: ^src/app/web/(static|templates)/ads/
 
 repos:
 

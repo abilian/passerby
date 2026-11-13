@@ -15,24 +15,23 @@ from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
+from app.config import get_settings
+from app.db import schema_is_current, utcnow
 from app.importers.base import DumpError
 from app.importers.matomo import MatomoImporter
 from app.importers.umami import UmamiImporter
-from app.litestar_app.config import get_settings
-from app.litestar_app.reapply import reapply_rules
-from app.litestar_app.retention import purge
-from app.litestar_app.services.geoip import (
+from app.models import ExcludedReason, Project
+from app.models.auth import User, normalize_email
+from app.web.reapply import reapply_rules
+from app.web.retention import purge
+from app.web.services.geoip import (
     KINDS,
     GeoIPUpdateError,
     needs_update,
     update_database,
 )
-from app.litestar_app.services.icons import IconFetcher, icon_client
-from app.litestar_app.users import UserError, create_user, generated_password
-from app.models import ExcludedReason, Project
-from app.models.auth import User, normalize_email
-from app.schema import schema_is_current
-from app.utils import utcnow
+from app.web.services.icons import IconFetcher, icon_client
+from app.web.users import UserError, create_user, generated_password
 
 if TYPE_CHECKING:
     from collections import Counter

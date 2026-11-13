@@ -17,7 +17,7 @@ from argon2.exceptions import (
 from sqlalchemy import CheckConstraint, String
 from sqlalchemy.orm import Mapped, mapped_column, validates
 
-from app.utils import utcnow
+from app.db import utcnow
 
 # Argon2id with the library's RFC 9106 defaults.
 _hasher = PasswordHasher()

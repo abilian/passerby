@@ -6,8 +6,8 @@ from typing import TYPE_CHECKING
 
 from alembic import command
 
-from app.litestar_app.config import get_settings
-from app.schema import alembic_config
+from app.config import get_settings
+from app.db import alembic_config
 
 if TYPE_CHECKING:
     from pathlib import Path

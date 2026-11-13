@@ -12,7 +12,7 @@ from sqlalchemy import pool
 from sqlalchemy.ext.asyncio import create_async_engine
 
 import app.models  # noqa: F401 - registers the tables
-from app.litestar_app.config import get_settings
+from app.config import get_settings
 
 if TYPE_CHECKING:
     from sqlalchemy.engine import Connection

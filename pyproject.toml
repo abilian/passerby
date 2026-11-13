@@ -128,14 +128,14 @@ name = "c_e2e"
 root = "tests/c_e2e"
 label = "e2e"
 # E2E tests drive the app over HTTP; models are only reached through it.
-expects = ["litestar_app"]
+expects = ["web"]
 
 [tool.abilian-ds]
 # `abilian-ds sync` writes ADS's files here; `abilian-ds lint` checks them and the markup.
-theme = "src/app/litestar_app/static/ads"
-components = "src/app/litestar_app/templates/ads"
-templates = ["src/app/litestar_app/templates", "mockups/templates"]
+theme = "src/app/web/static/ads"
+components = "src/app/web/templates/ads"
+templates = ["src/app/web/templates", "mockups/templates"]
 stylesheet = [
-    "src/app/litestar_app/static/ads/ads.css",
-    "src/app/litestar_app/static/theme.css",
+    "src/app/web/static/ads/ads.css",
+    "src/app/web/static/theme.css",
 ]

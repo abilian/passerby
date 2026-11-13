@@ -30,11 +30,11 @@ from sqlalchemy import Connection, Engine, Table, create_engine, event, func, se
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.orm import Session
 
-from app.litestar_app.config import get_settings
-from app.litestar_app.services.stats import AsyncStatsService, Filters, resolve_range
+from app.config import get_settings
+from app.db import alembic_config
 from app.models import HostPattern, Project, Site, User
 from app.models.visit import DeviceType, Event, ExcludedReason, Visit
-from app.schema import alembic_config
+from app.web.services.stats import AsyncStatsService, Filters, resolve_range
 
 TZ = ZoneInfo("Europe/Paris")
 BATCH = 5000

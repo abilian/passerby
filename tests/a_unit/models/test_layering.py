@@ -13,6 +13,6 @@ def test_models_do_not_import_the_web_layer() -> None:
     (
         archrule("Models must not import the web layer")
         .match("app.models*")
-        .should_not_import("app.litestar_app*")
+        .should_not_import("app.web*")
         .check("app")
     )

@@ -13,7 +13,7 @@ MAX_STORE_KEY = 255
 
 
 class StoreEntry(UUIDAuditBase):
-    """A value of the app's key-value store (`litestar_app.stores`): the
+    """A value of the app's key-value store (`web.stores`): the
     rate limits' counts, which every worker must see. Expired entries are
     deleted by the daily purge."""
 

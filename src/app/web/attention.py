@@ -1,0 +1,110 @@
+"""What needs a look: the problems the overview lists first.
+
+Each rule reads a project's figures from `AsyncStatsService.get_overview`.
+The thresholds are guesses to tune with use, not settings.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from typing import TYPE_CHECKING, Literal
+
+from app.web.ui import num, when
+
+if TYPE_CHECKING:
+    from app.web.services.stats import Overview
+
+Tone = Literal["danger", "warning", "info"]
+Kind = Literal["silence", "drop", "surge"]
+
+# A project with no counted visit for this long has probably lost its tracker.
+# Past the second limit it isn't news any more: the project is abandoned, and
+# wants archiving rather than a warning every day.
+SILENCE = timedelta(days=2)
+SILENCE_FORGOTTEN = timedelta(days=30)
+# Traffic down by at least this share, from at least this many visits.
+DROP_PCT = 50
+DROP_MIN_VISITS = 20
+# Visits left out (bots, hosting networks, spam, blocked countries): up by at
+# least this much on the period before, and at least this many. A share of
+# visits left out says nothing: most sites get as many bots as people.
+SURGE_UP_PCT = 100
+SURGE_MIN_VISITS = 20
+# How long "Dismiss all" hides the problems it dismissed. One still there
+# after that shows again.
+DISMISS_FOR = timedelta(days=7)
+
+
+@dataclass(frozen=True)
+class Problem:
+    kind: Kind
+    tone: Tone
+    title: str
+    detail: str
+
+    def key(self, project_id: object) -> str:
+        """What a dismissal of this problem records."""
+        return f"{project_id}:{self.kind}"
+
+
+def project_problems(figures: Overview, now: datetime, tz: str) -> list[Problem]:
+    """A project's problems, the most serious first."""
+    problems = []
+    last_seen = figures.last_seen
+    silent = False
+    if last_seen is not None and SILENCE <= now - last_seen < SILENCE_FORGOTTEN:
+        silent = True
+        days = (now - last_seen).days
+        problems.append(
+            Problem(
+                "silence",
+                "danger",
+                f"No traffic for {days} days",
+                f"Tracker removed or broken? Last visit {when(last_seen, tz)}",
+            )
+        )
+
+    visits, before = figures.visits, figures.previous.visits
+    if (
+        not silent
+        and before >= DROP_MIN_VISITS
+        and visits * 100 <= before * (100 - DROP_PCT)
+    ):
+        drop = round((before - visits) * 100 / before)
+        problems.append(
+            Problem(
+                "drop",
+                "warning",
+                f"Traffic down {drop}%",
+                f"{num(visits)} visits, against {num(before)} in the period before",
+            )
+        )
+
+    excluded, excluded_before = figures.excluded, figures.prev_excluded
+    if excluded >= SURGE_MIN_VISITS and excluded * 100 >= excluded_before * (
+        100 + SURGE_UP_PCT
+    ):
+        if excluded_before:
+            rise = round((excluded - excluded_before) * 100 / excluded_before)
+            title = f"Left out up {rise}%"
+            compared = f"against {num(excluded_before)} in the period before"
+        else:
+            title, compared = "Visits left out", "none in the period before"
+        detail = f"{num(excluded)} visits left out, {compared}"
+        if network := figures.top_excluded_network:
+            asn, org, _ = network
+            detail += f"; mostly AS{asn} ({org})" if org else f"; mostly AS{asn}"
+        problems.append(Problem("surge", "info", title, detail))
+    return problems
+
+
+def unclaimed_key(hostname: str) -> str:
+    """What a dismissal of an unclaimed hostname records."""
+    return f"unclaimed:{hostname}"
+
+
+def worst(problems: list[Problem]) -> int:
+    """For sorting: 0 for a danger, 1 for a warning, 2 for anything else."""
+    tones = {problem.tone for problem in problems}
+    return 0 if "danger" in tones else 1 if "warning" in tones else 2

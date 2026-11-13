@@ -14,9 +14,9 @@ from advanced_alchemy.base import UUIDAuditBase
 from sqlalchemy import ForeignKey, LargeBinary, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.utils import utcnow
+from app.db import string_enum, utcnow
 
-from .utils import parse_network_list, string_enum
+from .utils import parse_network_list
 
 if TYPE_CHECKING:
     from ipaddress import IPv4Network, IPv6Network

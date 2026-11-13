@@ -1,0 +1,102 @@
+"""Shared reports: a project's report, read-only, for whoever holds one of
+its share links. No account, no session: the link is the key."""
+
+from __future__ import annotations
+
+from zoneinfo import ZoneInfo
+
+from dishka.integrations.litestar import FromDishka, inject
+from litestar import Controller, Request, get
+from litestar.di import NamedDependency  # noqa: TC002 - Litestar reads it
+from litestar.exceptions import NotFoundException
+from litestar.params import (  # noqa: TC002 - Litestar reads them at runtime
+    FromPath,
+)
+from litestar.response import Redirect, Template
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession  # noqa: TC002 - Dishka
+
+from app.models import Project, ShareLink, User
+from app.web.report import (
+    DETAILS_QUERY,
+    REPORT_QUERY,
+    DetailsQuery,
+    ReportQuery,
+    details_page,
+    report_page,
+)
+from app.web.services.stats import AsyncStatsService  # noqa: TC001 - Dishka
+
+# The token is in the URL: search engines must not list a page someone
+# pasted somewhere. (Links to other sites don't pass it on as a Referer:
+# every page's Referrer-Policy is same-origin, see security.py.)
+PRIVATE_PAGE = {"X-Robots-Tag": "noindex"}
+
+
+async def shared_project(db: AsyncSession, token: str) -> Project:
+    """The project a share link opens. A revoked or mistyped link is a
+    plain "not found"."""
+    project = await db.scalar(
+        select(Project).join(ShareLink).where(ShareLink.token == token)
+    )
+    if project is None:
+        raise NotFoundException(detail="No such link")
+    return project
+
+
+class ShareController(Controller):
+    path = "/share"
+    include_in_schema = False
+
+    @get("/{token:str}/", dependencies=REPORT_QUERY)
+    @inject
+    async def report(
+        self,
+        token: FromPath[str],
+        request: Request,
+        db: FromDishka[AsyncSession],
+        stats_service: FromDishka[AsyncStatsService],
+        report_query: NamedDependency[ReportQuery],
+    ) -> Template | Redirect:
+        """The report a share link opens, in its owner's timezone. A revoked
+        or mistyped link is a plain "not found"."""
+        project = await shared_project(db, token)
+        owner = await db.get_one(User, project.owner_id)
+        page = await report_page(
+            request,
+            project,
+            ZoneInfo(owner.timezone),
+            stats_service,
+            report_query,
+        )
+        if isinstance(page, Redirect):
+            return page
+        return Template(
+            "share/report.html",
+            context={"read_only": True, **page},
+            headers=PRIVATE_PAGE,
+        )
+
+    @get("/{token:str}/details/{table:str}/", dependencies=DETAILS_QUERY)
+    @inject
+    async def details(
+        self,
+        token: FromPath[str],
+        table: FromPath[str],
+        request: Request,
+        db: FromDishka[AsyncSession],
+        stats_service: FromDishka[AsyncStatsService],
+        details_query: NamedDependency[DetailsQuery],
+    ) -> Template:
+        """One of the shared report's tables in full."""
+        project = await shared_project(db, token)
+        owner = await db.get_one(User, project.owner_id)
+        page = await details_page(
+            request,
+            project,
+            ZoneInfo(owner.timezone),
+            stats_service,
+            table,
+            details_query,
+        )
+        return Template("share/details.html", context=page, headers=PRIVATE_PAGE)

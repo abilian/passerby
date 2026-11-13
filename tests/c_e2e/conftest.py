@@ -24,12 +24,8 @@ from dishka import provide
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
-# Import models to ensure they're registered with Base
-from app.litestar_app.auth.session import SessionManager
-from app.litestar_app.config import Settings
-from app.litestar_app.di import CoreProvider, get_providers
-from app.litestar_app.main import create_app
-from app.litestar_app.services.icons import IconFetcher, icon_client
+from app.config import Settings
+from app.db import utcnow
 from app.models import (
     Event,
     ExcludedReason,
@@ -39,7 +35,12 @@ from app.models import (
     User,
     Visit,
 )
-from app.utils import utcnow
+
+# Import models to ensure they're registered with Base
+from app.web.auth.session import SessionManager
+from app.web.di import CoreProvider, get_providers
+from app.web.main import create_app
+from app.web.services.icons import IconFetcher, icon_client
 
 if TYPE_CHECKING:
     from litestar import Litestar

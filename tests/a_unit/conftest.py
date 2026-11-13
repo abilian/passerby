@@ -11,8 +11,8 @@ from __future__ import annotations
 
 import pytest
 
-from app.litestar_app.auth.session import SessionManager
-from app.litestar_app.config import Settings
+from app.config import Settings
+from app.web.auth.session import SessionManager
 
 
 class UnitTestSettings(Settings):

@@ -12,9 +12,7 @@ from advanced_alchemy.base import UUIDAuditBase
 from sqlalchemy import ForeignKey, Index, String
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.utils import utcnow
-
-from .utils import string_enum
+from app.db import string_enum, utcnow
 
 
 class ExcludedReason(enum.StrEnum):

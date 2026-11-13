@@ -17,8 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 import app.models  # noqa: F401 - registers the tables
-from app.litestar_app.config import Settings, get_settings
-from app.litestar_app.main import create_app
+from app.config import Settings, get_settings
 from app.models import (
     Event,
     EventType,
@@ -28,6 +27,7 @@ from app.models import (
     User,
     Visit,
 )
+from app.web.main import create_app
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Iterator

@@ -9,9 +9,9 @@ from alembic import command
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
-from app.litestar_app.config import get_settings
+from app.config import get_settings
+from app.db import alembic_config
 from app.models import HostPattern, Project, User
-from app.schema import alembic_config
 
 ADMIN_EMAIL = "admin@example.com"
 ADMIN_PASSWORD = "admin123"  # noqa: S105 - dev-only fixture, never used in prod
