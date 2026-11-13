@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections import Counter
 from dataclasses import dataclass, field, fields
 from datetime import UTC, date, datetime, time, timedelta
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal
 from urllib.parse import parse_qs
 from zoneinfo import ZoneInfo
 
@@ -46,11 +46,16 @@ SPARK_DAYS = 30
 # A visit's page views happen within this long of its start (the daily salt
 # ends native visits at midnight UTC). Bounds the filters' subqueries.
 MAX_VISIT_LENGTH = timedelta(days=1)
-# Ranges up to this long are charted by hour, longer ones by day.
+# Ranges up to this long are charted by hour, up to the next by day, longer
+# ones by month.
 HOURLY_CHART_MAX = timedelta(days=2)
-# The longest period a report or an API call covers: beyond, one request
-# would aggregate the whole table.
-MAX_PERIOD = timedelta(days=2 * 366)
+DAILY_CHART_MAX = timedelta(days=2 * 366)
+ChartUnit = Literal["hour", "day", "month"]
+# The longest period a report or an API call covers: all of a history
+# imported from older tools, and the period before it still in the calendar.
+# ponytail: a report reads every row of its period, a dozen times: 12 s on
+# SQLite for 200k events. Daily rollups if long periods get used often.
+MAX_PERIOD = timedelta(days=50 * 366)
 # Counts are made per slot of this length, in UTC: every timezone's offset
 # is a whole number of them, so local days are exact.
 SLOT_MINUTES = 15
@@ -82,8 +87,12 @@ class Period:
         return Period(self.previous.start, self.end)
 
     @property
-    def is_hourly(self) -> bool:
-        return self.end - self.start <= HOURLY_CHART_MAX
+    def unit(self) -> ChartUnit:
+        """What the chart counts per: hour, day or month."""
+        length = self.end - self.start
+        if length <= HOURLY_CHART_MAX:
+            return "hour"
+        return "day" if length <= DAILY_CHART_MAX else "month"
 
 
 # Rolling ranges end now and don't depend on any timezone.
@@ -582,7 +591,7 @@ class AsyncStatsService:
         days = time_buckets(spark_period, tz)
         spark = {}
         for pid in ids:
-            daily = regroup(hourly[pid], tz, hourly=False)
+            daily = regroup(hourly[pid], tz, "day")
             spark[pid] = tuple(daily.get(day, 0) for day in days)
         return spark
 
@@ -989,10 +998,10 @@ class AsyncStatsService:
         )
 
         buckets = time_buckets(period, tz)
-        by_bucket_visits = regroup(visits, tz, hourly=period.is_hourly)
-        by_bucket_pageviews = regroup(pageviews, tz, hourly=period.is_hourly)
+        by_bucket_visits = regroup(visits, tz, period.unit)
+        by_bucket_pageviews = regroup(pageviews, tz, period.unit)
         return {
-            "granularity": "hour" if period.is_hourly else "day",
+            "granularity": period.unit,
             # Hours are UTC instants, shown in local time.
             "labels": [
                 (b.astimezone(tz) if isinstance(b, datetime) else b).isoformat()
@@ -1031,23 +1040,32 @@ def _as_utc(value: datetime | str) -> datetime:
     return value.replace(tzinfo=UTC)
 
 
+def _bucket(day: date, unit: ChartUnit) -> date:
+    """A local day's bucket: itself, or its month's first day."""
+    return day.replace(day=1) if unit == "month" else day
+
+
 def regroup(
-    counts: dict[datetime, int], tz: ZoneInfo, *, hourly: bool
+    counts: dict[datetime, int], tz: ZoneInfo, unit: ChartUnit
 ) -> dict[datetime | date, int]:
-    """Sum counts per UTC slot into UTC hours, or local days. Hours stay UTC
-    instants: when the clocks go back, the two local 02:00 hours compare
-    equal, and would merge."""
+    """Sum counts per UTC slot into UTC hours, local days or local months.
+    Hours stay UTC instants: when the clocks go back, the two local 02:00
+    hours compare equal, and would merge."""
     result: dict[datetime | date, int] = {}
     for slot, count in counts.items():
-        key = slot.replace(minute=0) if hourly else slot.astimezone(tz).date()
+        key = (
+            slot.replace(minute=0)
+            if unit == "hour"
+            else _bucket(slot.astimezone(tz).date(), unit)
+        )
         result[key] = result.get(key, 0) + count
     return result
 
 
 def time_buckets(period: Period, tz: ZoneInfo) -> list[datetime | date]:
-    """Every local hour, or every local day, the period touches."""
+    """Every local hour, day or month the period touches."""
     last = period.end - timedelta(microseconds=1)
-    if period.is_hourly:  # UTC hours, as regroup keys them
+    if period.unit == "hour":  # UTC hours, as regroup keys them
         hour = period.start.astimezone(UTC).replace(minute=0, second=0, microsecond=0)
         hours: list[datetime | date] = []
         while hour <= last:
@@ -1055,8 +1073,8 @@ def time_buckets(period: Period, tz: ZoneInfo) -> list[datetime | date]:
             hour += timedelta(hours=1)
         return hours
     day, last_day = period.start.astimezone(tz).date(), last.astimezone(tz).date()
-    days: list[datetime | date] = []
+    buckets: dict[datetime | date, None] = {}  # ordered, without repeats
     while day <= last_day:
-        days.append(day)
+        buckets[_bucket(day, period.unit)] = None
         day += timedelta(days=1)
-    return days
+    return list(buckets)

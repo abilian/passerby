@@ -16,6 +16,7 @@ from app.litestar_app.ui import (
     asset,
     change,
     chart,
+    chart_ticks,
     country_name,
     duration,
     flag,
@@ -208,3 +209,12 @@ def test_static_urls_change_with_the_files() -> None:
 
     assert re.fullmatch(r"/static/theme\.css\?v=[0-9a-f]{12}", url)
     assert str(Asset("theme.css")) == url
+
+
+def test_month_ticks() -> None:
+    months = [
+        f"{year}-{month:02}-01" for year in (2025, 2026) for month in range(1, 13)
+    ]
+    assert chart_ticks(months[:-1], "month", live=True) == [
+        "Jan 2025", "Aug 2025", "Apr 2026", "This month (so far)",
+    ]  # fmt: skip

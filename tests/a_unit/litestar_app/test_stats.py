@@ -32,9 +32,11 @@ class TestPeriod:
         now = utc(2026, 6, 17, 12)
         assert Period.last(timedelta(days=1), now) == Period(utc(2026, 6, 16, 12), now)
 
-    def test_granularity(self) -> None:
-        assert Period.last(timedelta(days=2), utc(2026, 6, 17)).is_hourly
-        assert not Period.last(timedelta(days=3), utc(2026, 6, 17)).is_hourly
+    @pytest.mark.parametrize(
+        ("days", "unit"), [(2, "hour"), (3, "day"), (732, "day"), (733, "month")]
+    )
+    def test_unit(self, days: int, unit: str) -> None:
+        assert Period.last(timedelta(days=days), utc(2026, 6, 17)).unit == unit
 
 
 class TestRegroup:
@@ -42,11 +44,11 @@ class TestRegroup:
 
     def test_days_follow_the_viewer_timezone(self) -> None:
         # 22:00 UTC is midnight in Paris (UTC+2 in June): the next day.
-        assert regroup(self.COUNTS, PARIS, hourly=False) == {
+        assert regroup(self.COUNTS, PARIS, "day") == {
             date(2026, 6, 15): 1,
             date(2026, 6, 16): 6,
         }
-        assert regroup(self.COUNTS, ZoneInfo("UTC"), hourly=False) == {
+        assert regroup(self.COUNTS, ZoneInfo("UTC"), "day") == {
             date(2026, 6, 15): 3,
             date(2026, 6, 16): 4,
         }
@@ -54,13 +56,13 @@ class TestRegroup:
     def test_days_in_a_half_hour_zone(self) -> None:
         """Kolkata is UTC+5:30: 18:30 UTC is midnight, the next day."""
         counts = {utc(2026, 11, 1, 18, 15): 1, utc(2026, 11, 1, 18, 30): 2}
-        assert regroup(counts, KOLKATA, hourly=False) == {
+        assert regroup(counts, KOLKATA, "day") == {
             date(2026, 11, 1): 1,
             date(2026, 11, 2): 2,
         }
 
     def test_hours_keep_half_hour_offsets(self) -> None:
-        result = regroup({utc(2026, 6, 15, 0): 5}, KOLKATA, hourly=True)
+        result = regroup({utc(2026, 6, 15, 0): 5}, KOLKATA, "hour")
         assert result == {datetime(2026, 6, 15, 5, 30, tzinfo=KOLKATA): 5}
 
 
@@ -74,11 +76,20 @@ class TestTimeBuckets:
             date(2026, 6, 18),
         ]
 
+    def test_months_over_years(self) -> None:
+        period = Period(utc(2023, 12, 31, 23), utc(2026, 6, 17))
+        buckets = time_buckets(period, PARIS)
+        assert (len(buckets), buckets[0], buckets[-1]) == (
+            30, date(2024, 1, 1), date(2026, 6, 1),
+        )  # fmt: skip
+        counts = {utc(2023, 12, 31, 23): 2, utc(2024, 1, 31, 12): 3}
+        assert regroup(counts, PARIS, "month") == {date(2024, 1, 1): 5}
+
     def test_hours_match_regrouped_keys(self) -> None:
         period = Period(utc(2026, 6, 15, 0, 20), utc(2026, 6, 15, 3))
         buckets = time_buckets(period, KOLKATA)
         assert len(buckets) == 3
-        regrouped = regroup({utc(2026, 6, 15, 1): 1}, KOLKATA, hourly=True)
+        regrouped = regroup({utc(2026, 6, 15, 1): 1}, KOLKATA, "hour")
         assert set(regrouped) <= set(buckets)
 
     def test_dst_change_has_no_gap(self) -> None:
@@ -93,7 +104,7 @@ class TestTimeBuckets:
         counts = {utc(2026, 10, 25, 0): 3, utc(2026, 10, 25, 1): 5}
 
         buckets = time_buckets(period, PARIS)
-        regrouped = regroup(counts, PARIS, hourly=True)
+        regrouped = regroup(counts, PARIS, "hour")
 
         assert [b.astimezone(PARIS).hour for b in buckets] == [2, 2]
         assert [regrouped[b] for b in buckets] == [3, 5]
@@ -167,9 +178,9 @@ def test_campaign_name(query: str, name: str) -> None:
 class TestCustomRange:
     NOW = utc(2026, 6, 15, 3, 0)
 
-    def test_two_years_at_most(self) -> None:
-        within = resolve_range("custom", PARIS, self.NOW, "2024-07-01", "2026-06-15")
-        beyond = resolve_range("custom", PARIS, self.NOW, "2023-01-01", "2026-06-15")
+    def test_fifty_years_at_most(self) -> None:
+        within = resolve_range("custom", PARIS, self.NOW, "2012-11-01", "2026-06-15")
+        beyond = resolve_range("custom", PARIS, self.NOW, "1991-01-01", "2042-01-01")
         assert within.key == "custom"
         assert beyond.key == "30d"  # the default
 

@@ -319,6 +319,10 @@ def chart(
     )
 
 
+# The chart's last tick when the period runs to now, by unit.
+LIVE_TICKS = {"hour": "Now", "day": "Today (so far)", "month": "This month (so far)"}
+
+
 def chart_ticks(buckets: list[str], unit: str, *, live: bool) -> list[str]:
     """Four dates (or hours) under the chart, evenly spaced, from the chart's
     ISO bucket labels; the last says it's still going when the period runs
@@ -329,11 +333,13 @@ def chart_ticks(buckets: list[str], unit: str, *, live: bool) -> list[str]:
 
     def label(iso: str) -> str:
         moment = datetime.fromisoformat(iso)
-        return f"{moment:%H:%M}" if unit == "hour" else f"{moment.day} {moment:%b}"
+        if unit == "hour":
+            return f"{moment:%H:%M}"
+        return f"{moment:%b %Y}" if unit == "month" else f"{moment.day} {moment:%b}"
 
     ticks = [label(buckets[i]) for i in picks]
     if live:
-        ticks[-1] = "Now" if unit == "hour" else "Today (so far)"
+        ticks[-1] = LIVE_TICKS[unit]
     return ticks
 
 

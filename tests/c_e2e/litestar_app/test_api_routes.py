@@ -274,14 +274,14 @@ async def test_a_refused_parameter_is_named(
 
 
 @pytest.mark.anyio
-async def test_at_most_two_years_a_call(
+async def test_at_most_fifty_years_a_call(
     litestar_app, api_user_token, api_project
 ) -> None:
     async with AsyncTestClient(app=litestar_app) as client:
         response = await client.get(
-            f"/api/v1/projects/{api_project.id}/stats?start=2001-01-01&end=2026-01-01",
+            f"/api/v1/projects/{api_project.id}/stats?start=1991-01-01&end=2042-01-01",
             headers={"Authorization": f"Bearer {api_user_token}"},
         )
 
     assert response.status_code == 400
-    assert "two years" in response.json()["detail"]
+    assert "50 years" in response.json()["detail"]

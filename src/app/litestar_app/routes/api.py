@@ -110,7 +110,7 @@ class ApiController(Controller):
             raise ClientException(detail="start must be before end", status_code=400)
         if end_at - start_at > MAX_PERIOD:
             raise ClientException(
-                detail="The period covers at most two years: ask for several.",
+                detail=f"The period covers at most {MAX_PERIOD.days // 366} years.",
                 status_code=400,
             )
         if start_at.date() < EARLIEST_DAY:

@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Import** of Matomo's history from a `mysqldump` file, after Umami's: on each site, it stops where Umami's history, or our tracker's, starts. Imported visits are judged on their browser's name too: the headless browsers Matomo counted are left out.
 
+### Changed
+
+- **Custom periods** cover up to 50 years, not two, so an imported history can be seen whole; beyond two years the chart counts per month. A period that was too long fell back to the last 30 days without saying so.
+
 ### Fixed
 
 - A hit, a form or a favicon with an address that isn't one, such as `http://[x`, made the request fail; it now counts as invalid.
