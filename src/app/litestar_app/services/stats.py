@@ -39,6 +39,20 @@ if TYPE_CHECKING:
 
 UTC_ZONE = ZoneInfo("UTC")
 RESULTS_LIMIT = 10
+# Rows on a page of a table's details.
+BREAKDOWN_PAGE = 100
+# The report's tables that have a page of details.
+BreakdownTable = Literal[
+    "pages",
+    "entry-pages",
+    "referrers",
+    "campaigns",
+    "sites",
+    "countries",
+    "browsers",
+    "systems",
+    "devices",
+]
 SECONDS_PER_DAY = 86400.0
 ONLINE_WINDOW = timedelta(minutes=5)
 # The overview's sparklines: visits per day over this many days.
@@ -111,6 +125,17 @@ CALENDAR_RANGES = {
     "all": "All time",
 }
 DEFAULT_RANGE = "30d"
+
+
+@dataclass(frozen=True)
+class Breakdown:
+    """A page of one of the report's tables, in full: rows of {value,
+    count, previous}, the total of all the table's rows, and whether more
+    rows follow."""
+
+    rows: list[dict[str, Any]]
+    total: int
+    more: bool
 
 
 @dataclass(frozen=True)
@@ -367,6 +392,21 @@ class Overview(Summary):
     sites: tuple[SiteShare, ...] = ()
 
 
+# What the report's tables count: page views per value of a page view's
+# column, or visits per value of a visit's.
+EVENT_COLUMNS: dict[str, Any] = {
+    "pages": Event.path,
+    "referrers": Event.referrer_host,
+    "sites": Site.hostname,
+}
+VISIT_COLUMNS: dict[str, Any] = {
+    "countries": Visit.country,
+    "browsers": Visit.browser,
+    "systems": Visit.os,
+    "devices": Visit.device_type,
+}
+
+
 class AsyncStatsService:
     """A request's figures. `now` is read once, when the request starts, so
     that its figures agree with one another (and tests can fix it)."""
@@ -396,34 +436,35 @@ class AsyncStatsService:
                 select(func.count(Visit.id)), period, project, filters, excluded=True
             )
         )
-        referrer = Event.referrer_host
         # The previous period's visits, drawn under this period's as a ghost line.
         previous_chart = await self._chart(project, period.previous, tz, filters)
+
+        async def top(table: BreakdownTable) -> list[dict[str, Any]]:
+            return await self._top(self._counts(table, project, period, filters))
+
+        counts = await self._campaign_counts(project, period, filters)
         return Report(
             **vars(current),
             compare=previous,
             currently_online=online,
             excluded=excluded,
-            pages=await self._event_table(Event.path, project, period, filters),
-            entry_pages=await self._entry_pages(project, period, filters),
-            campaigns=await self._campaigns(project, period, filters),
-            referrers=await self._event_table(
-                referrer, project, period, filters, referrer != ""
-            ),
-            referrer_urls=await self._event_table(
-                Event.referrer, project, period, filters, Event.referrer != ""
+            pages=await top("pages"),
+            entry_pages=await top("entry-pages"),
+            campaigns=[
+                {"value": name, "count": count}
+                for name, count in _most_frequent(counts)[:RESULTS_LIMIT]
+            ],
+            referrers=await top("referrers"),
+            referrer_urls=await self._top(
+                self._event_counts(Event.referrer, project, period, filters)
             )
             if filters.referrer
             else [],
-            hostnames=await self._event_table(Site.hostname, project, period, filters),
-            countries=await self._visit_table(Visit.country, project, period, filters),
-            browsers=await self._visit_table(Visit.browser, project, period, filters),
-            operating_systems=await self._visit_table(
-                Visit.os, project, period, filters
-            ),
-            device_types=await self._visit_table(
-                Visit.device_type, project, period, filters
-            ),
+            hostnames=await top("sites"),
+            countries=await top("countries"),
+            browsers=await top("browsers"),
+            operating_systems=await top("systems"),
+            device_types=await top("devices"),
             events=await self._custom_events(project, period, filters),
             event_properties=await self._event_properties(project, period, filters)
             if filters.event
@@ -492,12 +533,8 @@ class AsyncStatsService:
                 )
             ],
             # Spam the lists miss shows up among the counted referrers.
-            "counted_referrers": await self._event_table(
-                Event.referrer_host,
-                project,
-                period,
-                NO_FILTERS,
-                Event.referrer_host != "",
+            "counted_referrers": await self._top(
+                self._counts("referrers", project, period, NO_FILTERS)
             ),
             "sample": list(
                 await self.session.scalars(
@@ -868,14 +905,82 @@ class AsyncStatsService:
             func.printf("%02d:00", minutes / SLOT_MINUTES * SLOT_MINUTES)
         )
 
-    async def _event_table(
+    async def get_breakdown(
         self,
-        column: Any,
         project: Project,
         period: Period,
         filters: Filters,
-        *where: Any,
-    ) -> list[dict[str, Any]]:
+        table: BreakdownTable,
+        search: str = "",
+        page: int = 1,
+    ) -> Breakdown:
+        """One of the report's tables in full: a page of BREAKDOWN_PAGE rows
+        whose value contains `search`, the most frequent first, each with
+        its count over the period before; and the total of all its rows."""
+        skipped = (page - 1) * BREAKDOWN_PAGE
+        if table == "campaigns":  # named in Python, from the query strings
+            counts = await self._campaign_counts(project, period, filters)
+            before = await self._campaign_counts(project, period.previous, filters)
+            matching: list[dict[str, Any]] = [
+                {"value": value, "count": count, "previous": before[value]}
+                for value, count in _most_frequent(counts)
+                if search.casefold() in value.casefold()
+            ]
+            return Breakdown(
+                matching[skipped : skipped + BREAKDOWN_PAGE],
+                counts.total(),
+                len(matching) > skipped + BREAKDOWN_PAGE,
+            )
+
+        grouped = self._counts(table, project, period, filters).subquery()
+        total = await self._scalar(select(func.coalesce(func.sum(grouped.c.count), 0)))
+        stmt = select(grouped.c.value, grouped.c.count)
+        if search:
+            stmt = stmt.where(grouped.c.value.icontains(search, autoescape=True))
+        result = await self.session.execute(
+            stmt.order_by(grouped.c.count.desc(), grouped.c.value)
+            .offset(skipped)
+            .limit(BREAKDOWN_PAGE + 1)  # one more says whether there are more
+        )
+        rows: list[dict[str, Any]] = [dict(row._mapping) for row in result]
+        more = len(rows) > BREAKDOWN_PAGE
+        rows = rows[:BREAKDOWN_PAGE]
+        grouped_before = self._counts(
+            table, project, period.previous, filters
+        ).subquery()
+        previous = dict(
+            (
+                await self.session.execute(
+                    select(grouped_before.c.value, grouped_before.c.count).where(
+                        grouped_before.c.value.in_([row["value"] for row in rows])
+                    )
+                )
+            )
+            .tuples()
+            .all()
+        )
+        for row in rows:
+            row["previous"] = previous.get(row["value"], 0)
+        return Breakdown(rows, total, more)
+
+    def _counts(
+        self, table: BreakdownTable, project: Project, period: Period, filters: Filters
+    ) -> Select[Any]:
+        """A report table's counts per value, unsorted. Campaigns are named
+        in Python (_campaign_counts)."""
+        if table in EVENT_COLUMNS:
+            return self._event_counts(EVENT_COLUMNS[table], project, period, filters)
+        if table in VISIT_COLUMNS:
+            return self._visit_counts(VISIT_COLUMNS[table], project, period, filters)
+        if table == "entry-pages":
+            return self._entry_counts(project, period, filters)
+        raise ValueError(table)
+
+    def _event_counts(
+        self, column: Any, project: Project, period: Period, filters: Filters
+    ) -> Select[Any]:
+        """Page views per value of `column`, those without one left out
+        (page views with no referrer)."""
         stmt = self._events(
             select(column.label("value"), func.count(Event.id).label("count")),
             period,
@@ -884,7 +989,7 @@ class AsyncStatsService:
         )
         if column.class_ is Site:
             stmt = stmt.join(Site, Site.id == Event.site_id)
-        return await self._top(stmt.where(*where).group_by(column))
+        return stmt.where(column != "").group_by(column)
 
     def _first_pageviews(
         self, project: Project, period: Period, filters: Filters
@@ -910,20 +1015,18 @@ class AsyncStatsService:
         )
         return select(ranked).where(ranked.c.rank == 1).subquery()
 
-    async def _entry_pages(
+    def _entry_counts(
         self, project: Project, period: Period, filters: Filters
-    ) -> list[dict[str, Any]]:
+    ) -> Select[Any]:
         """The page each counted visit started on."""
         first = self._first_pageviews(project, period, filters)
-        return await self._top(
-            select(first.c.path.label("value"), func.count().label("count")).group_by(
-                first.c.path
-            )
-        )
+        return select(
+            first.c.path.label("value"), func.count().label("count")
+        ).group_by(first.c.path)
 
-    async def _campaigns(
+    async def _campaign_counts(
         self, project: Project, period: Period, filters: Filters
-    ) -> list[dict[str, Any]]:
+    ) -> Counter[str]:
         """Visits by the campaign their first page's UTM parameters name:
         the campaign, with its source; or the source alone."""
         first = self._first_pageviews(project, period, filters)
@@ -936,10 +1039,7 @@ class AsyncStatsService:
         for query, count in rows.tuples():
             if name := campaign_name(query):
                 counts[name] += count
-        return [
-            {"value": name, "count": count}
-            for name, count in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
-        ][:RESULTS_LIMIT]
+        return counts
 
     def _custom_events_of_visits(
         self, stmt: Select[Any], project: Project, period: Period, filters: Filters
@@ -1006,16 +1106,15 @@ class AsyncStatsService:
             for key, counts in sorted(by_key.items())
         ]
 
-    async def _visit_table(
+    def _visit_counts(
         self, column: Any, project: Project, period: Period, filters: Filters
-    ) -> list[dict[str, Any]]:
-        stmt = self._visits(
+    ) -> Select[Any]:
+        return self._visits(
             select(column.label("value"), func.count(Visit.id).label("count")),
             period,
             project,
             filters,
-        )
-        return await self._top(stmt.group_by(column))
+        ).group_by(column)
 
     async def _top(self, stmt: Select[Any]) -> list[dict[str, Any]]:
         # Tie-break on the value so the order is stable.
@@ -1056,6 +1155,11 @@ class AsyncStatsService:
     async def _per_slot(self, stmt: Select[Any]) -> dict[datetime, int]:
         result = await self.session.execute(stmt)
         return {_as_utc(slot): count for slot, count in result.tuples()}
+
+
+def _most_frequent(counts: Counter[str]) -> list[tuple[str, int]]:
+    """The most frequent first; ties by value, so the order is stable."""
+    return sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
 
 
 def campaign_name(query: str) -> str:

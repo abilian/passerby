@@ -1,0 +1,68 @@
+{#- One of a project's report tables in full: every row over the report's range and
+    filters, with its share and its change from the period before. Included by the
+    owner's page (projects/details.html) and a share link's (share/details.html). A row
+    goes back to the report, filtered by it: links stay relative, so they keep to the
+    page they're on. -#}
+{% set rows = breakdown.rows %}
+{% set filter_names = {"site": "Site", "page": "Page", "referrer": "Referrer", "country": "Country",
+                       "device": "Device", "browser": "Browser", "os": "Operating system", "event": "Event"} %}
+{% set active = filters.active() %}
+<div class="ads-cluster ads-gap-sm">
+  {% if active %}
+  <span class="ads-muted">Filtered by</span>
+  {% for name, value in active.items() %}
+  <span class="ads-chip">{{ filter_names[name] }} is <strong>{{ (flag(value) ~ " " ~ country_name(value)) if name == "country" else value }}</strong> <a class="ads-chip__x" href="{{ url_with(**{name: None}) }}" aria-label="Remove this filter">{{ icon("x") }}</a></span>
+  {% endfor %}
+  {% else %}
+  <span class="ads-muted">{{ range.label }}, compared with the period before.{% if table.key %} Click a row to filter the report by it.{% endif %}</span>
+  {% endif %}
+  {% if table.searchable %}
+  <form class="ads-input-icon ads-push" method="get" role="search">
+    {% for name, value in active.items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+    <input type="hidden" name="range" value="{{ range.key }}">
+    {% if range.key == "custom" %}<input type="hidden" name="start" value="{{ start }}"><input type="hidden" name="end" value="{{ end }}">{% endif %}
+    <span class="ads-input-icon__addon">{{ icon("search") }}</span>
+    <input class="ads-input" type="search" name="q" value="{{ q }}" placeholder="Search" aria-label="Search {{ table.title | lower }}">
+  </form>
+  {% endif %}
+</div>
+
+<div class="ads-card">
+  {% if rows %}
+  <div class="ads-table-scroll">
+    <table class="ads-table ads-table--nowrap ads-table--vcenter">
+      <thead>
+        <tr>
+          <th>{{ table.column }}</th>
+          <th class="ads-end">{{ table.counts }}</th>
+          <th class="ads-end">Share</th>
+          <th class="ads-end ads-col--secondary">Period before</th>
+          <th class="ads-end">Change</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+        {% set label = (flag(row.value) ~ " " ~ country_name(row.value)) if table.key == "country" and row.value else (row.value or "Unknown") %}
+        <tr>
+          <td class="ads-truncate" title="{{ row.value or 'Unknown' }}">
+            {%- if table.key and row.value %}<a href="../../{{ url_with(q=None, **{table.key: row.value}) }}">{{ label }}</a>{% else %}{{ label }}{% endif -%}
+          </td>
+          <td class="ads-end"><strong>{{ num(row.count) }}</strong></td>
+          <td class="ads-end">{{ "%.1f%%" | format(row.count * 100 / breakdown.total) }}</td>
+          <td class="ads-end ads-col--secondary">{{ num(row.previous) }}</td>
+          <td class="ads-end">{{ change(row.count, row.previous) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="ads-card__body"><p class="ads-muted">{{ ("Nothing matches “" ~ q ~ "”.") if q else "Nothing in this period." }}</p></div>
+  {% endif %}
+  {% if page > 1 or breakdown.more %}
+  <div class="ads-card__foot ads-spread">
+    <span>{% if page > 1 %}<a class="ads-btn ads-btn--ghost ads-btn--sm" href="{{ url_with(p=(page - 1) if page > 2 else None) }}">{{ icon("chevron-left") }} Previous</a>{% endif %}</span>
+    <span>{% if breakdown.more %}<a class="ads-btn ads-btn--ghost ads-btn--sm" href="{{ url_with(p=page + 1) }}">Next {{ icon("chevron-right") }}</a>{% endif %}</span>
+  </div>
+  {% endif %}
+</div>

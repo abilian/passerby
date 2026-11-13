@@ -83,11 +83,17 @@
   </div>
 </div>
 
-{% macro card(title, rows, key="", empty="Unknown", countries=false) %}
+{% macro card(title, rows, key="", empty="Unknown", countries=false, details="") %}
 <div class="ads-card">
   <div class="ads-card__head"><h3 class="ads-card__title">{{ title }}</h3></div>
   <div class="ads-card__body">{{ m.breakdown(rows, key, empty, countries) }}</div>
+  {{ all_rows(rows, details, title) }}
 </div>
+{% endmacro %}
+
+{# The way to a table's page of details (relative: it works for share links too). #}
+{% macro all_rows(rows, details, title) %}
+{% if details and rows %}<div class="ads-card__foot"><a href="details/{{ details }}/{{ url_with() }}">All {{ title | lower }}</a></div>{% endif %}
 {% endmacro %}
 
 {# Custom events: what visitors did, beyond viewing pages. A row filters the report to the
@@ -137,8 +143,14 @@
         <a class="ads-tab" href="{{ url_with(pages='entry') }}" data-aa-tab="tab-entry-pages" aria-controls="tab-entry-pages"{{ ' aria-current="true"' | safe if pages == "entry" }}>Entry pages</a>
       </nav>
     </div>
-    <div class="ads-card__body" id="tab-pages"{{ " hidden" if pages != "all" }}>{{ m.breakdown(stats.pages, "page") }}</div>
-    <div class="ads-card__body" id="tab-entry-pages"{{ " hidden" if pages != "entry" }}>{{ m.breakdown(stats.entry_pages, "page") }}</div>
+    <div id="tab-pages"{{ " hidden" if pages != "all" }}>
+      <div class="ads-card__body">{{ m.breakdown(stats.pages, "page") }}</div>
+      {{ all_rows(stats.pages, "pages", "Pages") }}
+    </div>
+    <div id="tab-entry-pages"{{ " hidden" if pages != "entry" }}>
+      <div class="ads-card__body">{{ m.breakdown(stats.entry_pages, "page") }}</div>
+      {{ all_rows(stats.entry_pages, "entry-pages", "Entry pages") }}
+    </div>
   </div>
   {% if filters.referrer %}{{ card("Links from " ~ filters.referrer, stats.referrer_urls) }}
   {% else %}
@@ -149,18 +161,24 @@
         <a class="ads-tab" href="{{ url_with(sources='campaigns') }}" data-aa-tab="tab-campaigns" aria-controls="tab-campaigns"{{ ' aria-current="true"' | safe if sources == "campaigns" }}>Campaigns</a>
       </nav>
     </div>
-    <div class="ads-card__body" id="tab-referrers"{{ " hidden" if sources != "referrers" }}>{{ m.breakdown(stats.referrers, "referrer") }}</div>
-    <div class="ads-card__body" id="tab-campaigns"{{ " hidden" if sources != "campaigns" }}>
-      {{ m.breakdown(stats.campaigns) }}
-      <p class="ads-help">From the <code>utm_campaign</code> and <code>utm_source</code> of the page each visit started on.</p>
+    <div id="tab-referrers"{{ " hidden" if sources != "referrers" }}>
+      <div class="ads-card__body">{{ m.breakdown(stats.referrers, "referrer") }}</div>
+      {{ all_rows(stats.referrers, "referrers", "Referrers") }}
+    </div>
+    <div id="tab-campaigns"{{ " hidden" if sources != "campaigns" }}>
+      <div class="ads-card__body">
+        {{ m.breakdown(stats.campaigns) }}
+        <p class="ads-help">From the <code>utm_campaign</code> and <code>utm_source</code> of the page each visit started on.</p>
+      </div>
+      {{ all_rows(stats.campaigns, "campaigns", "Campaigns") }}
     </div>
   </div>
   {% endif %}
-  {% if not filters.site %}{{ card("Sites", stats.hostnames, "site") }}{% endif %}
-  {{ card("Countries", stats.countries, "country", countries=true) }}
-  {{ card("Browsers", stats.browsers, "browser") }}
-  {{ card("Operating systems", stats.operating_systems, "os") }}
-  {{ card("Devices", stats.device_types, "device") }}
+  {% if not filters.site %}{{ card("Sites", stats.hostnames, "site", details="sites") }}{% endif %}
+  {{ card("Countries", stats.countries, "country", countries=true, details="countries") }}
+  {{ card("Browsers", stats.browsers, "browser", details="browsers") }}
+  {{ card("Operating systems", stats.operating_systems, "os", details="systems") }}
+  {{ card("Devices", stats.device_types, "device", details="devices") }}
 </div>
 
 <p class="ads-muted">{{ icon("info-circle") }} {{ num(stats.excluded) }} visit{{ "s" if stats.excluded != 1 }} from bots, hosting networks and spam {{ "are" if stats.excluded != 1 else "is" }} left out of these figures. {% if not read_only %}<a href="/projects/{{ project.id }}/filtering/{{ url_with(**dict.fromkeys(active)) }}">See what was filtered</a>.{% endif %}</p>

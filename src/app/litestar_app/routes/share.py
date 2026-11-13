@@ -17,8 +17,11 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession  # noqa: TC002 - Dishka
 
 from app.litestar_app.report import (
+    DETAILS_QUERY,
     REPORT_QUERY,
+    DetailsQuery,
     ReportQuery,
+    details_page,
     report_page,
 )
 from app.litestar_app.services.stats import AsyncStatsService  # noqa: TC001 - Dishka
@@ -28,6 +31,17 @@ from app.models import Project, ShareLink, User
 # pasted somewhere. (Links to other sites don't pass it on as a Referer:
 # every page's Referrer-Policy is same-origin, see security.py.)
 PRIVATE_PAGE = {"X-Robots-Tag": "noindex"}
+
+
+async def shared_project(db: AsyncSession, token: str) -> Project:
+    """The project a share link opens. A revoked or mistyped link is a
+    plain "not found"."""
+    project = await db.scalar(
+        select(Project).join(ShareLink).where(ShareLink.token == token)
+    )
+    if project is None:
+        raise NotFoundException(detail="No such link")
+    return project
 
 
 class ShareController(Controller):
@@ -46,11 +60,7 @@ class ShareController(Controller):
     ) -> Template | Redirect:
         """The report a share link opens, in its owner's timezone. A revoked
         or mistyped link is a plain "not found"."""
-        project = await db.scalar(
-            select(Project).join(ShareLink).where(ShareLink.token == token)
-        )
-        if project is None:
-            raise NotFoundException(detail="No such link")
+        project = await shared_project(db, token)
         owner = await db.get_one(User, project.owner_id)
         page = await report_page(
             request,
@@ -66,3 +76,27 @@ class ShareController(Controller):
             context={"read_only": True, **page},
             headers=PRIVATE_PAGE,
         )
+
+    @get("/{token:str}/details/{table:str}/", dependencies=DETAILS_QUERY)
+    @inject
+    async def details(
+        self,
+        token: FromPath[str],
+        table: FromPath[str],
+        request: Request,
+        db: FromDishka[AsyncSession],
+        stats_service: FromDishka[AsyncStatsService],
+        details_query: NamedDependency[DetailsQuery],
+    ) -> Template:
+        """One of the shared report's tables in full."""
+        project = await shared_project(db, token)
+        owner = await db.get_one(User, project.owner_id)
+        page = await details_page(
+            request,
+            project,
+            ZoneInfo(owner.timezone),
+            stats_service,
+            table,
+            details_query,
+        )
+        return Template("share/details.html", context=page, headers=PRIVATE_PAGE)

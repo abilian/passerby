@@ -1,0 +1,10 @@
+{#- One of a project's report tables in full (see projects/_details.html). -#}
+{% extends "base.html" %}
+{% block page_title %}{{ table.title }} · {{ project.name }}{% endblock %}
+{% block pretitle %}<a href="/dashboard/">Projects</a> › <a href="../../{{ url_with(q=None) }}">{{ project.name }}</a>{% endblock %}
+{% block heading %}{{ table.title }}{% endblock %}
+{% block actions %}{{ m.range_picker() }}{% endblock %}
+
+{% block body %}
+{% include "projects/_details.html" %}
+{% endblock %}

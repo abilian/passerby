@@ -3,10 +3,14 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Annotated, Any, Literal
 
 from litestar.di import Provide
-from litestar.params import FromQuery  # noqa: TC002 - Litestar reads it at runtime
+from litestar.exceptions import NotFoundException
+from litestar.params import (
+    FromQuery,
+    Parameter,
+)
 from litestar.response import Redirect
 
 from app.litestar_app.forms import (
@@ -16,6 +20,7 @@ from app.litestar_app.forms import (
 from app.litestar_app.services.stats import (
     FILTER_NAMES,
     AsyncStatsService,
+    BreakdownTable,
     Filters,
     choose_range,
 )
@@ -121,4 +126,105 @@ async def report_page(
         "sources": query.sources,
         # choices other than the defaults, which the page's links carry
         **range_context(choice, now, query.start, query.end, filters, **kept),
+    }
+
+
+@dataclass(frozen=True)
+class Table:
+    """How a page of details names one of the report's tables: its title,
+    its first column, what it counts, the filter a row adds, and whether it
+    has enough distinct values to be searched."""
+
+    title: str
+    column: str
+    counts: str
+    key: str = ""
+    searchable: bool = False
+
+
+TABLES: dict[BreakdownTable, Table] = {
+    "pages": Table("Pages", "Page", "Page views", "page", searchable=True),
+    "entry-pages": Table("Entry pages", "Page", "Visits", "page", searchable=True),
+    "referrers": Table(
+        "Referrers", "Referrer", "Page views", "referrer", searchable=True
+    ),
+    "campaigns": Table("Campaigns", "Campaign", "Visits", searchable=True),
+    "sites": Table("Sites", "Site", "Page views", "site"),
+    "countries": Table("Countries", "Country", "Visits", "country"),
+    "browsers": Table("Browsers", "Browser", "Visits", "browser"),
+    "systems": Table("Operating systems", "Operating system", "Visits", "os"),
+    "devices": Table("Devices", "Device", "Visits", "device"),
+}
+
+
+def table_named(name: str) -> BreakdownTable:
+    """A table's name from an address: one of TABLES, or "not found"."""
+    for table in TABLES:
+        if table == name:
+            return table
+    raise NotFoundException(detail="No such table")
+
+
+@dataclass(frozen=True)
+class DetailsQuery:
+    """A page of details' query string: the range, the search, the page.
+    Filters are read from the request itself."""
+
+    range_key: str = ""
+    start: str = ""
+    end: str = ""
+    q: str = ""
+    page: int = 1
+
+
+def read_details_query(
+    range_key: RangeKey = "",
+    start: FromQuery[str] = "",
+    end: FromQuery[str] = "",
+    q: FromQuery[str] = "",
+    # Not `page`: that is the page filter (?page=/pricing).
+    p: Annotated[int, Parameter(ge=1)] = 1,
+) -> DetailsQuery:
+    return DetailsQuery(range_key, start, end, q.strip(), p)
+
+
+DETAILS_QUERY = {"details_query": Provide(read_details_query, sync_to_thread=False)}
+
+
+async def details_page(
+    request: Request,
+    project: Project,
+    tz: ZoneInfo,
+    stats_service: AsyncStatsService,
+    table: str,
+    query: DetailsQuery,
+) -> dict[str, Any]:
+    """One of a project's report tables in full, for its owner or through
+    a share link: over the report's range and filters, a page of its rows
+    (?p=2), those containing a text (?q=…) for the tables that have
+    many values."""
+    name = table_named(table)
+    meta = TABLES[name]
+    filters = Filters.from_query(request.query_params)
+    now = stats_service.now
+    choice = await choose_range(
+        stats_service.session,
+        [project],
+        query.range_key,
+        tz,
+        now,
+        query.start,
+        query.end,
+    )
+    search = query.q if meta.searchable else ""
+    return {
+        "project": project,
+        "filters": filters,
+        "table": meta,
+        "breakdown": await stats_service.get_breakdown(
+            project, choice.period, filters, name, search, query.page
+        ),
+        "q": search,
+        "page": query.page,
+        **range_context(choice, now, query.start, query.end, filters, q=search),
     }

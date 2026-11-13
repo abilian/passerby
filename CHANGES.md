@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Import** of Matomo's history from a `mysqldump` file, after Umami's: on each site, it stops where Umami's history, or our tracker's, starts. Imported visits are judged on their browser's name too: the headless browsers Matomo counted are left out.
 - **All time**, next to "90 days": from the day of the first visit, imported ones included.
+- **Tables in full:** each table of a report links to a page with all its rows over the same period and filters, a hundred at a time, with their share and their change from the period before. Pages, entry pages, referrers and campaigns can be searched. Shared reports have them too.
 - **Documentation** as a site, built with Zensical from `docs/` and deployed on Hop3 at analytics.lab.abilian.com: getting started, a guide, operations and a reference.
 - **Pagebar** in production, for administrators only: each page's time and SQL queries, with the slowest, in a corner.
 

@@ -5,12 +5,14 @@ from __future__ import annotations
 import csv
 import io
 import re
+from datetime import timedelta
 from uuid import uuid4
 
 import pytest
 from litestar.testing import AsyncTestClient
 from sqlalchemy import select
 
+from app.litestar_app.services import stats
 from app.models import (
     Event,
     ExcludedReason,
@@ -49,6 +51,7 @@ PUBLIC = {
     "/auth/logout",
     "/static/{file_path:path}",
     "/share/{token:str}",  # the link is the key
+    "/share/{token:str}/details/{table:str}",
 }
 
 
@@ -826,7 +829,7 @@ async def test_the_entry_pages_tab(
         response = await client.get(f"/projects/{project.id}/?range=7d&pages=entry")
 
     assert 'aria-current="true">Entry pages<' in response.text
-    assert '<div class="ads-card__body" id="tab-pages" hidden>' in response.text
+    assert '<div id="tab-pages" hidden>' in response.text
     assert ">/landing<" in response.text
     # Other links keep the tab.
     assert 'href="?range=24h&amp;pages=entry"' in response.text
@@ -918,10 +921,10 @@ async def test_the_campaigns_tab(
         )
 
     # Both panels are on the page: switching tabs needs no reload (app.js).
-    assert '<div class="ads-card__body" id="tab-campaigns" hidden>' in referrers.text
+    assert '<div id="tab-campaigns" hidden>' in referrers.text
     assert "launch (x)" in referrers.text
     assert 'aria-current="true">Campaigns<' in campaigns.text
-    assert '<div class="ads-card__body" id="tab-referrers" hidden>' in campaigns.text
+    assert '<div id="tab-referrers" hidden>' in campaigns.text
 
 
 async def test_search(litestar_app, db_session, owner, owner_cookies) -> None:
@@ -944,3 +947,77 @@ async def test_search(litestar_app, db_session, owner, owner_cookies) -> None:
     assert ">Shop<" in several.text
     assert "Nothing found" in none.text
     assert "Their lab" not in theirs.text
+
+
+async def test_a_table_in_full(litestar_app, db_session, owner, owner_cookies) -> None:
+    project = make_project(db_session, owner, "*.example.com")
+    for host, path in [("a", "/pricing"), ("b", "/pricing"), ("c", "/about")]:
+        add_visit(db_session, project, f"{host}.example.com", path)
+    add_visit(db_session, project, "d.example.com", "/pricing", ago=timedelta(days=10))
+    pages = f"/projects/{project.id}/details/pages/"
+
+    async with AsyncTestClient(app=litestar_app, cookies=owner_cookies) as client:
+        report = await client.get(f"/projects/{project.id}/?range=7d")
+        details = await client.get(f"{pages}?range=7d")
+        searched = await client.get(f"{pages}?range=7d&q=PRIC")
+        unknown = await client.get(f"/projects/{project.id}/details/nothing/")
+        no_page = await client.get(f"{pages}?p=0")
+
+    assert 'href="details/pages/?range=7d">All pages<' in report.text
+    # A row goes back to the report, filtered by it.
+    assert '<a href="../../?range=7d&amp;page=%2Fpricing">/pricing</a>' in details.text
+    pricing = re.search(r"/pricing</a>.*?</tr>", details.text, re.DOTALL)
+    assert pricing
+    cells = re.findall(r'<td class="ads-end[^"]*">(.*?)</td>', pricing.group(0))
+    # 2 page views of 3, 1 the week before: twice as many.
+    assert cells[:3] == ["<strong>2</strong>", "66.7%", "1"]
+    assert "100%" in cells[3]
+    assert ">/pricing<" in searched.text
+    assert ">/about<" not in searched.text
+    assert unknown.status_code == 404
+    assert no_page.status_code == 400
+
+
+async def test_a_table_page_by_page(
+    litestar_app, db_session, owner, owner_cookies, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(stats, "BREAKDOWN_PAGE", 1)
+    project = make_project(db_session, owner, "*.example.com")
+    add_visit(db_session, project, "a.example.com", "/", country="FR")
+    add_visit(db_session, project, "b.example.com", "/", country="FR")
+    add_visit(db_session, project, "c.example.com", "/", country="DE")
+    countries = f"/projects/{project.id}/details/countries/?range=7d"
+
+    async with AsyncTestClient(app=litestar_app, cookies=owner_cookies) as client:
+        first = await client.get(countries)
+        second = await client.get(f"{countries}&p=2")
+
+    assert "France" in first.text
+    assert "Germany" not in first.text
+    assert 'href="?range=7d&amp;p=2">Next' in first.text
+    assert "Germany" in second.text
+    assert 'href="?range=7d">' in second.text  # back to the first page
+    assert "Next" not in second.text
+
+
+async def test_campaigns_in_full(
+    litestar_app, db_session, owner, owner_cookies
+) -> None:
+    """Campaigns are named in Python: searched and paged there too."""
+    project = make_project(db_session, owner, "*.example.com")
+    for host, query in [
+        ("a", "utm_source=x&utm_campaign=launch"),
+        ("b", "utm_source=x&utm_campaign=launch"),
+        ("c", "utm_source=newsletter"),
+    ]:
+        add_visit(db_session, project, f"{host}.example.com", "/", query=query)
+    campaigns = f"/projects/{project.id}/details/campaigns/?range=7d"
+
+    async with AsyncTestClient(app=litestar_app, cookies=owner_cookies) as client:
+        everything = await client.get(campaigns)
+        searched = await client.get(f"{campaigns}&q=NEWS")
+
+    assert everything.text.index("launch (x)") < everything.text.index("newsletter")
+    assert "66.7%" in everything.text
+    assert "newsletter" in searched.text
+    assert "launch (x)" not in searched.text

@@ -1,0 +1,6 @@
+{#- One of a shared report's tables in full (see projects/_details.html). -#}
+{% extends "share/base.html" %}
+{% block page_title %}{{ table.title }} · {{ project.name }}{% endblock %}
+{% block pretitle %}<a href="../../{{ url_with(q=None) }}">{{ project.name }}</a>{% endblock %}
+{% block heading %}{{ table.title }}{% endblock %}
+{% block body %}{% include "projects/_details.html" %}{% endblock %}

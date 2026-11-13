@@ -81,3 +81,21 @@ async def test_only_the_owner_shares(litestar_app, db_session, owner_cookies) ->
 
     assert created.status_code == revoked.status_code == 404
     assert len(links(db_session)) == 1
+
+
+async def test_a_shared_table_in_full(litestar_app, db_session, owner) -> None:
+    project = make_project(db_session, owner, "example.com")
+    add_visit(db_session, project, "example.com", "/pricing")
+    db_session.add(ShareLink(project_id=project.id, token="t0ken", label=""))
+    db_session.commit()
+
+    async with AsyncTestClient(app=litestar_app) as client:
+        report = await client.get("/share/t0ken/?range=7d")
+        details = await client.get("/share/t0ken/details/pages/?range=7d")
+        mistyped = await client.get("/share/nope/details/pages/")
+
+    assert 'href="details/pages/?range=7d">All pages<' in report.text
+    assert details.status_code == 200
+    assert details.headers["x-robots-tag"] == "noindex"
+    assert '<a href="../../?range=7d&amp;page=%2Fpricing">/pricing</a>' in details.text
+    assert mistyped.status_code == 404

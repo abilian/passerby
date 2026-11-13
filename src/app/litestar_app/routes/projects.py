@@ -56,8 +56,11 @@ from app.litestar_app.forms import (
 )
 from app.litestar_app.reapply import reapply_rules
 from app.litestar_app.report import (
+    DETAILS_QUERY,
     REPORT_QUERY,
+    DetailsQuery,
     ReportQuery,
+    details_page,
     report_page,
 )
 from app.litestar_app.repositories import (
@@ -554,6 +557,32 @@ class ProjectsController(Controller):
             **page,
         }
         return Template("projects/report.html", context=context)
+
+    @get("/{project_id:uuid}/details/{table:str}/", dependencies=DETAILS_QUERY)
+    @inject
+    async def details(
+        self,
+        project_id: FromPath[UUID],
+        table: FromPath[str],
+        sidebar: FromDishka[Sidebar],
+        request: Request,
+        user: FromDishka[User],
+        project_repo: FromDishka[AsyncProjectRepository],
+        stats_service: FromDishka[AsyncStatsService],
+        details_query: NamedDependency[DetailsQuery],
+    ) -> Template:
+        """One of the report's tables in full; see `details_page`."""
+        project = await get_readable_project(project_repo, project_id, user)
+        page = await details_page(
+            request,
+            project,
+            ZoneInfo(user.timezone),
+            stats_service,
+            table,
+            details_query,
+        )
+        context = {"user": user, "sidebar": sidebar, **page}
+        return Template("projects/details.html", context=context)
 
     @post("/{project_id:uuid}/share/")
     @inject
