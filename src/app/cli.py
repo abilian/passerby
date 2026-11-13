@@ -67,8 +67,19 @@ async def _get_user(session: AsyncSession, email: str) -> User:
     return user
 
 
+def new_password(args: argparse.Namespace) -> str:
+    """A generated password with --generate (for a session without a
+    terminal, such as a remote command); one read otherwise."""
+    return generated_password() if args.generate else read_password()
+
+
+def print_generated(args: argparse.Namespace, password: str) -> None:
+    if args.generate:
+        print(f"Password (shown once, change it on the account page): {password}")
+
+
 async def user_create(session: AsyncSession, args: argparse.Namespace) -> None:
-    password = generated_password() if args.generate else read_password()
+    password = new_password(args)
     try:
         user = await create_user(
             session,
@@ -80,14 +91,15 @@ async def user_create(session: AsyncSession, args: argparse.Namespace) -> None:
     except UserError as e:
         raise CommandError(str(e)) from e
     print(f"Created user {user.email}")
-    if args.generate:
-        print(f"Password (shown once, change it on the account page): {password}")
+    print_generated(args, password)
 
 
 async def user_set_password(session: AsyncSession, args: argparse.Namespace) -> None:
     user = await _get_user(session, args.email)
-    user.set_password(read_password())
+    password = new_password(args)
+    user.set_password(password)
     print(f"Password updated for {user.email}")
+    print_generated(args, password)
 
 
 async def token_issue(session: AsyncSession, args: argparse.Namespace) -> None:
@@ -197,16 +209,18 @@ def build_parser() -> argparse.ArgumentParser:
     create.add_argument("email")
     create.add_argument("--username", help="defaults to the email's local part")
     create.add_argument("--superuser", action="store_true")
-    create.add_argument(
-        "--generate",
-        action="store_true",
-        help="generate a password and print it, rather than ask for one",
-    )
     create.set_defaults(handler=user_create)
 
     set_password = user_commands.add_parser("set-password", help="reset a password")
     set_password.add_argument("email")
     set_password.set_defaults(handler=user_set_password)
+
+    for command in (create, set_password):
+        command.add_argument(
+            "--generate",
+            action="store_true",
+            help="generate a password and print it, rather than ask for one",
+        )
 
     token = commands.add_parser("token", help="manage API tokens")
     token_commands = token.add_subparsers(required=True, metavar="action")

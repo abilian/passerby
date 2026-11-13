@@ -54,6 +54,19 @@ def test_user_create_then_set_password(db: Session, monkeypatch) -> None:
     assert user(db, "a@example.com").check_password("second")
 
 
+def test_set_a_generated_password(db: Session, monkeypatch, capsys) -> None:
+    run(monkeypatch, "first\n", "user", "create", "a@example.com")
+    capsys.readouterr()
+
+    # No input: a remote command has no terminal to prompt on.
+    assert (
+        run(monkeypatch, "", "user", "set-password", "a@example.com", "--generate") == 0
+    )
+
+    password = capsys.readouterr().out.rsplit(": ", 1)[1].strip()
+    assert user(db, "a@example.com").check_password(password)
+
+
 def test_emails_are_kept_and_found_in_lower_case(db: Session, monkeypatch) -> None:
     assert run(monkeypatch, "first\n", "user", "create", "Ann@Example.com") == 0
     assert user(db, "ann@example.com").check_password("first")

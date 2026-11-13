@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `user set-password` takes `--generate`, as `user create` does: run remotely, with no terminal to type the password in, it failed with "Empty password".
 - A hit, a form or a favicon with an address that isn't one, such as `http://[x`, made the request fail; it now counts as invalid.
 - The custom dates and "Add filter" menus had their fields against the menu's edges.
 
