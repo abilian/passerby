@@ -27,6 +27,7 @@ def stars(db_session) -> int:
         {"sec-fetch-site": "same-site"},
         # An older browser: no Sec-Fetch-Site, an Origin that isn't ours.
         {"origin": "https://evil.example"},
+        {"origin": "http://[x"},  # not even an address
     ],
 )
 async def test_a_form_posted_from_another_site_is_refused(

@@ -11,6 +11,7 @@ from litestar.exceptions import ClientException
 from app.litestar_app.forms import (
     FormError,
     parse_countries,
+    parse_domain,
     parse_networks,
     parse_patterns,
     parse_retention,
@@ -78,6 +79,15 @@ class TestProjectForm:
     def test_unknown_country(self) -> None:
         with pytest.raises(FormError, match="XX"):
             parse_countries("FR, XX")
+
+    @pytest.mark.parametrize("text", ["https://www.aocr.org/x?y", "AOCR.org"])
+    def test_domain(self, text: str) -> None:
+        assert parse_domain(text) == "aocr.org"
+
+    @pytest.mark.parametrize("text", ["localhost", "http://[x/", "https:///x"])
+    def test_not_a_domain(self, text: str) -> None:
+        with pytest.raises(FormError, match="Not a domain"):
+            parse_domain(text)
 
     def test_suggested_patterns_skip_top_level_wildcards(self) -> None:
         assert suggested_patterns("a.lab.example.com") == [

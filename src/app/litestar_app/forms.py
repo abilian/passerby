@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 from typing import Annotated, Any
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import urlencode
 
 import pycountry
 from litestar.enums import RequestEncodingType
@@ -21,6 +21,7 @@ from app.litestar_app.services.stats import (
     RangeChoice,
 )
 from app.models.project import (
+    host_of,
     is_trackable_hostname,
     normalize_hostname,
     parse_pattern,
@@ -72,7 +73,7 @@ def parse_domain(text: str) -> str:
     """A domain, from what someone pastes: `aocr.org`, `www.aocr.org` or a
     whole URL."""
     text = text.strip()
-    host = urlsplit(text).hostname or "" if "://" in text else text
+    host = host_of(text) if "://" in text else text
     domain = normalize_hostname(host)
     if "." not in domain or not is_trackable_hostname(domain):
         msg = f"Not a domain: {text!r} (write it like example.com)."

@@ -251,7 +251,7 @@ async def _get(
             "GET", pinned, headers=headers, extensions=extensions
         ) as response:
             if response.is_redirect and "location" in response.headers:
-                url = urljoin(url, response.headers["location"])
+                url = _join(url, response.headers["location"])
                 continue
             response.raise_for_status()
             body = b""
@@ -262,6 +262,15 @@ async def _get(
             return body[:limit], url
     msg = f"Too many redirects from {url}"
     raise IconError(msg)
+
+
+def _join(base: str, href: str) -> str:
+    """`href` read against `base`; IconError if it isn't an address."""
+    try:
+        return urljoin(base, href)
+    except ValueError as e:  # e.g. "//[x/": an IPv6 bracket left open
+        msg = f"Not a web address: {href[:80]}"
+        raise IconError(msg) from e
 
 
 def _data_url(href: str) -> bytes | None:
@@ -309,18 +318,22 @@ async def fetch_icon(
         hrefs = []
 
     for href in [*hrefs, "/favicon.ico"]:
-        if icon := await _icon_at(client, urljoin(home, href), resolver):
+        if icon := await _icon_at(client, home, href, resolver):
             return icon
     return None
 
 
 async def _icon_at(
     client: httpx.AsyncClient,
-    url: str,
+    home: str,
+    href: str,
     resolver: Callable[[str], Awaitable[list[str]]],
 ) -> Icon | None:
-    """The icon at a URL (or in a `data:` URL), if it is one."""
+    """The icon a link on the home page points to (or holds, in a `data:`
+    URL), if it is one."""
+    url = href
     try:
+        url = _join(home, href)
         content = _data_url(url)
         if content is None:
             # One byte over the limit, so `as_icon` sees a too-big icon as such.

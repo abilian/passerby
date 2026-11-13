@@ -139,9 +139,10 @@ async def test_the_declared_icon() -> None:
 
 
 async def test_falls_back_to_favicon_ico_past_a_bad_link() -> None:
+    links = '<link rel="icon" href="/oops"><link rel="icon" href="//[x/i.png">'
     _, client = web(
         {
-            "https://example.com/": page('<link rel="icon" href="/oops">'),
+            "https://example.com/": page(links),
             "https://example.com/oops": (200, b"<html>not found</html>", {}),
             "https://example.com/favicon.ico": (200, ICO, {}),
         }
@@ -183,6 +184,19 @@ async def test_follows_redirects() -> None:
 
     assert icon is not None
     assert icon.media_type == "image/svg+xml"
+
+
+async def test_a_redirect_to_nowhere() -> None:
+    _, client = web(
+        {
+            "https://example.com/": (301, b"", {"location": "http://[x/"}),
+            "https://example.com/favicon.ico": (200, ICO, {}),
+        }
+    )
+    async with client:
+        icon = await fetch_icon("example.com", client, public)
+
+    assert icon is not None
 
 
 async def test_no_icon_at_all() -> None:

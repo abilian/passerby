@@ -30,6 +30,7 @@ from app.models import (
 )
 from app.models.project import (
     candidate_patterns,
+    host_of,
     is_trackable_hostname,
     normalize_hostname,
     referrer_host,
@@ -72,6 +73,14 @@ class Outcome(enum.Enum):
     INACTIVE = "inactive"
     DNT = "dnt"
     IGNORED_IP = "ignored-ip"
+
+
+def kept_referrer(url: str, hostname: str) -> tuple[str, str]:
+    """A referrer as kept, and its host as the rules judge it: both empty
+    for navigation within the site, or what isn't an address."""
+    referrer = without_query(url)[:MAX_URL_LENGTH]
+    external = referrer_host(host_of(referrer), hostname)
+    return (referrer if external else ""), external
 
 
 # A client's address, as ipware parsed it.
@@ -152,15 +161,17 @@ class Ingestor:
         self.geoip = geoip
 
     async def record(self, hit: Hit, now: datetime) -> Outcome:
-        url = urlsplit(hit.url[:MAX_URL_LENGTH])
+        try:
+            url = urlsplit(hit.url[:MAX_URL_LENGTH])
+        except ValueError:
+            return Outcome.INVALID
         if url.scheme not in {"http", "https"} or not url.hostname:
             return Outcome.INVALID
         hostname = normalize_hostname(url.hostname)
 
-        if hit.origin is not None:
-            origin_host = urlsplit(hit.origin).hostname or ""
-            if normalize_hostname(origin_host) != hostname:
-                return Outcome.FORGED
+        origin = hit.origin
+        if origin is not None and normalize_hostname(host_of(origin)) != hostname:
+            return Outcome.FORGED
 
         admitted = await self._admit(hit, hostname, now)
         if isinstance(admitted, Outcome):
@@ -198,10 +209,7 @@ class Ingestor:
 
         visit = await self._find_visit(project, visitor_hash, now)
         is_new_visit = visit is None
-        referrer = without_query(hit.referrer)[:MAX_URL_LENGTH]
-        external = referrer_host(urlsplit(referrer).hostname or "", hostname)
-        if not external:
-            referrer = ""  # navigation within the site
+        referrer, external = kept_referrer(hit.referrer, hostname)
         if visit is None:
             rules = await instance_rules(self.db)
             visit = self._new_visit(project, visitor_hash, hit, external, now, rules)

@@ -186,7 +186,7 @@ async def test_localhost_counts_when_a_project_claims_it(db_session, ingestor) -
     assert outcome is Outcome.RECORDED
 
 
-@pytest.mark.parametrize("origin", ["https://evil.example.org", ""])
+@pytest.mark.parametrize("origin", ["https://evil.example.org", "", "https://[x"])
 async def test_forged_origin(db_session, ingestor, origin: str) -> None:
     await make_project(db_session, "*.lab.example.com")
 
@@ -199,9 +199,22 @@ async def test_pixel_hits_have_no_origin_to_check(db_session, ingestor) -> None:
     assert await ingestor.record(hit(origin=None), NOW) is Outcome.RECORDED
 
 
-@pytest.mark.parametrize("url", ["", "ftp://a.lab.example.com/", "/relative"])
+@pytest.mark.parametrize(
+    "url", ["", "ftp://a.lab.example.com/", "/relative", "https://[x/"]
+)
 async def test_invalid_url(db_session, ingestor, url: str) -> None:
     assert await ingestor.record(hit(url=url, origin=None), NOW) is Outcome.INVALID
+
+
+async def test_a_referrer_that_isnt_an_address_is_left_out(
+    db_session, ingestor
+) -> None:
+    await make_project(db_session, "*.lab.example.com")
+
+    assert await ingestor.record(hit(referrer="http://[x/"), NOW) is Outcome.RECORDED
+
+    event = await db_session.scalar(select(Event))
+    assert (event.referrer, event.referrer_host) == ("", "")
 
 
 async def test_dnt(db_session, ingestor) -> None:

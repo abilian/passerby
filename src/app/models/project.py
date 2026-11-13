@@ -7,6 +7,7 @@ import ipaddress
 import re
 from datetime import datetime
 from typing import TYPE_CHECKING
+from urllib.parse import urlsplit
 from uuid import UUID
 
 from advanced_alchemy.base import UUIDAuditBase
@@ -52,6 +53,14 @@ def is_trackable_hostname(host: str) -> bool:
     if host == "localhost" or host.endswith((".localhost", ".local")):
         return False
     return bool(_HOSTNAME.match(host))
+
+
+def host_of(url: str) -> str:
+    """An address's hostname; empty when it has none, or isn't one."""
+    try:
+        return urlsplit(url).hostname or ""
+    except ValueError:  # e.g. "http://[x": an IPv6 bracket left open
+        return ""
 
 
 def referrer_host(host: str, site_hostname: str) -> str:
