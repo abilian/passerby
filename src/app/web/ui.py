@@ -21,10 +21,10 @@ from zoneinfo import ZoneInfo
 import pycountry
 from markupsafe import Markup
 
-from app.models import ExcludedReason
+from app.filtering.models import ExcludedReason
 
 if TYPE_CHECKING:
-    from app.models import Project
+    from app.projects.models import Project
 
 STATIC_DIR = Path(__file__).parent / "static"
 STATIC_URL = "/static"

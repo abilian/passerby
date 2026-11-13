@@ -55,7 +55,7 @@ async def test_pagebar_in_development_only(
 def test_pagebar_for_administrators_in_production(
     debug: bool, superuser: bool | None, shown: bool
 ) -> None:
-    from app.models.auth import User
+    from app.accounts.models import User
     from app.web.main import _pagebar_wanted
 
     user = (

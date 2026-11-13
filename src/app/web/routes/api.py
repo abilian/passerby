@@ -11,8 +11,16 @@ from litestar import Controller, Request, get
 from litestar.exceptions import ClientException
 from litestar.params import FromQuery, Parameter
 
+from app.accounts.models import User  # noqa: TC001 - Dishka
 from app.config import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE
-from app.models import Project, User  # noqa: TC001 - Dishka
+from app.projects.models import Project  # noqa: TC001 - Dishka
+from app.reporting.stats import (
+    EARLIEST_DAY,
+    MAX_PERIOD,
+    AsyncStatsService,
+    Filters,
+    Period,
+)
 from app.web.auth.api_auth import api_auth_guard
 from app.web.repositories import (
     NEWEST_EVENTS_FIRST,
@@ -20,13 +28,6 @@ from app.web.repositories import (
     AsyncEventRepository,
     AsyncProjectRepository,
     AsyncVisitRepository,
-)
-from app.web.services.stats import (
-    EARLIEST_DAY,
-    MAX_PERIOD,
-    AsyncStatsService,
-    Filters,
-    Period,
 )
 
 from .dto import (

@@ -13,7 +13,7 @@ from __future__ import annotations
 import pytest
 from litestar.testing import AsyncTestClient
 
-from app.models.auth import User
+from app.accounts.models import User
 from app.web.auth.session import SessionManager
 
 

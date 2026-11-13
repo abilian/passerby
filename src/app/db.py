@@ -1,16 +1,20 @@
 """What the database code shares: the current time as stored, enums as
-stored, and whether the schema is at the latest migration."""
+stored, the key-value store's table, the import of every area's models,
+and whether the schema is at the latest migration."""
 
 from __future__ import annotations
 
+import importlib
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from advanced_alchemy.base import UUIDAuditBase
 from alembic.config import Config
 from alembic.runtime.migration import MigrationContext
 from alembic.script import ScriptDirectory
-from sqlalchemy import Enum
+from sqlalchemy import Enum, LargeBinary, String
+from sqlalchemy.orm import Mapped, mapped_column
 
 if TYPE_CHECKING:
     import enum
@@ -37,6 +41,39 @@ def string_enum(enum_class: type[enum.Enum], length: int = 16) -> Enum:
         native_enum=False,
         length=length,
     )
+
+
+# Every area's models: the metadata needs all the tables (Alembic, the
+# tests), and the mappers resolve relationships named as strings once all
+# the classes are loaded.
+MODEL_MODULES = (
+    "app.accounts.models",
+    "app.projects.models",
+    "app.sharing.models",
+    "app.filtering.models",
+    "app.tracking.models",
+    "app.reporting.models",
+)
+
+
+def load_models() -> None:
+    """Import every area's models."""
+    for module in MODEL_MODULES:
+        importlib.import_module(module)
+
+
+# A store's namespace and a client's address, with Litestar's prefix.
+MAX_STORE_KEY = 255
+
+
+class StoreEntry(UUIDAuditBase):
+    """A value of the app's key-value store (`app.web.stores`): the
+    rate limits' counts, which every worker must see. Expired entries are
+    deleted by the daily purge."""
+
+    key: Mapped[str] = mapped_column(String(MAX_STORE_KEY), unique=True)
+    value: Mapped[bytes] = mapped_column(LargeBinary)
+    expires_at: Mapped[datetime | None] = mapped_column(default=None, index=True)
 
 
 def alembic_config() -> Config:

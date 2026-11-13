@@ -6,15 +6,15 @@ from typing import TYPE_CHECKING
 
 from litestar.exceptions import NotAuthorizedException
 
+from app.accounts.models import hash_api_token
 from app.db import utcnow
-from app.models.auth import hash_api_token
 from app.web.repositories import AsyncUserRepository
 
 if TYPE_CHECKING:
     from litestar.connection import ASGIConnection
     from litestar.handlers import BaseRouteHandler
 
-    from app.models.auth import User
+    from app.accounts.models import User
 
 
 def get_bearer_token(connection: ASGIConnection) -> str | None:

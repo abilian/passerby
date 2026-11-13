@@ -11,8 +11,7 @@ from litestar.stores.base import Store
 from sqlalchemy import delete, select
 from sqlalchemy.dialects import postgresql, sqlite
 
-from app.db import utcnow
-from app.models.store import StoreEntry
+from app.db import StoreEntry, utcnow
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable

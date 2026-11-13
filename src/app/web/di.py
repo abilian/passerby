@@ -18,13 +18,14 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 
+from app.accounts.models import User  # noqa: TC001 - Dishka resolves this at runtime
 from app.config import Settings
 from app.db import utcnow
-from app.models import (
-    Project,
-    ProjectViewer,
-)
-from app.models.auth import User  # noqa: TC001 - Dishka resolves this at runtime
+from app.projects.icons import IconFetcher, icon_client
+from app.projects.models import Project
+from app.reporting.stats import AsyncStatsService
+from app.sharing.models import ProjectViewer
+from app.tracking.geoip import GeoIP
 
 from .auth.guards import get_owned_project, require_user
 from .auth.session import SessionManager
@@ -35,9 +36,6 @@ from .repositories import (
     AsyncUserRepository,
     AsyncVisitRepository,
 )
-from .services.geoip import GeoIP
-from .services.icons import IconFetcher, icon_client
-from .services.stats import AsyncStatsService
 from .ui import Sidebar
 
 

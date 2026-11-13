@@ -30,11 +30,13 @@ from sqlalchemy import Connection, Engine, Table, create_engine, event, func, se
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.orm import Session
 
+from app.accounts.models import User
 from app.config import get_settings
 from app.db import alembic_config
-from app.models import HostPattern, Project, Site, User
-from app.models.visit import DeviceType, Event, ExcludedReason, Visit
-from app.web.services.stats import AsyncStatsService, Filters, resolve_range
+from app.filtering.models import ExcludedReason
+from app.projects.models import HostPattern, Project, Site
+from app.reporting.stats import AsyncStatsService, Filters, resolve_range
+from app.tracking.models import DeviceType, Event, Visit
 
 TZ = ZoneInfo("Europe/Paris")
 BATCH = 5000

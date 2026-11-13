@@ -9,7 +9,7 @@ from litestar.testing import AsyncTestClient
 from sqlalchemy import select, update
 
 from app.db import utcnow
-from app.models import Dismissal
+from app.reporting.models import Dismissal
 from tests.c_e2e.conftest import add_visit, make_project
 
 pytestmark = pytest.mark.anyio

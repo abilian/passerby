@@ -14,24 +14,26 @@ from litestar.response import Redirect, Template
 from sqlalchemy import delete, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession  # noqa: TC002 - Dishka
 
+from app.accounts.models import User  # noqa: TC001 - Dishka
 from app.db import utcnow
-from app.models import Dismissal, ProjectStar, User
-from app.web.attention import (
+from app.projects.models import ProjectStar
+from app.reporting.attention import (
     DISMISS_FOR,
     project_problems,
     unclaimed_key,
     worst,
 )
-from app.web.auth.guards import auth_guard
-from app.web.forms import FormBody, RangeKey, range_context
-from app.web.repositories import (  # noqa: TC001 - Dishka
-    AsyncUnclaimedHostRepository,
-)
-from app.web.services.stats import (
+from app.reporting.models import Dismissal
+from app.reporting.stats import (
     AsyncStatsService,
     Overview,
     Summary,
     choose_range,
+)
+from app.web.auth.guards import auth_guard
+from app.web.forms import FormBody, RangeKey, range_context
+from app.web.repositories import (  # noqa: TC001 - Dishka
+    AsyncUnclaimedHostRepository,
 )
 from app.web.ui import Sidebar  # noqa: TC001 - Dishka
 

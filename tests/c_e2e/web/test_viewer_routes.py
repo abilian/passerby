@@ -6,7 +6,9 @@ import pytest
 from litestar.testing import AsyncTestClient
 from sqlalchemy import func, select
 
-from app.models import Project, ProjectViewer, User
+from app.accounts.models import User
+from app.projects.models import Project
+from app.sharing.models import ProjectViewer
 from app.web.auth.session import SessionManager
 from tests.c_e2e.conftest import add_visit, as_device, make_project
 from tests.images import image

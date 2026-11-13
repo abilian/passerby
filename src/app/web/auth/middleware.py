@@ -15,7 +15,7 @@ if TYPE_CHECKING:
     from dishka import AsyncContainer
     from litestar.types import ASGIApp, Receive, Scope, Send
 
-    from app.models.auth import User
+    from app.accounts.models import User
 
 
 class AuthMiddleware:

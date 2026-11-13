@@ -33,25 +33,37 @@ from litestar.response import Redirect, Stream, Template
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession  # noqa: TC002 - Dishka
 
+from app.accounts.models import User, normalize_email
 from app.config import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE
 from app.db import utcnow
-from app.models import (
-    Event,
+from app.filtering.rules import (
+    add_hosting_network,
+    add_spam_referrer,
+    looks_like_hosting,
+)
+from app.housekeeping.reapply import reapply_rules
+from app.projects.icons import (
+    MAX_ICON_BYTES,
+    IconError,
+    IconFetcher,
+    as_icon,
+    set_icon,
+)
+from app.projects.models import (
     HostPattern,
     Project,
     ProjectStar,
-    ProjectViewer,
-    ShareLink,
     Site,
-    UnclaimedHost,
-    User,
-    Visit,
-)
-from app.models.auth import normalize_email
-from app.models.project import (
     StatusEnum,
+    UnclaimedHost,
     candidate_patterns,
 )
+from app.reporting.stats import (
+    AsyncStatsService,
+    choose_range,
+)
+from app.sharing.models import ProjectViewer, ShareLink
+from app.tracking.models import Event, Visit
 from app.web.auth.guards import (
     auth_guard,
     get_owned_project,
@@ -72,7 +84,6 @@ from app.web.forms import (
     parse_retention,
     range_context,
 )
-from app.web.reapply import reapply_rules
 from app.web.report import (
     DETAILS_QUERY,
     REPORT_QUERY,
@@ -86,22 +97,6 @@ from app.web.repositories import (
     AsyncProjectRepository,
     AsyncUnclaimedHostRepository,
     AsyncVisitRepository,
-)
-from app.web.rules import (
-    add_hosting_network,
-    add_spam_referrer,
-    looks_like_hosting,
-)
-from app.web.services.icons import (
-    MAX_ICON_BYTES,
-    IconError,
-    IconFetcher,
-    as_icon,
-    set_icon,
-)
-from app.web.services.stats import (
-    AsyncStatsService,
-    choose_range,
 )
 from app.web.ui import Sidebar  # noqa: TC001 - Dishka
 

@@ -13,7 +13,7 @@ from litestar.exceptions import ClientException
 from litestar.params import Body
 from litestar.response import Redirect, Template
 
-from app.models.auth import User, check_password_of_no_account, normalize_email
+from app.accounts.models import User, check_password_of_no_account, normalize_email
 from app.web.auth.guards import auth_guard
 from app.web.auth.session import SessionManager  # noqa: TC001
 from app.web.forms import PASSWORD_ATTEMPTS

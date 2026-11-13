@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
+from app.reporting.stats import Overview, Summary
 from app.web.routes.dashboard import change_ratio, sort_rows, totals
-from app.web.services.stats import Overview, Summary
 
 
 def figures(

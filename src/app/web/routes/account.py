@@ -10,7 +10,7 @@ from litestar import Controller, get, post
 from litestar.params import FromQuery  # noqa: TC002 - Litestar reads it at runtime
 from litestar.response import Redirect, Template
 
-from app.models.auth import User  # noqa: TC001 - Dishka
+from app.accounts.models import User  # noqa: TC001 - Dishka
 from app.web.auth.guards import auth_guard
 from app.web.auth.session import SessionManager  # noqa: TC001 - Dishka
 from app.web.forms import PASSWORD_ATTEMPTS, FormBody

@@ -28,6 +28,7 @@ from pagebar import PagebarMiddleware, pagebar_html
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.config import Settings, get_settings
+from app.db import load_models
 
 from .auth import AuthMiddleware
 from .di import get_providers
@@ -217,6 +218,7 @@ def create_app(
     """Create and configure the Litestar application: from the environment's
     settings and the providers of di.py, unless given others (the tests)."""
     settings = settings or get_settings()
+    load_models()
     configure_logging()
 
     # OpenAPI configuration

@@ -9,9 +9,10 @@ from alembic import command
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
+from app.accounts.models import User
 from app.config import get_settings
 from app.db import alembic_config
-from app.models import HostPattern, Project, User
+from app.projects.models import HostPattern, Project
 
 ADMIN_EMAIL = "admin@example.com"
 ADMIN_PASSWORD = "admin123"  # noqa: S105 - dev-only fixture, never used in prod

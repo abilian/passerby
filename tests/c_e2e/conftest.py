@@ -24,26 +24,22 @@ from dishka import provide
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
+from app.accounts.models import User
 from app.config import Settings
 from app.db import utcnow
-from app.models import (
-    Event,
-    ExcludedReason,
-    HostPattern,
-    Project,
-    Site,
-    User,
-    Visit,
-)
+from app.projects.icons import IconFetcher, icon_client
+from app.projects.models import HostPattern, Project, Site
+from app.tracking.models import Event, Visit
 
 # Import models to ensure they're registered with Base
 from app.web.auth.session import SessionManager
 from app.web.di import CoreProvider, get_providers
 from app.web.main import create_app
-from app.web.services.icons import IconFetcher, icon_client
 
 if TYPE_CHECKING:
     from litestar import Litestar
+
+    from app.filtering.models import ExcludedReason
 
 # SQLite file by default; set TEST_DATABASE_URL to a PostgreSQL database
 # (e.g. postgresql:///abilian_analytics_test) to run against it instead.

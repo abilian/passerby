@@ -14,13 +14,16 @@ import pytest
 import user_agents
 from pydantic import ValidationError
 
+from app.accounts.models import User
 from app.config import Settings
 from app.db import utcnow
-from app.models import Event, Project, UnclaimedHost, User, Visit
+from app.projects.models import Project, UnclaimedHost
+from app.reporting.stats import _as_utc
+from app.tracking.ingest import _in_networks, get_device_type, is_dnt_enabled
+from app.tracking.models import Event, Visit
 from app.web.auth.api_auth import get_bearer_token
 from app.web.auth.guards import get_current_user
 from app.web.auth.session import SessionData
-from app.web.ingest import _in_networks, is_dnt_enabled
 from app.web.repositories import (
     AsyncEventRepository,
     AsyncProjectRepository,
@@ -29,9 +32,7 @@ from app.web.repositories import (
     AsyncVisitRepository,
 )
 from app.web.routes.tracker import PIXEL_GIF, parse_body, parse_load_time
-from app.web.rules import get_device_type
 from app.web.security import get_client_ip
-from app.web.services.stats import _as_utc
 
 
 class TestTrackerHelpers:

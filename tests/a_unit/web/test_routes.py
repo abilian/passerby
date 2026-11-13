@@ -8,16 +8,10 @@ from uuid import uuid4
 import pytest
 from litestar.exceptions import ClientException
 
-from app.models import (
-    Event,
-    EventType,
-    ExcludedReason,
-    HostPattern,
-    Project,
-    StatusEnum,
-    User,
-    Visit,
-)
+from app.accounts.models import User
+from app.filtering.models import ExcludedReason
+from app.projects.models import HostPattern, Project, StatusEnum
+from app.tracking.models import Event, EventType, Visit
 from app.web.forms import (
     FormError,
     parse_countries,

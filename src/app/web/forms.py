@@ -12,21 +12,21 @@ from litestar.enums import RequestEncodingType
 from litestar.middleware.rate_limit import RateLimitConfig
 from litestar.params import Body, QueryParameter
 
-from app.models.project import (
+from app.projects.models import (
     host_of,
     is_trackable_hostname,
     normalize_hostname,
+    parse_network_list,
     parse_pattern,
 )
-from app.models.utils import parse_network_list
-from app.web.security import client_key
-from app.web.services.stats import (
+from app.reporting.stats import (
     CALENDAR_RANGES,
     NO_FILTERS,
     ROLLING_RANGES,
     Filters,
     RangeChoice,
 )
+from app.web.security import client_key
 
 FormBody = Body(media_type=RequestEncodingType.URL_ENCODED)
 RangeKey = Annotated[str, QueryParameter(name="range")]

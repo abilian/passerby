@@ -9,13 +9,15 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from app.web.services.stats import (  # noqa: TC001 - Litestar reads it at runtime
+from app.reporting.stats import (  # noqa: TC001 - Litestar reads it at runtime
     Report,
     Summary,
 )
 
 if TYPE_CHECKING:
-    from app.models import Event, Project, User, Visit
+    from app.accounts.models import User
+    from app.projects.models import Project
+    from app.tracking.models import Event, Visit
 
 
 @dataclass

@@ -65,9 +65,9 @@ lint.extend-ignore = [
     "S608", # SQL text in tests is dumps to import, never a query
     "RUF012", # mutable class defaults in test mocks are fine
 ]
-"src/app/models/**/*.py" = [
-    "TC003", # SQLAlchemy needs this at runtime
-]
+# SQLAlchemy reads the models' annotations (Mapped[...]) at runtime.
+"src/app/*/models.py" = ["TC001", "TC003"]
+"src/app/db.py" = ["TC003"]
 
 [lint.isort]
 combine-as-imports = true

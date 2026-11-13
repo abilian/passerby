@@ -16,7 +16,10 @@ from litestar.response import Redirect, Template
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession  # noqa: TC002 - Dishka
 
-from app.models import Project, ShareLink, User
+from app.accounts.models import User
+from app.projects.models import Project
+from app.reporting.stats import AsyncStatsService  # noqa: TC001 - Dishka
+from app.sharing.models import ShareLink
 from app.web.report import (
     DETAILS_QUERY,
     REPORT_QUERY,
@@ -25,7 +28,6 @@ from app.web.report import (
     details_page,
     report_page,
 )
-from app.web.services.stats import AsyncStatsService  # noqa: TC001 - Dishka
 
 # The token is in the URL: search engines must not list a page someone
 # pasted somewhere. (Links to other sites don't pass it on as a Referer:

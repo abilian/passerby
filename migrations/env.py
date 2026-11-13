@@ -11,12 +11,13 @@ from alembic import context
 from sqlalchemy import pool
 from sqlalchemy.ext.asyncio import create_async_engine
 
-import app.models  # noqa: F401 - registers the tables
 from app.config import get_settings
+from app.db import load_models
 
 if TYPE_CHECKING:
     from sqlalchemy.engine import Connection
 
+load_models()  # registers every table
 target_metadata = UUIDAuditBase.metadata
 
 

@@ -12,7 +12,7 @@ from litestar.exceptions import (
     PermissionDeniedException,
 )
 
-from app.models.auth import User
+from app.accounts.models import User
 from app.web.auth.guards import (
     auth_guard,
     require_user,

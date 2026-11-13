@@ -1,0 +1,561 @@
+"""The report figures against a real database (SQLite, or PostgreSQL)."""
+
+from __future__ import annotations
+
+from datetime import UTC, date, datetime, timedelta
+from typing import TYPE_CHECKING
+from zoneinfo import ZoneInfo
+
+import pytest
+from advanced_alchemy.filters import LimitOffset
+
+from app.filtering.models import ExcludedReason
+from app.reporting.stats import (
+    SPARK_DAYS,
+    AsyncStatsService,
+    Filters,
+    Period,
+    SiteShare,
+    Summary,
+    choose_range,
+)
+from app.web.repositories import NEWEST_VISITS_FIRST, AsyncVisitRepository
+from tests.b_integration.conftest import NOW
+
+if TYPE_CHECKING:
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+    from app.projects.models import Project
+
+pytestmark = pytest.mark.anyio
+
+WEEK = Period(NOW - timedelta(days=7), NOW)
+
+
+@pytest.fixture
+def stats(db_session: AsyncSession) -> AsyncStatsService:
+    return AsyncStatsService(db_session, NOW)
+
+
+async def test_all_time_starts_with_the_first_visit(world, db_session) -> None:
+    lab, other = await world.project("Lab"), await world.project("Other")
+    await world.visit(await world.site(lab), datetime(2019, 3, 5, 23, 30, tzinfo=UTC))
+    await world.visit(await world.site(other), datetime(2018, 1, 1, tzinfo=UTC))
+    paris = ZoneInfo("Europe/Paris")
+
+    choice = await choose_range(db_session, [lab], "all", paris, NOW)
+
+    # March 6 had begun in Paris: its midnight, in UTC.
+    assert choice.period == Period(datetime(2019, 3, 5, 23, tzinfo=UTC), NOW)
+    assert choice.label == "All time"
+    both = await choose_range(db_session, [lab, other], "all", paris, NOW)
+    assert both.period.start.year == 2017  # Paris's January 1, in UTC
+
+
+async def test_all_time_without_visits_is_today(world, db_session) -> None:
+    project = await world.project()
+
+    choice = await choose_range(db_session, [project], "all", ZoneInfo("UTC"), NOW)
+
+    assert choice.period.start == NOW.replace(hour=0, minute=0, second=0, microsecond=0)
+
+
+async def test_headline_figures(world, stats) -> None:
+    project = await world.project()
+    site = await world.site(project, "a.example.com")
+    await world.visit(
+        site, NOW - timedelta(days=1), "/", "/b", duration=timedelta(seconds=60)
+    )
+    await world.visit(site, NOW - timedelta(days=2), "/")
+
+    result = await stats.get_stats(project, WEEK)
+
+    assert (result.visits, result.pageviews) == (2, 3)
+    assert result.bounce_rate_pct == 50
+    assert result.avg_visit_duration == pytest.approx(30)
+    # A float on PostgreSQL too, whose EXTRACT is numeric: the API sends it.
+    assert type(result.avg_visit_duration) is float
+    assert result.avg_load_time == pytest.approx(100)
+    assert result.pageviews_per_visit == 1.5
+
+
+async def test_excluded_visits_are_left_out(world, stats) -> None:
+    project = await world.project()
+    site = await world.site(project, "a.example.com")
+    await world.visit(site, NOW - timedelta(days=1), "/")
+    await world.visit(
+        site, NOW - timedelta(days=1), "/wp-login.php", excluded=ExcludedReason.BOT_UA
+    )
+
+    result = await stats.get_stats(project, WEEK)
+
+    assert (result.visits, result.pageviews) == (1, 1)
+    assert [row["value"] for row in result.pages] == ["/"]
+
+
+async def test_the_period_is_respected(world, stats) -> None:
+    project = await world.project()
+    site = await world.site(project, "a.example.com")
+    await world.visit(site, NOW - timedelta(days=1), "/inside")
+    await world.visit(site, WEEK.start, "/first-instant")  # in: [start, end)
+    await world.visit(site, WEEK.end, "/after")  # out
+    await world.visit(site, NOW - timedelta(days=10), "/before")
+
+    result = await stats.get_stats(project, WEEK)
+
+    assert sorted(row["value"] for row in result.pages) == [
+        "/first-instant",
+        "/inside",
+    ]
+    assert result.compare.visits == 1  # the previous week has /before
+    assert result.compare.pageviews == 1
+
+
+async def test_tables(world, stats) -> None:
+    project = await world.project()
+    a = await world.site(project, "a.example.com")
+    b = await world.site(project, "b.example.com")
+    await world.visit(a, NOW - timedelta(days=1), "/x", "/y")
+    await world.visit(b, NOW - timedelta(days=1), "/x", country="DE")
+
+    result = await stats.get_stats(project, WEEK)
+
+    assert result.pages == [{"value": "/x", "count": 2}, {"value": "/y", "count": 1}]
+    assert result.referrers == [{"value": "ref.example.org", "count": 2}]
+    assert result.hostnames == [
+        {"value": "a.example.com", "count": 2},
+        {"value": "b.example.com", "count": 1},
+    ]
+    assert result.countries == [
+        {"value": "DE", "count": 1},
+        {"value": "FR", "count": 1},
+    ]
+
+
+async def test_site_filter(world, stats) -> None:
+    project = await world.project()
+    a = await world.site(project, "a.example.com")
+    b = await world.site(project, "b.example.com")
+    await world.visit(a, NOW - timedelta(days=1), "/a")
+    await world.visit(b, NOW - timedelta(days=1), "/b")
+
+    result = await stats.get_stats(project, WEEK, filters=Filters(site="b.example.com"))
+
+    assert (result.visits, result.pageviews) == (1, 1)
+    assert [row["value"] for row in result.pages] == ["/b"]
+
+
+async def test_other_projects_are_left_out(world, stats) -> None:
+    lab = await world.project("Lab")
+    other = await world.project("Other")
+    await world.visit(
+        await world.site(lab, "lab.example.com"), NOW - timedelta(hours=1)
+    )
+    await world.visit(
+        await world.site(other, "other.example.com"), NOW - timedelta(hours=1)
+    )
+
+    assert (await stats.get_stats(lab, WEEK)).visits == 1
+
+
+async def test_daily_chart_in_the_viewer_timezone(world, stats) -> None:
+    project = await world.project()
+    site = await world.site(project, "a.example.com")
+    # 22:30 UTC on June 13 is 00:30 on June 14 in Paris.
+    await world.visit(site, datetime(2026, 6, 13, 22, 30, tzinfo=UTC))
+
+    chart = (await stats.get_stats(project, WEEK, ZoneInfo("Europe/Paris"))).chart
+
+    assert chart["granularity"] == "day"
+    assert chart["labels"][0] == "2026-06-08"
+    assert len(chart["labels"]) == 8
+    by_day = dict(zip(chart["labels"], chart["visits"], strict=True))
+    assert by_day[date(2026, 6, 14).isoformat()] == 1
+    assert sum(chart["visits"]) == 1
+
+
+async def test_daily_chart_in_a_half_hour_zone(world, stats) -> None:
+    """Kolkata is UTC+5:30: the database's counts are fine enough for its
+    midnights, at 18:30 UTC."""
+    project = await world.project()
+    site = await world.site(project, "a.example.com")
+    await world.visit(site, datetime(2026, 6, 12, 18, 15, tzinfo=UTC))  # 23:45
+    await world.visit(site, datetime(2026, 6, 12, 18, 45, tzinfo=UTC))  # 00:15
+
+    chart = (await stats.get_stats(project, WEEK, ZoneInfo("Asia/Kolkata"))).chart
+
+    by_day = dict(zip(chart["labels"], chart["visits"], strict=True))
+    assert (by_day["2026-06-12"], by_day["2026-06-13"]) == (1, 1)
+
+
+async def test_hourly_chart_for_short_periods(world, stats) -> None:
+    project = await world.project()
+    site = await world.site(project, "a.example.com")
+    await world.visit(site, NOW - timedelta(minutes=90), "/", "/b")
+
+    period = Period(NOW - timedelta(hours=24), NOW)
+    chart = (await stats.get_stats(project, period)).chart
+
+    assert chart["granularity"] == "hour"
+    assert len(chart["labels"]) == 24
+    assert chart["pageviews"][-2] == 2  # 10:30 falls in the 10:00 bucket
+
+
+async def test_currently_online(world, stats) -> None:
+    project = await world.project()
+    site = await world.site(project, "a.example.com")
+    await world.visit(site, NOW - timedelta(minutes=1))
+    await world.visit(site, NOW - timedelta(hours=1))
+    await world.visit(site, NOW, excluded=ExcludedReason.DATACENTER)
+
+    result = await stats.get_stats(project, Period.last(timedelta(days=1), NOW))
+
+    assert result.currently_online == 1
+
+
+async def test_summaries_cover_every_project(world, stats) -> None:
+    lab = await world.project("Lab")
+    empty = await world.project("Empty")
+    site = await world.site(lab, "lab.example.com")
+    await world.visit(site, NOW - timedelta(days=1), "/", "/b")
+    await world.visit(site, NOW - timedelta(days=1), "/")
+
+    summaries = await stats.get_summaries([lab, empty], WEEK)
+
+    assert summaries[lab.id] == Summary(
+        visits=2,
+        pageviews=3,
+        pageviews_per_visit=1.5,
+        bounce_rate_pct=50,
+        avg_visit_duration=0,
+    )
+    assert summaries[empty.id] == Summary()
+
+
+async def test_overview_compares_periods_and_draws_a_month(world, stats) -> None:
+    lab = await world.project("Lab")
+    empty = await world.project("Empty")
+    site = await world.site(lab, "lab.example.com")
+    await world.visit(site, NOW - timedelta(minutes=1), "/")  # online
+    await world.visit(site, NOW - timedelta(days=2), "/", "/b")
+    await world.visit(site, NOW - timedelta(days=9), "/")  # the week before
+    await world.visit(site, NOW - timedelta(days=1), excluded=ExcludedReason.HEADLESS)
+    await world.visit(site, NOW - timedelta(days=8), excluded=ExcludedReason.BOT_UA)
+    await world.visit(site, NOW - timedelta(days=8), excluded=ExcludedReason.BOT_UA)
+
+    overview = await stats.get_overview(
+        [lab, empty], Period.last(timedelta(days=7), NOW), ZoneInfo("UTC")
+    )
+
+    figures = overview[lab.id]
+    assert (figures.visits, figures.pageviews) == (2, 3)
+    assert figures.previous.visits == 1
+    assert (figures.excluded, figures.prev_excluded) == (1, 2)
+    assert figures.online == 1
+    spark = figures.spark
+    assert len(spark) == SPARK_DAYS
+    # Today, two days ago, nine days ago (in the sparkline, not the period);
+    # excluded visits don't count.
+    assert (spark[-1], spark[-3], spark[-10]) == (1, 1, 1)
+    assert sum(spark) == 3
+    assert overview[empty.id].spark == (0,) * SPARK_DAYS
+    assert overview[empty.id].online == 0
+
+
+async def test_overview_names_the_main_network_left_out(world, stats) -> None:
+    lab = await world.project("Lab")
+    site = await world.site(lab, "lab.example.com")
+    bot = ExcludedReason.DATACENTER
+    for asn, org, count in ((14061, "DigitalOcean", 2), (16509, "Amazon", 1)):
+        for _ in range(count):
+            await world.visit(site, excluded=bot, asn=asn, asn_org=org)
+    # Before the period, and counted: neither weighs.
+    for _ in range(3):
+        await world.visit(site, NOW - timedelta(days=9), excluded=bot, asn=16509)
+    await world.visit(site, asn=16509)
+
+    overview = await stats.get_overview([lab], WEEK, ZoneInfo("UTC"))
+
+    assert overview[lab.id].top_excluded_network == (14061, "DigitalOcean", 2)
+
+
+async def test_overview_splits_a_project_by_site(world, stats) -> None:
+    lab = await world.project("Lab")
+    a = await world.site(lab, "a.example.com")
+    b = await world.site(lab, "b.example.com")
+    await world.visit(a, NOW - timedelta(days=1), "/", "/x")
+    await world.visit(a, NOW - timedelta(days=2), "/")
+    await world.visit(b, NOW - timedelta(days=1), "/")
+    await world.visit(b, NOW - timedelta(days=9), "/")  # the week before
+    await world.visit(b, NOW - timedelta(days=1), excluded=ExcludedReason.HEADLESS)
+
+    overview = await stats.get_overview(
+        [lab], Period.last(timedelta(days=7), NOW), ZoneInfo("UTC")
+    )
+
+    assert overview[lab.id].sites == (
+        SiteShare("a.example.com", visits=2, prev_visits=0, pageviews=3),
+        SiteShare("b.example.com", visits=1, prev_visits=1, pageviews=1),
+    )
+
+
+async def test_visit_paths(world, stats) -> None:
+    project = await world.project()
+    site = await world.site(project, "a.example.com")
+    long = await world.visit(site, NOW, "/start", "/b", "/c")
+    short = await world.visit(site, NOW, "/only")
+
+    paths = await stats.get_visit_paths([long.id, short.id])
+
+    assert paths[long.id] == {
+        "pages": 3,
+        "entry": "/start",
+        "referrer": "ref.example.org",
+    }
+    assert paths[short.id]["pages"] == 1
+
+
+async def test_stats_count_what_was_left_out(world, stats) -> None:
+    project = await world.project()
+    site = await world.site(project, "a.example.com")
+    await world.visit(site, NOW - timedelta(days=1), "/")
+    await world.visit(
+        site, NOW - timedelta(days=1), "/a", excluded=ExcludedReason.BOT_UA
+    )
+    await world.visit(
+        site, NOW - timedelta(days=2), "/b", excluded=ExcludedReason.HEADLESS
+    )
+
+    everything = await stats.get_stats(project, WEEK)
+    on_a = await stats.get_stats(project, WEEK, filters=Filters(page="/a"))
+
+    assert everything.visits == 1
+    assert everything.excluded == 2
+    assert on_a.excluded == 1
+
+
+async def test_entry_pages(world, stats) -> None:
+    project = await world.project()
+    site = await world.site(project, "a.example.com")
+    await world.visit(site, NOW - timedelta(days=1), "/start", "/b")
+    await world.visit(site, NOW - timedelta(days=1), "/b")
+    await world.visit(
+        site, NOW - timedelta(days=2), "/bot", excluded=ExcludedReason.BOT_UA
+    )
+
+    everything = await stats.get_stats(project, WEEK)
+    through_b = await stats.get_stats(project, WEEK, filters=Filters(page="/b"))
+
+    assert everything.entry_pages == [
+        {"value": "/b", "count": 1},
+        {"value": "/start", "count": 1},
+    ]
+    # The visits that saw /b, and where they began: not just /b.
+    assert {row["value"] for row in through_b.entry_pages} == {"/b", "/start"}
+
+
+async def test_campaigns(world, stats) -> None:
+    project = await world.project()
+    site = await world.site(project, "a.example.com")
+    day = NOW - timedelta(days=1)
+    spring = "utm_source=newsletter&utm_campaign=spring&utm_medium=email"
+    await world.visit(site, day, "/", "/b", query=spring)
+    await world.visit(site, day, "/", query=spring + "&x=1")
+    await world.visit(site, day, "/", query="utm_source=chatgpt.com")
+    await world.visit(site, day, "/", query="page=2")  # no campaign
+    await world.visit(site, day, "/", query=spring, excluded=ExcludedReason.BOT_UA)
+
+    stats_ = await stats.get_stats(project, WEEK)
+
+    assert stats_.campaigns == [
+        {"value": "spring (newsletter)", "count": 2},
+        {"value": "chatgpt.com", "count": 1},
+    ]
+
+
+async def test_overview_of_no_projects(stats) -> None:
+    assert await stats.get_overview([], WEEK, ZoneInfo("UTC")) == {}
+
+
+async def test_visit_pages_never_repeat_a_visit(
+    world, db_session: AsyncSession
+) -> None:
+    """Even when visits start at the same instant: the id breaks ties."""
+    project = await world.project()
+    site = await world.site(project, "a.example.com")
+    for _ in range(7):
+        await world.visit(site, NOW)
+
+    repo = AsyncVisitRepository(session=db_session)
+    page_one, total = await repo.get_many_and_count(
+        LimitOffset(limit=4, offset=0), *NEWEST_VISITS_FIRST, project_id=project.id
+    )
+    page_two, _ = await repo.get_many_and_count(
+        LimitOffset(limit=4, offset=4), *NEWEST_VISITS_FIRST, project_id=project.id
+    )
+
+    assert total == 7
+    assert len({v.id for v in [*page_one, *page_two]}) == 7
+
+
+async def test_filtering_report(world, stats) -> None:
+    project = await world.project()
+    site = await world.site(project, "a.example.com")
+    for _ in range(3):
+        await world.visit(site, NOW - timedelta(days=1))
+    await world.visit(site, NOW - timedelta(days=1), excluded=ExcludedReason.BOT_UA)
+    dc = await world.visit(
+        site, NOW - timedelta(hours=1), excluded=ExcludedReason.DATACENTER
+    )
+    dc.asn, dc.asn_org = 16509, "AMAZON-02"
+    await world.db.flush()
+    await world.visit(site, NOW - timedelta(days=30), excluded=ExcludedReason.BOT_UA)
+
+    report = await stats.get_filtering(project, WEEK)
+
+    assert (report["total"], report["counted"]) == (5, 3)
+    assert {r["reason"]: r["count"] for r in report["by_reason"]} == {
+        ExcludedReason.BOT_UA: 1,
+        ExcludedReason.DATACENTER: 1,
+    }
+    assert report["excluded_networks"] == [
+        {"asn": 16509, "org": "AMAZON-02", "count": 1}
+    ]
+    assert report["counted_networks"] == []
+    assert [v.excluded_reason for v in report["sample"]] == [
+        ExcludedReason.DATACENTER,
+        ExcludedReason.BOT_UA,
+    ]
+
+
+async def test_both_periods_figures_stay_apart(world, stats) -> None:
+    project = await world.project()
+    site = await world.site(project, "a.example.com")
+    await world.visit(site, NOW - timedelta(days=1), "/")  # a bounce
+    await world.visit(
+        site, NOW - timedelta(days=8), "/", "/b", duration=timedelta(seconds=60)
+    )
+
+    result = await stats.get_stats(project, WEEK)
+    previous = result.compare
+
+    assert (result.visits, result.pageviews) == (1, 1)
+    assert result.bounce_rate_pct == 100
+    assert result.avg_visit_duration == pytest.approx(0)
+    assert (previous.visits, previous.pageviews) == (1, 2)
+    assert previous.bounce_rate_pct == 0
+    assert previous.avg_visit_duration == pytest.approx(60)
+    assert previous.avg_load_time == pytest.approx(100)
+
+
+async def test_empty_periods(world, stats) -> None:
+    project = await world.project()
+
+    result = await stats.get_stats(project, WEEK)
+
+    assert (result.visits, result.pageviews) == (0, 0)
+    assert result.bounce_rate_pct is None
+    assert result.compare.avg_visit_duration is None
+
+
+@pytest.fixture
+async def filtered_world(world) -> Project:
+    """Two French desktop visits from Google, one German phone visit."""
+    project = await world.project()
+    a = await world.site(project, "a.example.com")
+    b = await world.site(project, "b.example.com")
+    await world.visit(a, NOW - timedelta(days=1), "/x", "/y")
+    await world.visit(a, NOW - timedelta(days=2), "/y")
+    german = await world.visit(b, NOW - timedelta(days=1), "/x", country="DE")
+    german.device_type = "PHONE"
+    await world.db.flush()
+    return project
+
+
+@pytest.mark.parametrize(
+    ("filters", "visits", "pageviews"),
+    [
+        (Filters(), 3, 4),
+        (Filters(page="/x"), 2, 2),  # visits that saw /x, and only /x views
+        (Filters(country="DE"), 1, 1),
+        (Filters(device="DESKTOP"), 2, 3),
+        (Filters(referrer="ref.example.org"), 3, 3),  # entry page views only
+        (Filters(site="b.example.com"), 1, 1),
+        (Filters(page="/y", country="FR"), 2, 2),
+        (Filters(page="/x", country="FR"), 1, 1),
+        (Filters(country="IT"), 0, 0),
+    ],
+)
+async def test_filters(
+    filtered_world, stats, filters: Filters, visits: int, pageviews: int
+) -> None:
+    result = await stats.get_stats(filtered_world, WEEK, filters=filters)
+
+    assert (result.visits, result.pageviews) == (visits, pageviews)
+    assert sum(result.chart["visits"]) == visits
+
+
+async def test_referrer_filter_lists_full_urls(filtered_world, stats) -> None:
+    result = await stats.get_stats(
+        filtered_world, WEEK, filters=Filters(referrer="ref.example.org")
+    )
+
+    assert result.referrer_urls == [
+        {"value": "https://www.ref.example.org/a", "count": 3}
+    ]
+
+
+def test_filters_from_query() -> None:
+    filters = Filters.from_query(
+        {"country": "FR", "page": "/x", "event": "Signup", "range": "7d"}
+    )
+
+    assert filters == Filters(country="FR", page="/x", event="Signup")
+    assert filters.active() == {"page": "/x", "country": "FR", "event": "Signup"}
+
+
+async def test_custom_events(world, stats) -> None:
+    """By name, with the visits that sent them; page views don't count them."""
+    project = await world.project()
+    site = await world.site(project, "a.example.com")
+    at = NOW - timedelta(days=1)
+    pro = await world.visit(site, at, "/", "/pricing")
+    free = await world.visit(site, at, "/pricing")
+    await world.visit(site, at, "/")
+    bot = await world.visit(site, at, "/", excluded=ExcludedReason.BOT_UA)
+    await world.event(pro, "Signup", at, plan="pro")
+    await world.event(pro, "Signup", at, plan="pro")
+    await world.event(free, "Signup", at, plan="free")
+    await world.event(free, "Download", at)
+    await world.event(bot, "Signup", at, plan="pro")
+
+    report = await stats.get_stats(project, WEEK)
+    signups = await stats.get_stats(project, WEEK, filters=Filters(event="Signup"))
+
+    assert report.events == [
+        {"value": "Signup", "count": 3, "visits": 2},
+        {"value": "Download", "count": 1, "visits": 1},
+    ]
+    assert report.pageviews == 4
+    assert report.event_properties == []  # no event filtered on
+    assert (signups.visits, signups.pageviews) == (2, 3)
+    assert signups.event_properties == [
+        {
+            "key": "plan",
+            "rows": [{"value": "pro", "count": 2}, {"value": "free", "count": 1}],
+        }
+    ]
+
+
+async def test_an_event_after_the_period_in_a_visit_inside_it(world, stats) -> None:
+    """Events are bounded in time, as visits are, but a visit's events
+    count with it, even those sent after the period ends."""
+    project = await world.project()
+    site = await world.site(project, "a.example.com")
+    late = await world.visit(site, NOW - timedelta(minutes=1), "/")
+    await world.event(late, "Signup", NOW + timedelta(minutes=5))
+    await world.event(late, "Signup", NOW - timedelta(days=30))  # impossible, ignored
+
+    report = await stats.get_stats(project, WEEK)
+
+    assert report.events == [{"value": "Signup", "count": 1, "visits": 1}]

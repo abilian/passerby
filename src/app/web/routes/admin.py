@@ -19,10 +19,20 @@ from litestar.response import Redirect, Template
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession  # noqa: TC002 - Dishka
 
+from app.accounts.models import User
+from app.accounts.users import UserError, create_user, generated_password
 from app.config import Settings  # noqa: TC001 - Dishka
 from app.db import utcnow
-from app.models import BlockedCountry, HostingNetwork, Project, SpamReferrer
-from app.models.auth import User
+from app.filtering.models import BlockedCountry, HostingNetwork, SpamReferrer
+from app.filtering.rules import (
+    HOSTING_ASNS,
+    SPAM_DOMAINS,
+    add_hosting_network,
+    add_spam_referrer,
+)
+from app.housekeeping.health import instance_checks, instance_facts
+from app.projects.models import Project
+from app.tracking.geoip import GeoIP  # noqa: TC001 - Dishka
 from app.web.auth.guards import staff_guard, superuser_guard
 from app.web.forms import (
     FormBody,
@@ -31,16 +41,7 @@ from app.web.forms import (
     parse_country_codes,
     parse_domain,
 )
-from app.web.health import instance_checks, instance_facts
-from app.web.rules import (
-    HOSTING_ASNS,
-    SPAM_DOMAINS,
-    add_hosting_network,
-    add_spam_referrer,
-)
-from app.web.services.geoip import GeoIP  # noqa: TC001 - Dishka
 from app.web.ui import Sidebar  # noqa: TC001 - Dishka
-from app.web.users import UserError, create_user, generated_password
 
 Action = Literal["deactivate", "reactivate", "promote", "demote"]
 

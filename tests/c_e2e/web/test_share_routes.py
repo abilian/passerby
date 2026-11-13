@@ -6,7 +6,8 @@ import pytest
 from litestar.testing import AsyncTestClient
 from sqlalchemy import select
 
-from app.models import ShareLink, User
+from app.accounts.models import User
+from app.sharing.models import ShareLink
 from tests.c_e2e.conftest import add_visit, as_device, make_project
 
 pytestmark = pytest.mark.anyio

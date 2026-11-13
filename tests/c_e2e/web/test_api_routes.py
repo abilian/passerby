@@ -10,8 +10,8 @@ from uuid import uuid4
 import pytest
 from litestar.testing import AsyncTestClient
 
-from app.models import Project
-from app.models.auth import User
+from app.accounts.models import User
+from app.projects.models import Project
 
 
 @pytest.mark.anyio

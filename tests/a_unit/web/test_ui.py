@@ -8,8 +8,8 @@ from uuid import uuid4
 
 import pytest
 
-from app.models import Project
-from app.models.visit import ExcludedReason
+from app.filtering.models import ExcludedReason
+from app.projects.models import Project
 from app.web.ui import (
     DASH,
     REASONS,

@@ -15,7 +15,7 @@ if TYPE_CHECKING:
     from litestar import Request
     from litestar.types import ASGIApp, Message, Receive, Scope, Send
 
-    from app.web.ingest import IPAddress
+    from app.tracking.ingest import IPAddress
 
 # Trust only the address our reverse proxy appends to X-Forwarded-For (the
 # right-most): anything before it was written by the client, so a bot could

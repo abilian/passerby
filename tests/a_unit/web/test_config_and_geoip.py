@@ -9,7 +9,7 @@ import pytest
 from loguru import logger
 
 from app.config import MIN_SECRET_KEY_LENGTH, Settings
-from app.web.services.geoip import GeoInfo, GeoIP
+from app.tracking.geoip import GeoInfo, GeoIP
 
 
 def settings_with(**kwargs: object) -> Settings:

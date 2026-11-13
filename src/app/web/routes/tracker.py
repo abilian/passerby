@@ -5,7 +5,7 @@ from __future__ import annotations
 import base64
 import json
 import math
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from dishka.integrations.litestar import FromDishka, inject
 from litestar import Controller, Request, Response, get, post
@@ -16,10 +16,14 @@ from sqlalchemy.ext.asyncio import AsyncSession  # noqa: TC002 - Dishka
 
 from app.config import Settings  # noqa: TC001 - Dishka
 from app.db import utcnow
-from app.web.ingest import Hit, Ingestor, is_dnt_enabled
+from app.housekeeping.retention import purge
+from app.tracking.geoip import GeoIP  # noqa: TC001 - Dishka
+from app.tracking.ingest import Hit, Ingestor, Outcome, is_dnt_enabled
 from app.web.security import client_key, get_client_ip
-from app.web.services.geoip import GeoIP  # noqa: TC001 - Dishka
 from app.web.static_files import StaticFile
+
+if TYPE_CHECKING:
+    from datetime import datetime
 
 # An hour of caching: tracker updates reach browsers within the hour.
 TRACKER_JS = StaticFile.load("t.js", "application/javascript", max_age=3600)
@@ -114,6 +118,15 @@ def build_hit(request: Request, body: dict[str, Any], origin: str | None) -> Hit
     )
 
 
+async def record(ingestor: Ingestor, hit: Hit, now: datetime) -> Outcome:
+    """Record a hit. The day's first also runs the daily housekeeping, which
+    tracking leaves to its callers."""
+    outcome = await ingestor.record(hit, now)
+    if ingestor.new_day:
+        await purge(ingestor.db, now, ingestor.settings.excluded_retention_days)
+    return outcome
+
+
 class TrackerController(Controller):
     """Anyone can send hits, so the responses never tell whether a hit
     was recorded."""
@@ -150,7 +163,7 @@ class TrackerController(Controller):
         if body is None:
             return
         hit = build_hit(request, body, request.headers.get("origin", ""))
-        outcome = await Ingestor(db, settings, geoip).record(hit, utcnow())
+        outcome = await record(Ingestor(db, settings, geoip), hit, utcnow())
         logger.debug("Hit {outcome}", outcome=outcome.value)
 
     @get("/t.gif", middleware=[HIT_RATE_LIMIT.middleware])
@@ -167,7 +180,7 @@ class TrackerController(Controller):
         referer = request.headers.get("referer", "")
         if referer:
             hit = build_hit(request, {"url": referer}, origin=None)
-            await Ingestor(db, settings, geoip).record(hit, utcnow())
+            await record(Ingestor(db, settings, geoip), hit, utcnow())
         return Response(
             PIXEL_GIF, media_type="image/gif", headers={"cache-control": "no-store"}
         )

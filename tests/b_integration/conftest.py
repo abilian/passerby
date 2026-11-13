@@ -16,24 +16,22 @@ from advanced_alchemy.base import UUIDAuditBase
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-import app.models  # noqa: F401 - registers the tables
+from app.accounts.models import User
 from app.config import Settings, get_settings
-from app.models import (
-    Event,
-    EventType,
-    ExcludedReason,
-    Project,
-    Site,
-    User,
-    Visit,
-)
+from app.db import load_models
+from app.projects.models import Project, Site
+from app.tracking.models import Event, EventType, Visit
 from app.web.main import create_app
+
+load_models()  # registers every table
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Iterator
 
     from litestar import Litestar
     from sqlalchemy.ext.asyncio import AsyncSession
+
+    from app.filtering.models import ExcludedReason
 
 
 def test_database_url() -> str:

@@ -11,7 +11,7 @@ from litestar.exceptions import (
 )
 from sqlalchemy import select
 
-from app.models import ProjectViewer
+from app.sharing.models import ProjectViewer
 
 if TYPE_CHECKING:
     from uuid import UUID
@@ -19,8 +19,8 @@ if TYPE_CHECKING:
     from litestar.connection import ASGIConnection
     from litestar.handlers import BaseRouteHandler
 
-    from app.models import Project
-    from app.models.auth import User
+    from app.accounts.models import User
+    from app.projects.models import Project
     from app.web.repositories import AsyncProjectRepository
 
 

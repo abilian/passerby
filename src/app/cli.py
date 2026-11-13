@@ -15,27 +15,29 @@ from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
+from app.accounts.models import User, normalize_email
+from app.accounts.users import UserError, create_user, generated_password
 from app.config import get_settings
-from app.db import schema_is_current, utcnow
-from app.importers.base import DumpError
-from app.importers.matomo import MatomoImporter
-from app.importers.umami import UmamiImporter
-from app.models import ExcludedReason, Project
-from app.models.auth import User, normalize_email
-from app.web.reapply import reapply_rules
-from app.web.retention import purge
-from app.web.services.geoip import (
+from app.db import load_models, schema_is_current, utcnow
+from app.housekeeping.reapply import reapply_rules
+from app.housekeeping.retention import purge
+from app.imports.base import DumpError
+from app.imports.matomo import MatomoImporter
+from app.imports.umami import UmamiImporter
+from app.projects.icons import IconFetcher, icon_client
+from app.projects.models import Project
+from app.tracking.geoip import (
     KINDS,
     GeoIPUpdateError,
     needs_update,
     update_database,
 )
-from app.web.services.icons import IconFetcher, icon_client
-from app.web.users import UserError, create_user, generated_password
 
 if TYPE_CHECKING:
     from collections import Counter
     from collections.abc import Sequence
+
+    from app.filtering.models import ExcludedReason
 
 
 class CommandError(Exception):
@@ -357,6 +359,7 @@ async def run(args: argparse.Namespace) -> None:
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    load_models()
     try:
         get_settings()
     except ValidationError as e:
