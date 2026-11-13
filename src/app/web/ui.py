@@ -16,12 +16,12 @@ from functools import cache
 from hashlib import sha256
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
-from zoneinfo import ZoneInfo
 
 import pycountry
 from markupsafe import Markup
 
 from app.filtering.models import ExcludedReason
+from app.text import num, when
 
 if TYPE_CHECKING:
     from app.projects.models import Project
@@ -128,15 +128,6 @@ NOTABLE_COUNT = 20
 NOTABLE_POINTS = 2
 
 DASH = "\u2013"  # for a missing value
-
-
-def num(value: float) -> str:
-    """12,345 below 100k, then 123k, 1.2M."""
-    if value >= 1_000_000:
-        return f"{value / 1_000_000:.1f}M"
-    if value >= 100_000:
-        return f"{value / 1000:.0f}k"
-    return f"{value:,.0f}"
 
 
 def duration(seconds: float | None) -> str:
@@ -341,17 +332,6 @@ def chart_ticks(buckets: list[str], unit: str, *, live: bool) -> list[str]:
     if live:
         ticks[-1] = LIVE_TICKS[unit]
     return ticks
-
-
-def when(moment: datetime, tz: str, now: datetime | None = None) -> str:
-    """A moment in the viewer's timezone: 11 Nov 10:02, with the year when
-    it isn't this year's."""
-    local = moment.astimezone(ZoneInfo(tz))
-    this_year = (now or datetime.now(tz=local.tzinfo)).astimezone(local.tzinfo).year
-    day = f"{local.day} {local:%b}" + (
-        "" if local.year == this_year else f" {local.year}"
-    )
-    return f"{day} {local:%H:%M}"
 
 
 # The exclusion rules in plain words: what a reader of the filtering page sees,

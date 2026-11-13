@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Literal
 
-from app.web.ui import num, when
+from app.text import num, when
 
 if TYPE_CHECKING:
     from app.reporting.stats import Overview

@@ -21,8 +21,8 @@ from app.filtering.rules import (
 )
 from app.housekeeping.retention import UNCLAIMED_HOST_RETENTION
 from app.projects.models import Project, UnclaimedHost
+from app.text import num, when
 from app.tracking.models import DailySalt, Event, Visit
-from app.web.ui import num, when
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
