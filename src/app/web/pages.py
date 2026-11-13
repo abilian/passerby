@@ -1,4 +1,5 @@
-"""A project's report page: for its owner, and through a share link."""
+"""A project's report page, and its tables in full: for its owner, its
+viewers, and through a share link."""
 
 from __future__ import annotations
 

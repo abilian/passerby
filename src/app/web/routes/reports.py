@@ -21,7 +21,7 @@ from app.web.auth.guards import (
     auth_guard,
     get_readable_project,
 )
-from app.web.report import (
+from app.web.pages import (
     DETAILS_QUERY,
     REPORT_QUERY,
     DetailsQuery,

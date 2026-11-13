@@ -20,7 +20,7 @@ from app.accounts.models import User
 from app.projects.models import Project
 from app.reporting.stats import AsyncStatsService  # noqa: TC001 - Dishka
 from app.sharing.models import ShareLink
-from app.web.report import (
+from app.web.pages import (
     DETAILS_QUERY,
     REPORT_QUERY,
     DetailsQuery,
