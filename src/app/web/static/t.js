@@ -10,12 +10,17 @@
 // Add data-auto-track="false" to send page views yourself with
 // window.abilianAnalytics.pageview(), e.g. from a router hook.
 //
-// Custom events, for example downloads of a file:
-//   window.abilianAnalytics.track("Download", {file: "brochure.pdf"}),
+// Custom events, for example sign-ups:
+//   window.abilianAnalytics.track("Signup", {plan: "pro"}),
 // or, with no code, attributes on what people click:
-//   <a href="/brochure.pdf" data-event="Download" data-event-file="brochure.pdf">
+//   <button data-event="Signup" data-event-plan="pro">
 // Properties are a few short strings (10 at most): never put anything
 // personal in them (an email, a name, an account number).
+//
+// Clicks on links to other sites and on files (PDF, archives, office
+// documents, media) are counted without markup, as "Outbound link" and
+// "File download" events, with the address, less its query string, as their
+// `url`. Add data-outbound="off" to the script tag to count neither.
 (function () {
   "use strict";
 
@@ -24,6 +29,9 @@
 
   var ENDPOINT = new URL(script.src).origin + "/t";
   var HEARTBEAT_MS = 15000;
+  var OUTBOUND = script.getAttribute("data-outbound") !== "off";
+  var FILE = /\.(pdf|zip|docx?|xlsx?|pptx?|od[tsp]|csv|mp3|mp4|dmg|exe)$/i;
+  var MAX_PROPERTY = 128; // the server keeps no more of a property
 
   var eventId = null;
   var lastPage = null;
@@ -83,14 +91,31 @@
     });
   }
 
-  // Clicks on elements carrying data-event; data-event-<key> attributes
-  // are its properties. In the capture phase, before a link navigates
-  // (keepalive lets the request outlive the page).
-  document.addEventListener(
-    "click",
-    function (event) {
-      var element = event.target.closest && event.target.closest("[data-event]");
-      if (!element) return;
+  // What a click on a link counts, if anything: a link to another site, or
+  // to a file of this one.
+  function linkEvent(link) {
+    var url;
+    try {
+      url = new URL(link.href);
+    } catch (e) {
+      return null;
+    }
+    if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+    var address = (url.origin + url.pathname).slice(0, MAX_PROPERTY);
+    if (url.hostname !== location.hostname) return ["Outbound link", address];
+    if (FILE.test(url.pathname)) return ["File download", address];
+    return null;
+  }
+
+  // Clicks on elements carrying data-event, whose data-event-<key>
+  // attributes are its properties; else on links to other sites or to
+  // files. Middle clicks open links too. In the capture phase, before a
+  // link navigates (keepalive lets the request outlive the page).
+  function onClick(event) {
+    if (event.type === "auxclick" && event.button !== 1) return;
+    if (!event.target.closest) return;
+    var element = event.target.closest("[data-event]");
+    if (element) {
       var props = {};
       for (var i = 0; i < element.attributes.length; i++) {
         var attribute = element.attributes[i];
@@ -99,9 +124,14 @@
         }
       }
       track(element.getAttribute("data-event"), props);
-    },
-    true
-  );
+      return;
+    }
+    var link = OUTBOUND && event.target.closest("a[href]");
+    var counted = link && linkEvent(link);
+    if (counted) track(counted[0], { url: counted[1] });
+  }
+  document.addEventListener("click", onClick, true);
+  document.addEventListener("auxclick", onClick, true);
 
   function heartbeat() {
     if (document.visibilityState === "visible" && eventId) send("", false);
