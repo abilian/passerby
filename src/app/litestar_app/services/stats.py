@@ -7,7 +7,7 @@ every figure, except the filtering report.
 from __future__ import annotations
 
 from collections import Counter
-from dataclasses import dataclass, field, fields
+from dataclasses import dataclass, field, fields, replace
 from datetime import UTC, date, datetime, time, timedelta
 from typing import TYPE_CHECKING, Any, Literal
 from urllib.parse import parse_qs
@@ -115,31 +115,43 @@ DEFAULT_RANGE = "30d"
 
 @dataclass(frozen=True)
 class RangeChoice:
-    """A period as chosen in the UI: its key, its label, its bounds."""
+    """A period as chosen in the UI: its key, its label, its bounds, and why
+    the custom dates asked for were refused, if they were."""
 
     key: str
     label: str
     period: Period
+    error: str = ""
 
 
 def local_midnight(day: date, tz: ZoneInfo) -> datetime:
     return datetime.combine(day, time(), tzinfo=tz).astimezone(UTC)
 
 
-def _custom_period(start: str, end: str, tz: ZoneInfo) -> Period | None:
-    """From the first local midnight to the one after the last day; None
-    for dates that aren't, are the wrong way round, cover more than
-    MAX_PERIOD, or fall outside what a report can show."""
+def _custom_period(start: str, end: str, tz: ZoneInfo) -> Period:
+    """From the first local midnight to the one after the last day. Raises
+    ValueError, saying why, for dates a report can't show."""
     try:
         first, last = date.fromisoformat(start), date.fromisoformat(end)
-        period = Period(
+    except ValueError as e:
+        msg = "Give both dates, as YYYY-MM-DD."
+        raise ValueError(msg) from e
+    if last < first:
+        msg = "The period ends before it starts."
+        raise ValueError(msg)
+    if first < EARLIEST_DAY:
+        msg = f"Nothing before {EARLIEST_DAY.year}."
+        raise ValueError(msg)
+    if last - first >= MAX_PERIOD:
+        msg = f"A period covers at most {MAX_PERIOD.days // 366} years."
+        raise ValueError(msg)
+    try:
+        return Period(
             local_midnight(first, tz), local_midnight(last + timedelta(days=1), tz)
         )
-    except (ValueError, OverflowError):  # year 9999 has no day after
-        return None
-    if not EARLIEST_DAY <= first <= last:
-        return None
-    return period if period.end - period.start <= MAX_PERIOD else None
+    except OverflowError as e:  # year 9999 has no day after
+        msg = "That's too far in the future."
+        raise ValueError(msg) from e
 
 
 def resolve_range(
@@ -152,7 +164,7 @@ def resolve_range(
 ) -> RangeChoice:
     """The period for a range key (see ROLLING_RANGES, CALENDAR_RANGES), or
     for custom dates (key "custom", inclusive local days). Anything invalid
-    falls back to the default range. `now` is the request's (see
+    falls back to the default range, with the reason for invalid dates. `now` is the request's (see
     AsyncStatsService.now): its figures agree with one another. "All time"
     starts on the day of `first_visit`, today without one."""
     today = now.astimezone(tz).date()
@@ -170,8 +182,11 @@ def resolve_range(
         end_at = local_midnight(today, tz) if key == "yesterday" else now
         period = Period(local_midnight(first_day, tz), end_at)
         return RangeChoice(key, CALENDAR_RANGES[key], period)
-    if key == "custom" and (custom := _custom_period(start, end, tz)):
-        return RangeChoice(key, f"{start} to {end}", custom)
+    if key == "custom":
+        try:
+            return RangeChoice(key, f"{start} to {end}", _custom_period(start, end, tz))
+        except ValueError as e:
+            return replace(resolve_range(DEFAULT_RANGE, tz, now), error=str(e))
     return resolve_range(DEFAULT_RANGE, tz, now)
 
 

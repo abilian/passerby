@@ -267,6 +267,10 @@ async def test_someone_elses_project_is_not_found(
         ("?range=all", "All time"),
         ("?range=custom&start=2026-06-01&end=2026-06-30", "2026-06-01 to 2026-06-30"),
         ("?range=bogus", "Last 30 days"),
+        (
+            "?range=custom&start=2026-06-30&end=2026-06-01",
+            "The period ends before it starts.",
+        ),
     ],
 )
 async def test_report_ranges(

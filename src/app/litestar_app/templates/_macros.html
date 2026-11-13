@@ -32,7 +32,7 @@
   {% endfor %}
 </div>
 {% set other = range.key in ("today", "yesterday", "custom") %}
-<details class="ads-dropdown">
+<details class="ads-dropdown"{{ " open" if range.error }}>
   <summary class="{{ 'ads-btn ads-btn--primary' if other else 'ads-btn' }}">{{ icon("calendar") }} {{ range.label if other else "Custom" }}</summary>
   <div class="ads-menu">
     <a class="ads-menu__item" href="{{ url_with(range='today', start=None, end=None) }}">Today</a>
@@ -43,6 +43,7 @@
       {% for name, value in kept_params.items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
       <div class="ads-field"><label class="ads-label" for="range-start">From</label><input class="ads-input" id="range-start" name="start" type="date" value="{{ start }}" required></div>
       <div class="ads-field"><label class="ads-label" for="range-end">To</label><input class="ads-input" id="range-end" name="end" type="date" value="{{ end }}" required></div>
+      {% if range.error %}<div class="ads-alert ads-tone-danger" role="alert"><div class="ads-alert__desc">{{ range.error }}</div></div>{% endif %}
       <button class="ads-btn ads-btn--primary">Apply</button>
     </form>
   </div>

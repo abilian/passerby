@@ -148,7 +148,6 @@ class TestResolveRange:
         [
             ("nonsense", "", ""),
             ("custom", "", ""),
-            ("custom", "2026-06-02", "2026-06-01"),
             ("custom", "06/01/2026", "2026-06-02"),
         ],
     )
@@ -157,6 +156,9 @@ class TestResolveRange:
     ) -> None:
         choice = resolve_range(key, PARIS, self.NOW, start=start, end=end)
         assert choice.key == "30d"
+        assert choice.error == (
+            "" if key == "nonsense" else "Give both dates, as YYYY-MM-DD."
+        )
 
 
 @pytest.mark.parametrize(
@@ -181,18 +183,32 @@ class TestCustomRange:
     def test_fifty_years_at_most(self) -> None:
         within = resolve_range("custom", PARIS, self.NOW, "2012-11-01", "2026-06-15")
         beyond = resolve_range("custom", PARIS, self.NOW, "1991-01-01", "2042-01-01")
-        assert within.key == "custom"
-        assert beyond.key == "30d"  # the default
+        assert (within.key, within.error) == ("custom", "")
+        assert (beyond.key, beyond.error) == (
+            "30d",
+            "A period covers at most 50 years.",
+        )
 
     @pytest.mark.parametrize(
-        ("start", "end"),
+        ("start", "end", "error"),
         [
-            ("0001-01-01", "0001-02-01"),  # before the calendar, in Paris
-            ("2026-01-01", "9999-12-31"),  # no day after
-            ("1500-01-01", "1500-02-01"),  # before anything was tracked
-            ("2026-06-15", "2026-06-01"),  # the wrong way round
-            ("2026-06-15", "not a date"),
+            (
+                "0001-01-01",
+                "0001-02-01",
+                "Nothing before 1990.",
+            ),  # before the calendar, in Paris
+            ("1500-01-01", "1500-02-01", "Nothing before 1990."),
+            (
+                "9999-12-01",
+                "9999-12-31",
+                "That's too far in the future.",
+            ),  # no day after
+            ("2026-06-15", "2026-06-01", "The period ends before it starts."),
+            ("2026-06-15", "not a date", "Give both dates, as YYYY-MM-DD."),
         ],
     )
-    def test_impossible_dates_fall_back(self, start: str, end: str) -> None:
-        assert resolve_range("custom", PARIS, self.NOW, start, end).key == "30d"
+    def test_impossible_dates_fall_back_and_say_why(
+        self, start: str, end: str, error: str
+    ) -> None:
+        choice = resolve_range("custom", PARIS, self.NOW, start, end)
+        assert (choice.key, choice.error) == ("30d", error)
