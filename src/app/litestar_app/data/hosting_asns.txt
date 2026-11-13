@@ -1,0 +1,65 @@
+# Autonomous systems of hosting and cloud providers. Visits from these
+# networks are tagged "datacenter": people rarely browse from a server.
+# Curated by hand; extend it from the filtering report. One ASN per line,
+# then a comment naming the network.
+#
+# Deliberately absent: Cloudflare (13335), whose WARP VPN carries ordinary
+# users, and transit or consumer ISPs.
+
+# Amazon
+16509  # AMAZON-02
+14618  # AMAZON-AES
+8987   # Amazon Data Services Ireland
+# Google
+15169  # Google
+396982 # Google Cloud Platform
+# Microsoft
+8075   # Microsoft (incl. Azure)
+# Oracle
+31898  # Oracle Cloud
+# Alibaba, Tencent, Huawei
+45102  # Alibaba Cloud (US)
+37963  # Alibaba Cloud (CN)
+132203 # Tencent Cloud
+45090  # Tencent
+55990  # Huawei Cloud
+136907 # Huawei Clouds
+# Europe
+16276  # OVH
+24940  # Hetzner Online
+213230 # Hetzner Cloud
+12876  # Scaleway
+51167  # Contabo
+197540 # netcup
+60781  # Leaseweb Netherlands
+28753  # Leaseweb Deutschland
+8560   # IONOS
+31034  # Aruba
+49981  # WorldStream
+202425 # IP Volume
+9009   # M247
+62240  # Clouvider
+3223   # Voxility
+200350 # Yandex Cloud
+# North America and elsewhere
+14061  # DigitalOcean
+63949  # Akamai Connected Cloud (Linode)
+20473  # Vultr
+30633  # Leaseweb USA
+46606  # Unified Layer (Bluehost)
+26496  # GoDaddy
+36352  # ColoCrossing
+53667  # FranTech (BuyVM)
+8100   # QuadraNet
+23470  # ReliableSite
+22612  # Namecheap
+47583  # Hostinger
+19318  # Interserver
+25820  # IT7 Networks
+15003  # Nobis Technology
+7979   # Servers.com
+35916  # MultaCom
+54825  # Equinix Metal
+9370   # Sakura Internet
+# Scanners
+398324 # Censys

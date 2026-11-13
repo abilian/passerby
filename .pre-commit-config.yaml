@@ -1,0 +1,43 @@
+# The design system's files are written by `abilian-ds sync` and checked against the
+# package by `abilian-ds lint`: they stay byte for byte as shipped.
+exclude: ^src/app/litestar_app/(static|templates)/ads/
+
+repos:
+
+- repo: https://github.com/charliermarsh/ruff-pre-commit
+  # Same as Ruff version.
+  rev: 'v0.15.2'
+  hooks:
+    - id: ruff
+
+- repo: https://github.com/pre-commit/pre-commit-hooks
+  rev: v6.0.0
+  hooks:
+    # Generic
+    - id: check-added-large-files
+    # - id: check-byte-order-marker
+    - id: check-case-conflict
+    - id: check-executables-have-shebangs
+    # - id: check-shebang-scripts-are-executable
+    - id: check-merge-conflict
+    - id: check-symlinks
+    # Basic syntax checks
+    - id: check-ast
+    - id: check-json
+    - id: check-toml
+    - id: check-xml
+    - id: check-yaml
+    # Security
+    - id: detect-private-key
+    - id: detect-aws-credentials
+    # Whitespace
+    - id: end-of-file-fixer
+    - id: mixed-line-ending
+    - id: trailing-whitespace
+    # Misc Python
+    - id: debug-statements
+    - id: check-docstring-first
+    - id: forbid-new-submodules
+      args: ['--allow-missing-credentials']
+    # - id: fix-encoding-pragma
+    #   args: ['--remove']

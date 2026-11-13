@@ -1,0 +1,19 @@
+# vitualenvs
+/.venv
+/.tox
+/.nox
+
+# dist
+/dist
+
+# May contain sensitive data
+/.envrc
+/.env
+
+# Data
+/data
+
+# Cruft
+.coverage
+/sandbox/
+.hop3-local.toml

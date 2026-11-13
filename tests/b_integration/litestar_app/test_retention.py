@@ -1,0 +1,85 @@
+"""Deleting data past its retention period, on a real database."""
+
+from __future__ import annotations
+
+from datetime import timedelta
+from typing import TYPE_CHECKING
+
+import pytest
+from sqlalchemy import func, select
+
+from app.litestar_app.retention import purge
+from app.models import (
+    Event,
+    ExcludedReason,
+    UnclaimedHost,
+    Visit,
+)
+from tests.b_integration.conftest import NOW
+
+if TYPE_CHECKING:
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+pytestmark = pytest.mark.anyio
+
+
+async def remaining(db: AsyncSession) -> tuple[int, int]:
+    visits = await db.scalar(select(func.count()).select_from(Visit))
+    events = await db.scalar(select(func.count()).select_from(Event))
+    return visits or 0, events or 0
+
+
+async def test_excluded_visits_go_after_their_delay(db_session, world) -> None:
+    site = await world.site(await world.project())
+    await world.visit(site, NOW - timedelta(days=31), excluded=ExcludedReason.BOT_UA)
+    kept = await world.visit(
+        site, NOW - timedelta(days=29), excluded=ExcludedReason.BOT_UA
+    )
+
+    purged = await purge(db_session, NOW, excluded_days=30)
+
+    assert (purged.visits, purged.events) == (1, 1)
+    assert await db_session.scalar(select(Visit.id)) == kept.id
+    assert await remaining(db_session) == (1, 1)
+
+
+async def test_counted_visits_are_kept_without_a_retention(db_session, world) -> None:
+    site = await world.site(await world.project())
+    await world.visit(site, NOW - timedelta(days=3650))
+
+    await purge(db_session, NOW, excluded_days=30)
+
+    assert await remaining(db_session) == (1, 1)
+
+
+async def test_project_retention(db_session, world) -> None:
+    short = await world.site(await world.project(retention_days=90))
+    forever = await world.site(await world.project())
+    await world.visit(short, NOW - timedelta(days=91))
+    await world.visit(short, NOW - timedelta(days=89))
+    await world.visit(forever, NOW - timedelta(days=91))
+
+    purged = await purge(db_session, NOW, excluded_days=30)
+
+    assert purged.visits == 1
+    assert await remaining(db_session) == (2, 2)
+
+
+async def test_stale_unclaimed_hosts(db_session, world) -> None:
+    db_session.add_all(
+        [
+            UnclaimedHost(
+                hostname="old.example.com", hits=1, last_seen_at=NOW - timedelta(31)
+            ),
+            UnclaimedHost(
+                hostname="new.example.com", hits=1, last_seen_at=NOW - timedelta(1)
+            ),
+        ]
+    )
+    await db_session.flush()
+
+    purged = await purge(db_session, NOW, excluded_days=30)
+
+    assert purged.unclaimed_hosts == 1
+    hostnames = list(await db_session.scalars(select(UnclaimedHost.hostname)))
+    assert hostnames == ["new.example.com"]

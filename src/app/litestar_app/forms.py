@@ -1,0 +1,160 @@
+"""What the pages' forms share: how they are read, the parsers that check
+their fields, the limit on password attempts, and the range picker."""
+
+from __future__ import annotations
+
+from datetime import datetime, timedelta
+from typing import Annotated, Any
+from urllib.parse import urlencode, urlsplit
+
+import pycountry
+from litestar.enums import RequestEncodingType
+from litestar.middleware.rate_limit import RateLimitConfig
+from litestar.params import Body, QueryParameter
+
+from app.litestar_app.security import client_key
+from app.litestar_app.services.stats import (
+    CALENDAR_RANGES,
+    NO_FILTERS,
+    ROLLING_RANGES,
+    Filters,
+    RangeChoice,
+)
+from app.models.project import (
+    is_trackable_hostname,
+    normalize_hostname,
+    parse_pattern,
+)
+from app.models.utils import parse_network_list
+
+FormBody = Body(media_type=RequestEncodingType.URL_ENCODED)
+RangeKey = Annotated[str, QueryParameter(name="range")]
+
+# Password attempts (signing in, changing it): 10 a minute per address.
+PASSWORD_ATTEMPTS = RateLimitConfig(
+    rate_limit=("minute", 10), identifier_for_request=client_key, store="passwords"
+)
+
+
+class FormError(ValueError):
+    """Invalid form input; the message is shown next to the form."""
+
+
+def parse_patterns(text: str) -> list[str]:
+    patterns = []
+    for line in text.replace(",", "\n").splitlines():
+        if line.strip():
+            try:
+                patterns.append(parse_pattern(line))
+            except ValueError as e:
+                raise FormError(str(e)) from e
+    if not patterns:
+        msg = "Enter at least one hostname or *.domain pattern."
+        raise FormError(msg)
+    return sorted(set(patterns))
+
+
+def parse_country_codes(text: str) -> list[str]:
+    """Comma-separated ISO country codes, checked: ["CN", "RU"]."""
+    codes = [c.strip().upper() for c in text.split(",") if c.strip()]
+    for code in codes:
+        if pycountry.countries.get(alpha_2=code) is None:
+            msg = f"Unknown country code: {code!r} (use ISO codes like FR, US)."
+            raise FormError(msg)
+    return codes
+
+
+def parse_countries(text: str) -> str:
+    return ", ".join(parse_country_codes(text))
+
+
+def parse_domain(text: str) -> str:
+    """A domain, from what someone pastes: `aocr.org`, `www.aocr.org` or a
+    whole URL."""
+    text = text.strip()
+    host = urlsplit(text).hostname or "" if "://" in text else text
+    domain = normalize_hostname(host)
+    if "." not in domain or not is_trackable_hostname(domain):
+        msg = f"Not a domain: {text!r} (write it like example.com)."
+        raise FormError(msg)
+    return domain
+
+
+def parse_asn(text: str) -> int:
+    """An AS number, written 64496 or AS64496."""
+    digits = text.strip().upper().removeprefix("AS")
+    if not (digits.isascii() and digits.isdigit()) or int(digits) == 0:
+        msg = f"Not a network number: {text.strip()!r} (write 64496 or AS64496)."
+        raise FormError(msg)
+    return int(digits)
+
+
+def parse_asns(text: str) -> str:
+    asns = {parse_asn(item) for item in text.split(",") if item.strip()}
+    return ", ".join(str(asn) for asn in sorted(asns))
+
+
+def parse_retention(text: str) -> int | None:
+    """Days to keep visits; empty keeps them forever."""
+    if not text.strip():
+        return None
+    try:
+        days = int(text)
+    except ValueError:
+        days = 0
+    if days < 1:
+        msg = "Retention must be a number of days, or empty to keep everything."
+        raise FormError(msg)
+    return days
+
+
+def parse_networks(text: str) -> str:
+    try:
+        parse_network_list(text)
+    except ValueError as e:
+        msg = f"Invalid IP network list: {e}"
+        raise FormError(msg) from e
+    return text.strip()
+
+
+LIVE_MARGIN = timedelta(minutes=1)
+RANGE_CHOICES = [
+    *((key, label) for key, (label, _) in ROLLING_RANGES.items()),
+    *CALENDAR_RANGES.items(),
+]
+
+
+def range_context(
+    choice: RangeChoice,
+    now: datetime,
+    start: str,
+    end: str,
+    filters: Filters = NO_FILTERS,
+    **kept: str,
+) -> dict[str, Any]:
+    """What the range picker and the filter links need.
+
+    `url_with(name=value, …)` is this page's query string with some
+    parameters changed; None removes one. `kept` are other parameters the
+    page's links carry along (the overview's sort order).
+    """
+    params = {"range": choice.key, **filters.active(), **kept}
+    if choice.key == "custom":
+        params |= {"start": start, "end": end}
+
+    def url_with(**changes: str | None) -> str:
+        merged = {**params, **changes}
+        return "?" + urlencode({k: v for k, v in merged.items() if v})
+
+    return {
+        "range": choice,
+        # The period runs to now: its last hour or day is still filling up.
+        "live": choice.period.end >= now - LIVE_MARGIN,
+        "range_choices": RANGE_CHOICES,
+        "start": start,
+        "end": end,
+        "filters": filters,
+        "url_with": url_with,
+        # what the custom-dates form carries along, as hidden fields
+        "kept_params": {**filters.active(), **kept},
+    }

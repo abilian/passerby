@@ -1,0 +1,9 @@
+# vitualenvs
+/.venv
+/.tox
+/.nox
+/vite/node_modules
+
+# May contain sensitive data
+/.envrc
+/.env

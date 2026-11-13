@@ -1,0 +1,182 @@
+{#- What the filters left out of a project's reports, and why. -#}
+{% extends "base.html" %}
+{% set left_out = report.total - report.counted %}
+{% block page_title %}Filtering · {{ project.name }}{% endblock %}
+{% block pretitle %}<a href="/dashboard/">Projects</a> › <a href="/projects/{{ project.id }}/{{ url_with() }}">{{ project.name }}</a>{% endblock %}
+{% block heading %}Filtering{% endblock %}
+{% block actions %}{{ m.range_picker() }}{% endblock %}
+
+{# The displayed period, for the forms that re-apply the rules to it. #}
+{% macro period_fields() -%}
+{% for name, value in [("range", range.key), ("start", start), ("end", end)] %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+{%- endmacro %}
+
+{% block body %}
+<p class="ads-muted">{{ range.label }}: the visits left out of the reports, and why.</p>
+{% if reapplied is not none %}
+<div class="ads-alert ads-tone-info" role="status"><div class="ads-alert__desc">
+  {% if network_left_out %}{{ network_left_out }} is now left out of {% if everywhere %}every project's{% else %}this project's{% endif %} reports. {% endif %}{% if spam_added %}{{ spam_added }} is now on the spam list, for every project. {% endif %}Rules re-applied to the visits since the start of the period: {{ "no visit changed" if not reapplied else (num(reapplied) ~ " visit" ~ ("s" if reapplied > 1) ~ " changed") }}.
+</div></div>
+{% endif %}
+<div class="ads-card">
+  <div class="ads-band">
+    {% for label, value, sub in [
+      ("All visits", report.total, "recorded"),
+      ("Counted", report.counted, ((report.counted * 100 / report.total) | round | int ~ "% of all visits") if report.total else ""),
+      ("Left out", left_out, ((left_out * 100 / report.total) | round | int ~ "% of all visits") if report.total else ""),
+    ] %}
+    <div>
+      <span class="ads-subheader">{{ label }}</span>
+      <span class="aa-figure">{{ num(value) }}</span>
+      <span class="ads-muted">{{ sub }}</span>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+{# Full width: its length depends on the rules, so it has no neighbour to keep level with. #}
+<div class="ads-card">
+  <div class="ads-card__head ads-spread">
+    <h3 class="ads-card__title">Why visits were left out</h3>
+    {# The rules change (lists of networks, of spammers, blocked countries): this
+       applies today's to visits already recorded. #}
+    <form method="post" action="/projects/{{ project.id }}/filtering/reapply/">
+      {{ period_fields() }}
+      <button class="ads-btn ads-btn--sm ads-tip" data-tip="Today's rules, on the visits since the start of this period">{{ icon("refresh") }} Re-apply the rules</button>
+    </form>
+  </div>
+  {% if report.by_reason %}
+  {% set top = report.by_reason[0].count %}
+  <ul class="ads-list aa-rows aa-reasons">
+    {% for row in report.by_reason %}
+    {% set label, hint = reasons[row.reason] %}
+    <li>
+      <div>
+        <div class="ads-cluster ads-gap-sm"><strong>{{ label }}</strong><span class="ads-badge ads-tone-warning">{{ row.reason.value }}</span></div>
+        <div class="ads-muted">{{ hint }}</div>
+      </div>
+      <div class="ads-progress"><div class="ads-progress__bar" style="--bar: {{ (row.count * 100 / top) | round(1) }}%"></div></div>
+      <span class="ads-end">{{ num(row.count) }} <span class="ads-muted">({{ row.pct | round(1) }}%)</span></span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <div class="ads-card__body"><p class="ads-muted">Nothing left out in this period.</p></div>
+  {% endif %}
+</div>
+
+{# Two lists of the same length side by side, in one card. Counted networks
+   can be left out, for a hosting provider the shipped list misses. #}
+{% macro networks(title, rows, actions=false) %}
+<div class="ads-table-scroll">
+  <table class="ads-table ads-table--nowrap ads-table--vcenter">
+    <thead><tr><th colspan="2">{{ title }}</th><th class="ads-end">Visits</th>{% if actions %}<th></th>{% endif %}</tr></thead>
+    <tbody>
+      {% for row in rows[:5] %}
+      <tr>
+        <td class="ads-muted">AS{{ row.asn }}</td>
+        <td>
+          <div class="ads-cluster ads-gap-sm">
+            <span class="ads-truncate" title="{{ row.org }}">{{ row.org }}</span>
+            {% if actions and looks_like_hosting(row.org) %}<span class="ads-badge ads-tone-warning ads-tip" data-tip="Its name suggests a hosting provider">hosting?</span>{% endif %}
+          </div>
+        </td>
+        <td class="ads-end">{{ num(row.count) }}</td>
+        {% if actions %}
+        <td class="ads-end">
+          <details class="ads-dropdown">
+            <summary class="ads-btn ads-btn--ghost ads-btn--sm" aria-label="Actions for AS{{ row.asn }}">{{ icon("dots") }}</summary>
+            <div class="ads-menu">
+              {% for everywhere, label in [("", "Leave out of this project"), ("1", "Leave out of every project")] if not everywhere or user.is_superuser %}
+              <form method="post" action="/projects/{{ project.id }}/filtering/networks/">
+                {{ period_fields() }}
+                <input type="hidden" name="asn" value="{{ row.asn }}"><input type="hidden" name="org" value="{{ row.org }}"><input type="hidden" name="everywhere" value="{{ everywhere }}">
+                <button class="ads-menu__item">{{ label }}</button>
+              </form>
+              {% endfor %}
+            </div>
+          </details>
+        </td>
+        {% endif %}
+      </tr>
+      {% else %}
+      <tr><td colspan="{{ 4 if actions else 3 }}" class="ads-muted">None</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endmacro %}
+<div class="ads-card">
+  <div class="ads-card__head"><div>
+    <h3 class="ads-card__title">Networks</h3>
+    <p class="ads-card__subtitle">Bots often run from hosting providers. Leave out a counted one that isn't on the shipped list; names that suggest hosting are marked.</p>
+  </div></div>
+  <div class="aa-halves">
+    {{ networks("Left out", report.excluded_networks) }}
+    {{ networks("Counted", report.counted_networks, actions=true) }}
+  </div>
+</div>
+
+<div class="ads-card">
+  <div class="ads-card__head"><div>
+    <h3 class="ads-card__title">Referrers</h3>
+    <p class="ads-card__subtitle">Spam sites send fake visits to get their address into reports. {{ "Mark one the shipped list misses as spam: it is left out of every project's reports." if user.is_superuser else "An administrator can add one the shipped list misses to the spam list." }}</p>
+  </div></div>
+  <div class="ads-table-scroll">
+    <table class="ads-table ads-table--nowrap ads-table--vcenter">
+      <thead><tr><th>Counted</th><th class="ads-end">Page views</th>{% if user.is_superuser %}<th></th>{% endif %}</tr></thead>
+      <tbody>
+        {% for row in report.counted_referrers %}
+        <tr>
+          <td class="ads-truncate">{{ row.value }}</td>
+          <td class="ads-end">{{ num(row.count) }}</td>
+          {% if user.is_superuser %}
+          <td class="ads-end">
+            {% if "." in row.value %}
+            <details class="ads-dropdown">
+              <summary class="ads-btn ads-btn--ghost ads-btn--sm" aria-label="Actions for {{ row.value }}">{{ icon("dots") }}</summary>
+              <div class="ads-menu">
+                <form method="post" action="/projects/{{ project.id }}/filtering/referrers/">
+                  {{ period_fields() }}
+                  <input type="hidden" name="domain" value="{{ row.value }}">
+                  <button class="ads-menu__item">Mark as spam, for every project</button>
+                </form>
+              </div>
+            </details>
+            {% endif %}
+          </td>
+          {% endif %}
+        </tr>
+        {% else %}
+        <tr><td colspan="3" class="ads-muted">None</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="ads-card">
+  <div class="ads-card__head"><h3 class="ads-card__title">Recently left out</h3></div>
+  {% if report.sample %}
+  <div class="ads-table-scroll">
+    <table class="ads-table ads-table--nowrap ads-table--vcenter">
+      <thead><tr><th>Started</th><th>Reason</th><th>Browser</th><th class="ads-col--tertiary">OS</th><th>Country</th><th class="aa-hide-narrow">Network</th></tr></thead>
+      <tbody>
+        {% for visit in report.sample %}
+        <tr>
+          <td>{{ when(visit.started_at, user.timezone) }}</td>
+          <td><span class="ads-badge ads-tone-warning">{{ visit.excluded_reason.value }}</span></td>
+          <td>{{ visit.browser or "–" }}</td>
+          <td class="ads-col--tertiary">{{ visit.os or "–" }}</td>
+          <td>{% if visit.country %}{{ flag(visit.country) }} {{ visit.country }}{% else %}–{% endif %}</td>
+          <td class="ads-muted ads-truncate aa-hide-narrow" title="{{ visit.asn_org }}">{% if visit.asn %}AS{{ visit.asn }} {{ visit.asn_org }}{% else %}–{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="ads-card__body"><p class="ads-muted">None in this period.</p></div>
+  {% endif %}
+</div>
+{% endblock %}

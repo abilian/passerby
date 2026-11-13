@@ -1,0 +1,29 @@
+# Changelog
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-11-13
+
+The first release, in production on our own sites next to Umami.
+
+### Added
+
+- **Projects** that claim hostnames by pattern (`example.com`, `*.example.com`), with sites created as their hits arrive; a list of the hostnames no project claims, attached in one click; archiving; favicons fetched and served from our domain, or uploaded; search.
+- **Collection:** one snippet for every site (`/t.js`), single-page apps included, and a pixel for pages without JavaScript; custom events (`data-event`, `track()`) with a few short properties. No cookies, no browser storage, no IP address stored (a daily-salted visitor hash); Do Not Track and Global Privacy Control respected; of a page's address, only the path and the standard UTM parameters are kept.
+- **Filtering:** each visit left out gets its reason: declared bots and AI crawlers, headless browsers, hosting networks, blocked countries, referrer spam. The lists ship with the app; projects and administrators add to them, from the settings or in one click on the filtering page; the rules can be re-applied to past visits. Forged hits are refused.
+- **Reports** per project, in the viewer's time zone: visits, page views, bounce, duration and pages per visit against the period before; hourly or daily charts; pages, entry pages, referrers, campaigns, countries, devices, browsers and systems; filters on any of them; events and their properties; a visit log with CSV export.
+- **Overview** of every project, sorted by any column, starred projects first, with what needs a look (silence, traffic down, visits left out rising, unclaimed hostnames), dismissed for a week.
+- **Sharing:** read-only links to a project's report; read access for other accounts.
+- **Administration:** users, instance-wide filtering rules, instance health (collection, GeoIP freshness, housekeeping, schema).
+- **API** under `/api/v1`, with bearer tokens.
+- **Import** of Umami's history from a `pg_dump` file, without counting twice what our tracker recorded.
+- **Command line:** `abilian-analytics` for users, tokens, imports, rules, icons, GeoIP and purges.
+- **Deployment** on Hop3 (`hop3.toml`), with a runbook in `docs/user-guide/runbook.md`.
+
+### Upgrading an instance deployed before this release
+
+- Migrations run before the app starts. One lowercases stored emails, and stops, naming them, if two accounts differ only by case: merge or rename one, then deploy again. Another strips stored page addresses down to their UTM parameters and referrers down to their path: what it removes can't be restored.
+- API scripts must use `/api/v1`.

@@ -1,0 +1,66 @@
+{#- Pieces shared by the pages. -#}
+
+{# A breakdown: each row's share as a pale bar behind its label. Rows are the stats
+   service's {value, count}; with `key`, a row's label adds it as a filter. `empty` names
+   a row without a value (an unknown country). #}
+{% macro breakdown(rows, key="", empty="Unknown", countries=false) %}
+{% if rows %}
+{% set top = rows | map(attribute="count") | max %}
+<ul class="aa-bars ads-tone-info">
+  {% for row in rows %}
+  {% set label = (flag(row.value) ~ " " ~ country_name(row.value)) if countries and row.value else (row.value or empty) %}
+  <li class="ads-share" style="--share: {{ (row.count * 100 / top) | round(1) }}%">
+    <span class="ads-truncate" title="{{ row.value or empty }}">
+      {%- if key and row.value %}<a href="{{ url_with(**{key: row.value}) }}">{{ label }}</a>{% else %}{{ label }}{% endif -%}
+    </span>
+    <span class="aa-bars__value">{{ num(row.count) }}</span>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="ads-muted">Nothing in this period.</p>
+{% endif %}
+{% endmacro %}
+
+{# The period picker: rolling ranges and this month as one control; today, yesterday and
+   custom dates in a menu. Reads what routes.projects.range_context provides. #}
+{% set RANGE_BUTTONS = [("24h", "24 h"), ("7d", "7 days"), ("30d", "30 days"), ("90d", "90 days"), ("month", "This month")] %}
+{% macro range_picker() %}
+<div class="ads-segmented" role="group" aria-label="Period">
+  {% for key, label in RANGE_BUTTONS %}
+  <a class="ads-segmented__item" href="{{ url_with(range=key, start=None, end=None) }}"{{ ' aria-current="true"' | safe if range.key == key }}>{{ label }}</a>
+  {% endfor %}
+</div>
+{% set other = range.key in ("today", "yesterday", "custom") %}
+<details class="ads-dropdown">
+  <summary class="{{ 'ads-btn ads-btn--primary' if other else 'ads-btn' }}">{{ icon("calendar") }} {{ range.label if other else "Custom" }}</summary>
+  <div class="ads-menu">
+    <a class="ads-menu__item" href="{{ url_with(range='today', start=None, end=None) }}">Today</a>
+    <a class="ads-menu__item" href="{{ url_with(range='yesterday', start=None, end=None) }}">Yesterday</a>
+    <div class="ads-menu__sep"></div>
+    <form class="ads-stack ads-gap-sm" method="get">
+      <input type="hidden" name="range" value="custom">
+      {% for name, value in kept_params.items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+      <div class="ads-field"><label class="ads-label" for="range-start">From</label><input class="ads-input" id="range-start" name="start" type="date" value="{{ start }}" required></div>
+      <div class="ads-field"><label class="ads-label" for="range-end">To</label><input class="ads-input" id="range-end" name="end" type="date" value="{{ end }}" required></div>
+      <button class="ads-btn ads-btn--primary">Apply</button>
+    </form>
+  </div>
+</details>
+{% endmacro %}
+
+{#- A project's icon: its site's favicon (or an uploaded image), served by us; its
+    initial when it has none. -#}
+{% macro project_icon(project) %}
+{%- if project.icon_version %}<img class="aa-favicon" src="/projects/{{ project.id }}/icon/{{ project.icon_version }}" alt="">
+{%- else %}<span class="aa-initial" aria-hidden="true">{{ project.name[0] | upper }}</span>{% endif -%}
+{% endmacro %}
+
+{# An empty state: what's missing, and the way forward. #}
+{% macro empty(title, text, href="", action="") %}
+<div class="ads-card"><div class="ads-card__body ads-stack ads-gap-sm">
+  <h3 class="ads-card__title">{{ title }}</h3>
+  <p class="ads-muted">{{ text }}</p>
+  {% if href %}<div><a class="ads-btn ads-btn--primary" href="{{ href }}">{{ action }}</a></div>{% endif %}
+</div></div>
+{% endmacro %}

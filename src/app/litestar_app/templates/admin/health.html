@@ -1,0 +1,37 @@
+{#- The instance's health: every moving part, and what it holds. -#}
+{% extends "base.html" %}
+{% block page_title %}Instance health{% endblock %}
+{% block pretitle %}Administration{% endblock %}
+{% block heading %}Instance health{% endblock %}
+
+{% block body %}
+<div class="ads-with-aside">
+  <div class="ads-card">
+    <div class="ads-card__head"><h3 class="ads-card__title">Checks</h3></div>
+    <ul class="ads-list aa-rows aa-issues">
+      {% for check in checks %}
+      <li>
+        <span class="ads-status {{ tones[check.tone] }}"><span class="ads-status__dot"></span>{{ check.name }}</span>
+        <div>
+          <div><strong>{{ check.summary }}</strong></div>
+          {% if check.detail %}<div class="ads-muted">{{ check.detail }}</div>{% endif %}
+        </div>
+        <span></span>
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+  <aside class="ads-card">
+    <div class="ads-card__head"><h3 class="ads-card__title">This instance</h3></div>
+    <div class="ads-table-scroll">
+      <table class="ads-table ads-table--nowrap">
+        <tbody>
+          {% for label, value in facts %}
+          <tr><td class="ads-muted">{{ label }}</td><td class="ads-end">{{ value }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </aside>
+</div>
+{% endblock %}

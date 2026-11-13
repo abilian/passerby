@@ -1,0 +1,287 @@
+"""E2E tests for Litestar REST API routes.
+
+These tests exercise the full HTTP request/response cycle for the REST API.
+"""
+
+from __future__ import annotations
+
+from uuid import uuid4
+
+import pytest
+from litestar.testing import AsyncTestClient
+
+from app.models import Project
+from app.models.auth import User
+
+
+@pytest.mark.anyio
+class TestApiAuthentication:
+    """Test API authentication with Bearer tokens via HTTP."""
+
+    async def test_api_requires_auth_header(self, litestar_app) -> None:
+        """Verify API requires Authorization header."""
+        async with AsyncTestClient(app=litestar_app) as client:
+            response = await client.get("/api/v1/projects")
+
+            assert response.status_code == 401
+            assert "Authentication required" in response.json().get("detail", "")
+
+    async def test_api_rejects_invalid_token(self, litestar_app) -> None:
+        """Verify API rejects invalid Bearer token."""
+        async with AsyncTestClient(app=litestar_app) as client:
+            response = await client.get(
+                "/api/v1/projects",
+                headers={"Authorization": "Bearer invalid_token_here"},
+            )
+
+            assert response.status_code == 401
+            assert "Invalid API token" in response.json().get("detail", "")
+
+    async def test_api_rejects_non_bearer_auth(self, litestar_app) -> None:
+        """Verify API rejects non-Bearer authentication."""
+        async with AsyncTestClient(app=litestar_app) as client:
+            response = await client.get(
+                "/api/v1/projects",
+                headers={"Authorization": "Basic dXNlcjpwYXNz"},
+            )
+
+            assert response.status_code == 401
+
+
+@pytest.mark.anyio
+class TestApiProjectEndpointsRequireAuth:
+    @pytest.mark.parametrize("suffix", ["/stats", "/visits", "/events"])
+    async def test_requires_auth(self, litestar_app, suffix: str) -> None:
+        async with AsyncTestClient(app=litestar_app) as client:
+            response = await client.get(f"/api/v1/projects/{uuid4()}{suffix}")
+
+            assert response.status_code == 401
+
+
+@pytest.mark.anyio
+class TestApiMeEndpoint:
+    """Test API /me endpoint via HTTP."""
+
+    async def test_me_requires_auth(self, litestar_app) -> None:
+        """Verify /me endpoint requires authentication."""
+        async with AsyncTestClient(app=litestar_app) as client:
+            response = await client.get("/api/v1/me")
+
+            assert response.status_code == 401
+
+
+@pytest.fixture
+def api_user_token(db_session) -> str:
+    """Create a user with an API token and return the plaintext token."""
+    user = User(username="apiuser", email="api@example.com", is_active=True)
+    user.set_password("pw")
+    token = user.generate_api_token()
+    db_session.add(user)
+    db_session.commit()
+    db_session.refresh(user)
+    return token
+
+
+@pytest.fixture
+def api_project(db_session, api_user_token) -> Project:
+    """Create a project owned by the API user."""
+    user = db_session.query(User).filter_by(email="api@example.com").one()
+    project = Project(name="API Site", owner_id=user.id)
+    db_session.add(project)
+    db_session.commit()
+    db_session.refresh(project)
+    return project
+
+
+@pytest.mark.anyio
+class TestApiPaginationLimits:
+    """The list endpoints must not accept unbounded or negative page arguments."""
+
+    async def test_limit_above_maximum_is_rejected(
+        self, litestar_app, api_user_token, api_project
+    ) -> None:
+        """A huge limit must be refused rather than pulling the whole table."""
+        async with AsyncTestClient(app=litestar_app) as client:
+            response = await client.get(
+                f"/api/v1/projects/{api_project.id}/visits?limit=999999",
+                headers={"Authorization": f"Bearer {api_user_token}"},
+            )
+
+            assert response.status_code == 400
+
+    async def test_negative_offset_is_rejected(
+        self, litestar_app, api_user_token, api_project
+    ) -> None:
+        """A negative offset must be refused."""
+        async with AsyncTestClient(app=litestar_app) as client:
+            response = await client.get(
+                f"/api/v1/projects/{api_project.id}/events?offset=-1",
+                headers={"Authorization": f"Bearer {api_user_token}"},
+            )
+
+            assert response.status_code == 400
+
+    async def test_stats_accepts_a_date_range(
+        self, litestar_app, api_user_token, api_project
+    ) -> None:
+        """Regression: a date without offset produced a naive datetime and a 500."""
+        async with AsyncTestClient(app=litestar_app) as client:
+            response = await client.get(
+                f"/api/v1/projects/{api_project.id}/stats?start=2026-06-01&end=2026-06-30",
+                headers={"Authorization": f"Bearer {api_user_token}"},
+            )
+
+            assert response.status_code == 200
+            body = response.json()
+            assert body["project"]["id"] == str(api_project.id)
+            assert body["start"].startswith("2026-06-01")
+            assert "chart" in body["stats"]
+
+    async def test_pagination_reports_total(
+        self, litestar_app, api_user_token, api_project
+    ) -> None:
+        """Pagination metadata must carry a real total, not just the page size."""
+        async with AsyncTestClient(app=litestar_app) as client:
+            response = await client.get(
+                f"/api/v1/projects/{api_project.id}/visits",
+                headers={"Authorization": f"Bearer {api_user_token}"},
+            )
+
+            assert response.status_code == 200
+            pagination = response.json()["pagination"]
+            assert pagination["total"] == 0
+            assert pagination["has_next"] is False
+
+
+@pytest.fixture
+def other_users_project(db_session, api_user_token) -> Project:
+    """A project owned by somebody other than the authenticated API user."""
+    stranger = User(username="stranger", email="stranger@example.com", is_active=True)
+    stranger.set_password("pw")
+    db_session.add(stranger)
+    db_session.commit()
+    db_session.refresh(stranger)
+
+    project = Project(name="Theirs", owner_id=stranger.id)
+    db_session.add(project)
+    db_session.commit()
+    db_session.refresh(project)
+    return project
+
+
+@pytest.mark.anyio
+class TestApiOwnershipEnforcement:
+    """Ownership is resolved by the DI container; it must still be enforced."""
+
+    @pytest.mark.parametrize("suffix", ["/stats", "/visits", "/events"])
+    async def test_other_users_project_is_forbidden(
+        self, litestar_app, api_user_token, other_users_project, suffix: str
+    ) -> None:
+        async with AsyncTestClient(app=litestar_app) as client:
+            response = await client.get(
+                f"/api/v1/projects/{other_users_project.id}{suffix}",
+                headers={"Authorization": f"Bearer {api_user_token}"},
+            )
+
+            assert response.status_code == 404
+
+    @pytest.mark.parametrize("suffix", ["/stats", "/visits", "/events"])
+    async def test_unknown_project_is_not_found(
+        self, litestar_app, api_user_token, api_project, suffix: str
+    ) -> None:
+        async with AsyncTestClient(app=litestar_app) as client:
+            response = await client.get(
+                f"/api/v1/projects/{uuid4()}{suffix}",
+                headers={"Authorization": f"Bearer {api_user_token}"},
+            )
+
+            assert response.status_code == 404
+
+
+@pytest.mark.anyio
+class TestApiWithData:
+    async def test_list_projects_and_stats(
+        self, litestar_app, api_user_token, api_project
+    ) -> None:
+        async with AsyncTestClient(app=litestar_app) as client:
+            response = await client.get(
+                "/api/v1/projects",
+                headers={"Authorization": f"Bearer {api_user_token}"},
+            )
+
+        assert response.status_code == 200
+        (summary,) = response.json()["projects"]
+        assert summary["project"]["name"] == "API Site"
+        assert summary["stats"]["visits"] == 0
+
+    async def test_start_after_end_is_rejected(
+        self, litestar_app, api_user_token, api_project
+    ) -> None:
+        async with AsyncTestClient(app=litestar_app) as client:
+            response = await client.get(
+                f"/api/v1/projects/{api_project.id}/stats?start=2026-06-30&end=2026-06-01",
+                headers={"Authorization": f"Bearer {api_user_token}"},
+            )
+
+        assert response.status_code == 400
+
+
+@pytest.mark.anyio
+async def test_api_stats_accept_filters(
+    litestar_app, api_user_token, api_project
+) -> None:
+    async with AsyncTestClient(app=litestar_app) as client:
+        response = await client.get(
+            f"/api/v1/projects/{api_project.id}/stats?country=FR&page=%2F",
+            headers={"Authorization": f"Bearer {api_user_token}"},
+        )
+
+    assert response.status_code == 200
+    assert response.json()["stats"]["visits"] == 0
+
+
+@pytest.mark.anyio
+async def test_a_missing_token_says_which_scheme(litestar_app) -> None:
+    async with AsyncTestClient(app=litestar_app) as client:
+        response = await client.get("/api/v1/projects")
+
+    assert response.status_code == 401
+    assert response.headers["www-authenticate"] == "Bearer"
+
+
+@pytest.mark.anyio
+async def test_the_scheme_in_any_case(litestar_app, api_user_token) -> None:
+    async with AsyncTestClient(app=litestar_app) as client:
+        response = await client.get(
+            "/api/v1/me", headers={"Authorization": f"bearer {api_user_token}"}
+        )
+
+    assert response.status_code == 200
+
+
+@pytest.mark.anyio
+async def test_a_refused_parameter_is_named(
+    litestar_app, api_user_token, api_project
+) -> None:
+    async with AsyncTestClient(app=litestar_app) as client:
+        response = await client.get(
+            f"/api/v1/projects/{api_project.id}/visits?limit=999999",
+            headers={"Authorization": f"Bearer {api_user_token}"},
+        )
+
+    assert response.status_code == 400
+    assert "limit" in str(response.json()["extra"])
+
+
+@pytest.mark.anyio
+async def test_at_most_two_years_a_call(
+    litestar_app, api_user_token, api_project
+) -> None:
+    async with AsyncTestClient(app=litestar_app) as client:
+        response = await client.get(
+            f"/api/v1/projects/{api_project.id}/stats?start=2001-01-01&end=2026-01-01",
+            headers={"Authorization": f"Bearer {api_user_token}"},
+        )
+
+    assert response.status_code == 400
+    assert "two years" in response.json()["detail"]

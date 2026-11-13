@@ -1,0 +1,43 @@
+{#- Hostnames that send hits but belong to no project. -#}
+{% extends "base.html" %}
+{% block page_title %}Unclaimed hostnames{% endblock %}
+{% block pretitle %}Administration{% endblock %}
+{% block heading %}Unclaimed hostnames{% endblock %}
+{% block body %}
+<p class="ads-muted">These hostnames sent hits, but no project claims them, so nothing was recorded. Attach one to a project to start counting its visits. Only the tracker's hits are listed: an import reports the hostnames it skipped, and imports them when run again once a project claims them.</p>
+{% if error %}<div class="ads-alert ads-tone-danger" role="alert"><div class="ads-alert__desc">{{ error }}</div></div>{% endif %}
+{% if hosts %}
+<div class="ads-card">
+  <div class="ads-table-scroll">
+    <table class="ads-table ads-table--nowrap ads-table--vcenter">
+      <thead><tr><th>Hostname</th><th class="ads-end">Hits</th><th>Last seen</th><th>Attach</th><th></th></tr></thead>
+      <tbody>
+        {% for host, patterns in hosts %}
+        <tr>
+          <td><strong>{{ host.hostname }}</strong></td>
+          <td class="ads-end">{{ num(host.hits) }}</td>
+          <td class="ads-muted">{{ when(host.last_seen_at, user.timezone) }}</td>
+          <td>
+            {% if projects %}
+            <form class="ads-cluster ads-gap-sm" method="post" action="/projects/unclaimed/{{ host.id }}/attach/">
+              <select class="ads-select" name="pattern" aria-label="Pattern">{% for p in patterns %}<option>{{ p }}</option>{% endfor %}</select>
+              <select class="ads-select" name="project_id" aria-label="Project">{% for project in projects %}<option value="{{ project.id }}">{{ project.name }}</option>{% endfor %}</select>
+              <button class="ads-btn ads-btn--primary ads-btn--sm">Attach</button>
+            </form>
+            {% else %}<a href="/projects/create/">Create a project first</a>{% endif %}
+          </td>
+          <td class="ads-end">
+            <form method="post" action="/projects/unclaimed/{{ host.id }}/dismiss/">
+              <button class="ads-btn ads-btn--ghost ads-btn--sm" title="Forget it; it comes back if it sends hits again">Dismiss</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% else %}
+{{ m.empty("Nothing unclaimed", "Every hostname that sent hits to the tracker belongs to a project.") }}
+{% endif %}
+{% endblock %}

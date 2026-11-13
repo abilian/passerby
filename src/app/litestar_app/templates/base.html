@@ -1,0 +1,66 @@
+{#- The frame of every signed-in page, on the design system's shell.
+
+    Context: `user`, and `sidebar` (ui.Sidebar: the user's projects). Pages fill
+    `page_title`, `pretitle`, `heading`, `actions` and `body`. -#}
+{% extends "ads/shell.html" %}
+{% import "_macros.html" as m with context %}
+{% import "ads/nav.html" as ads_nav with context %}
+{# Litestar's paths come without their trailing slash; our links have one. #}
+{% set path = request.url.path.rstrip("/") ~ "/" %}
+{% block title %}{% block page_title %}{% endblock %} · Abilian Analytics{% endblock %}
+{% block stylesheet %}
+<link rel="stylesheet" href="{{ stylesheet }}">
+<link rel="stylesheet" href="{{ asset("theme.css") }}">
+{% endblock %}
+{% block icon %}<link rel="icon" href="/favicon.png" type="image/png">{% endblock %}
+{% block brand_href %}/dashboard/{% endblock %}
+{% block brand_mark %}<span class="ads-brand__mark"><img src="{{ static }}/abilian-mark.png" alt=""></span>{% endblock %}
+{% block brand_name %}<span class="aa-brandname">Abilian Analytics</span>{% endblock %}
+
+{% block nav %}{{ ads_nav.menu(sidebar.nav(), sidebar.current(path)) }}{% endblock %}
+
+{% block topbar_start %}
+<form class="ads-input-icon" method="get" action="/projects/search/" role="search">
+  <span class="ads-input-icon__addon">{{ icon("search") }}</span>
+  <input class="ads-input" type="search" name="q" value="{{ q if q is defined }}" placeholder="Search   /" aria-label="Search projects and sites" data-aa-search>
+</form>
+{% endblock %}
+
+{# DB-IP's licence (CC BY 4.0) asks for this wherever its data shows. #}
+{% block page_foot %}
+<footer class="ads-container aa-foot ads-muted"><a href="https://db-ip.com">IP Geolocation by DB-IP</a></footer>
+{% endblock %}
+
+{% block topbar_end %}
+<button class="ads-btn ads-btn--ghost ads-tip" data-tip="Toggle theme" data-ads-theme aria-label="Toggle theme">{{ icon("moon") }}</button>
+<details class="ads-dropdown">
+  <summary class="ads-cluster ads-gap-sm" aria-label="Account"><span class="ads-avatar ads-avatar--sm">{{ user.username[:2] | upper }}</span></summary>
+  <div class="ads-menu">
+    <div class="ads-menu__item ads-muted">{{ user.email }}</div>
+    <a class="ads-menu__item" href="/account/">{{ icon("user") }}Password and API token</a>
+    <div class="ads-menu__sep"></div>
+    <form method="post" action="/auth/logout">
+      <button class="ads-menu__item">{{ icon("logout") }}Sign out</button>
+    </form>
+  </div>
+</details>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ asset("app.js") }}"></script>
+<script>
+  // Calendar ranges use the browser's timezone; tell the server when it changes.
+  (function () {
+    var tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (tz && tz !== {{ user.timezone | tojson }}) {
+      fetch("/auth/timezone", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({timezone: tz}),
+      }).then(function (r) { if (r.ok) location.reload(); });
+    }
+  })();
+</script>
+{% block page_scripts %}{% endblock %}
+{% if pagebar_html is defined %}{{ pagebar_html() | safe }}{% endif %}
+{% endblock %}

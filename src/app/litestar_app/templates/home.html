@@ -1,0 +1,10 @@
+{% extends "public.html" %}
+{% block body %}
+<div class="ads-card"><div class="ads-card__body ads-stack">
+  <p>Know how your sites are used without tracking the people who use them: no cookies, no personal data, hosted on your own server.</p>
+  <div class="ads-cluster ads-gap-sm">
+    <a class="ads-btn ads-btn--primary" href="/dashboard/">{{ icon("login") }} Sign in</a>
+    {% if demo %}<a class="ads-btn" href="/demo/">See the demo page</a>{% endif %}
+  </div>
+</div></div>
+{% endblock %}

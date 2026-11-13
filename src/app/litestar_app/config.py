@@ -1,0 +1,113 @@
+"""Litestar application configuration using Pydantic Settings."""
+
+from __future__ import annotations
+
+from datetime import timedelta
+from functools import lru_cache
+
+from pydantic import Field, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# Substrings that mark a secret as a placeholder rather than a real key.
+INSECURE_SECRET_PATTERNS = ("change-me", "changeme", "secret-key", "dev-", "test-")
+MIN_SECRET_KEY_LENGTH = 32
+
+# Page size policy, shared by the HTML views and the JSON API.
+MAX_PAGE_SIZE = 1000
+DEFAULT_PAGE_SIZE = 100
+
+
+class Settings(BaseSettings):
+    """Application settings loaded from environment variables."""
+
+    model_config = SettingsConfigDict(
+        env_prefix="",
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    # Required, with no default: without it the app would run on a SQLite
+    # file inside the deployed tree, which the next deploy replaces.
+    database_url: str = Field(alias="DATABASE_URL")
+
+    # A visit ends after this much inactivity.
+    visit_timeout_minutes: int = Field(default=30, alias="VISIT_TIMEOUT_MINUTES")
+
+    # Visits left out of the reports are deleted after this many days.
+    excluded_retention_days: int = Field(default=30, alias="EXCLUDED_RETENTION_DAYS")
+
+    # Where `abilian-analytics geoip update` keeps DB-IP's databases, and the
+    # app reads them: country.mmdb and asn.mmdb.
+    geoip_dir: str = Field(default="data/geoip", alias="GEOIP_DIR")
+
+    # Server settings
+    debug: bool = Field(default=False, alias="DEBUG")
+
+    # Authentication settings
+    secret_key: str = Field(
+        default="change-me-in-production-use-a-strong-random-key",
+        alias="SECRET_KEY",
+    )
+    auth_session_timeout: int = Field(
+        default=86400,  # 24 hours
+        alias="AUTH_SESSION_TIMEOUT",
+    )
+    auth_cookie_name: str = Field(
+        default="aa_session",  # Unique name to avoid conflicts with old cookies
+        alias="AUTH_COOKIE_NAME",
+    )
+
+    @model_validator(mode="after")
+    def validate_production_settings(self) -> Settings:
+        """Reject weak secrets outside debug mode.
+
+        The secret keys the session cipher and its signatures, so a short
+        or placeholder value undermines every session cookie we issue.
+        """
+        if self.debug:
+            return self
+
+        hint = (
+            " Generate one with: "
+            "python -c 'import secrets; print(secrets.token_urlsafe(32))'"
+        )
+        lowered = self.secret_key.lower()
+        for pattern in INSECURE_SECRET_PATTERNS:
+            if pattern in lowered:
+                msg = (
+                    f"SECRET_KEY contains {pattern!r} and looks like a placeholder."
+                    + hint
+                )
+                raise ValueError(msg)
+
+        if len(self.secret_key) < MIN_SECRET_KEY_LENGTH:
+            msg = (
+                f"SECRET_KEY must be at least {MIN_SECRET_KEY_LENGTH} characters, "
+                f"got {len(self.secret_key)}." + hint
+            )
+            raise ValueError(msg)
+
+        return self
+
+    @property
+    def async_database_url(self) -> str:
+        """Convert sync database URI to async if needed."""
+        uri = self.database_url
+        if uri.startswith("sqlite:///"):
+            return uri.replace("sqlite:///", "sqlite+aiosqlite:///")
+        if uri.startswith("postgresql://"):
+            return uri.replace("postgresql://", "postgresql+asyncpg://")
+        return uri
+
+    @property
+    def visit_timeout(self) -> timedelta:
+        return timedelta(minutes=self.visit_timeout_minutes)
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """Get cached settings instance."""
+    # ken: call-arg - pydantic-settings reads DATABASE_URL from the
+    # environment; mypy and zuban only see a required constructor argument.
+    return Settings()  # type: ignore[call-arg]

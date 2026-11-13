@@ -1,0 +1,187 @@
+{#- The overview: every project at a glance, compared with the period before. -#}
+{% extends "base.html" %}
+{% block page_title %}Overview{% endblock %}
+{% block heading %}All projects{% endblock %}
+{% block actions %}
+{{ m.range_picker() }}
+<a class="ads-btn ads-btn--primary" href="/projects/create/">{{ icon("plus") }} New project</a>
+{% endblock %}
+
+{% macro pct(value) %}{{ ("%.0f%%" | format(value)) if value is not none else "–" }}{% endmacro %}
+
+{# A column header that sorts the table: each column in its natural order (names A to Z,
+   figures the largest first), a second click the other way round. #}
+{% macro sort_th(key, label, classes="") %}
+{% set on = sort.lstrip("-") == key %}
+{% set reversed = sort.startswith("-") %}
+{% set ascending = (key == "name") != reversed %}
+<th class="{{ classes }}"{% if on %} aria-sort="{{ 'ascending' if ascending else 'descending' }}"{% endif %}>
+  <a class="aa-sort" href="{{ url_with(sort=('-' ~ key) if on and not reversed else key) }}">{{ label }}{% if on %}<span class="aa-sort__mark" aria-hidden="true">{{ "▴" if ascending else "▾" }}</span>{% endif %}</a>
+</th>
+{% endmacro %}
+
+{% block body %}
+{% if rows or starred %}
+{% set t = totals %}
+{# Totals for the projects listed, in one band. #}
+{% if t %}
+<div class="ads-card">
+  <div class="ads-band">
+    {% for label, value, delta, trend in [
+      ("Visits", num(t.visits), change(t.visits, t.previous.visits), spark(t.spark, label="Visits per day, last 30 days")),
+      ("Page views", num(t.pageviews), change(t.pageviews, t.previous.pageviews), ""),
+      ("Bounce rate", pct(t.bounce_rate_pct), points_change(t.bounce_rate_pct, t.previous.bounce_rate_pct, up_is_good=false), ""),
+      ("Left out by filters", num(t.excluded), change(t.excluded, t.prev_excluded, up_is_good=false), ""),
+    ] %}
+    <div>
+      <span class="ads-subheader">{{ label }}</span>
+      <span class="aa-figure">{{ value }}</span>
+      <span class="ads-cluster ads-gap-sm">{{ delta }}{% if trend %}<span class="ads-push">{{ trend }}</span>{% endif %}</span>
+    </div>
+    {% endfor %}
+    <div>
+      <span class="ads-subheader">Online now</span>
+      <span class="aa-figure">{{ num(t.online) }}</span>
+      <span class="ads-muted">in the last 5 minutes</span>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+{# What needs a look, before anything else. #}
+{% macro dismiss(keys) -%}
+<form method="post" action="/dashboard/dismiss">
+  <input type="hidden" name="keys" value="{{ keys }}">
+  <input type="hidden" name="next" value="/dashboard/{{ url_with() }}">
+  <button class="ads-btn ads-btn--ghost ads-btn--sm ads-tip" data-tip="Hide for a week" aria-label="Dismiss">{{ icon("x") }}</button>
+</form>
+{%- endmacro %}
+{% if attention or unclaimed %}
+<div class="ads-card">
+  <div class="ads-card__head ads-spread">
+    <h3 class="ads-card__title">Needs attention</h3>
+    <form method="post" action="/dashboard/dismiss">
+      <input type="hidden" name="keys" value="{{ dismiss_keys }}">
+      <input type="hidden" name="next" value="/dashboard/{{ url_with() }}">
+      <button class="ads-btn ads-btn--ghost ads-btn--sm ads-tip" data-tip="Hidden for a week; what is still wrong then shows again">{{ icon("check") }} Dismiss all</button>
+    </form>
+  </div>
+  <ul class="ads-list aa-rows aa-issues">
+    {% for row in attention %}
+    {% for problem in row.problems %}
+    <li>
+      <span class="ads-status {{ tones[problem.tone] }}"><span class="ads-status__dot"></span>{{ problem.title }}</span>
+      <div><a href="/projects/{{ row.project.id }}/{{ url_with(sort=None) }}"><strong>{{ row.project.name }}</strong></a> <span class="ads-muted">{{ problem.detail }}</span></div>
+      <div class="ads-cluster ads-gap-sm">
+        <a class="ads-btn ads-btn--ghost ads-btn--sm" href="/projects/{{ row.project.id }}/{{ 'filtering/' if problem.kind == 'surge' }}{{ url_with(sort=None) }}">Look</a>
+        {{ dismiss(problem.key(row.project.id)) }}
+      </div>
+    </li>
+    {% endfor %}
+    {% endfor %}
+    {% if unclaimed %}
+    <li>
+      <span class="ads-status ads-tone-info"><span class="ads-status__dot"></span>{{ unclaimed | length }} unclaimed hostname{{ "s" if unclaimed | length > 1 }}</span>
+      <div><strong>{{ unclaimed[0].hostname }}</strong>{% if unclaimed | length > 1 %} and {{ unclaimed | length - 1 }} other{{ "s" if unclaimed | length > 2 }}{% endif %} <span class="ads-muted">send hits, but no project claims {{ "them" if unclaimed | length > 1 else "it" }}</span></div>
+      <div class="ads-cluster ads-gap-sm">
+        <a class="ads-btn ads-btn--ghost ads-btn--sm" href="/projects/unclaimed/">Review</a>
+        {{ dismiss(unclaimed_keys) }}
+      </div>
+    </li>
+    {% endif %}
+  </ul>
+</div>
+{% endif %}
+
+{# Every project, starred ones first. #}
+<div class="ads-card">
+  <div class="ads-card__head ads-spread">
+    <div>
+      <h3 class="ads-card__title">Projects</h3>
+      <p class="ads-card__subtitle">{{ range.label }}, compared with the period before. Click a column's title to sort by it.</p>
+    </div>
+    {% if any_star %}
+    <div class="ads-segmented ads-segmented--sm" role="group" aria-label="Show">
+      <a class="ads-segmented__item" href="{{ url_with(starred=None) }}"{{ ' aria-current="true"' | safe if not starred }}>All</a>
+      <a class="ads-segmented__item" href="{{ url_with(starred='1') }}"{{ ' aria-current="true"' | safe if starred }}>{{ icon("star") }} Starred</a>
+    </div>
+    {% endif %}
+  </div>
+  {% if rows %}
+  <div class="ads-table-scroll">
+    <table class="ads-table ads-table--nowrap ads-table--vcenter ads-table--hover">
+      <thead>
+        <tr>
+          {{ sort_th("name", "Project") }}
+          {{ sort_th("visits", "Visits", "ads-end") }}
+          {{ sort_th("change", "Change", "ads-end") }}
+          <th class="ads-col--tertiary">Last 30 days</th>
+          {{ sort_th("pages", "Pages / visit", "ads-end ads-col--secondary") }}
+          {{ sort_th("bounce", "Bounce", "ads-end ads-col--secondary") }}
+          {{ sort_th("duration", "Duration", "ads-end ads-col--secondary") }}
+          {{ sort_th("alerts", "Alerts") }}
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+        {% set p, s = row.project, row.stats %}
+        <tr>
+          <td>
+            <div class="aa-with-icon">
+              <span class="aa-project-icon">{{ m.project_icon(p) }}</span>
+              <div>
+                <a href="/projects/{{ p.id }}/{{ url_with(sort=None, starred=None) }}"><strong>{{ p.name }}</strong></a>{% if row.starred %} <span class="aa-starred" title="Starred">{{ icon("star", "ads-icon aa-starred__icon") }}</span>{% endif %}
+                {% if s.sites | length > 1 %}
+                <div><button class="aa-disclosure" type="button" aria-expanded="false" data-aa-rows="sites-{{ p.id }}">{{ s.sites | length }} sites {{ icon("chevron-right") }}</button></div>
+                {% else %}
+                <div class="ads-muted">{{ s.sites[0].hostname if s.sites else p.host_patterns | map(attribute="pattern") | join(", ") }}</div>
+                {% endif %}
+              </div>
+            </div>
+          </td>
+          <td class="ads-end"><strong>{{ num(s.visits) }}</strong></td>
+          <td class="ads-end">{{ change(s.visits, s.previous.visits) if s.visits or s.previous.visits }}</td>
+          <td class="ads-col--tertiary">{{ spark(s.spark, label="Visits per day, last 30 days") }}</td>
+          <td class="ads-end ads-col--secondary">{{ "%.1f" | format(s.pageviews_per_visit) if s.pageviews_per_visit else "–" }}</td>
+          <td class="ads-end ads-col--secondary">{{ pct(s.bounce_rate_pct) }}</td>
+          <td class="ads-end ads-col--secondary">{{ duration(s.avg_visit_duration) }}</td>
+          <td>{% for problem in row.problems %}<span class="ads-status {{ tones[problem.tone] }} ads-tip" data-tip="{{ problem.detail }}"><span class="ads-status__dot"></span>{{ problem.title }}</span>{% endfor %}</td>
+        </tr>
+        {% if s.sites | length > 1 %}
+        {% for site in s.sites %}
+        <tr data-aa-row-of="sites-{{ p.id }}" hidden>
+          <td><div class="aa-with-icon"><span class="aa-project-icon ads-muted" aria-hidden="true">└</span>
+            <a href="/projects/{{ p.id }}/{{ url_with(sort=None, starred=None, site=site.hostname) }}">{{ site.hostname }}</a></div></td>
+          <td class="ads-end">{{ num(site.visits) }}</td>
+          <td class="ads-end">{{ change(site.visits, site.prev_visits) }}</td>
+          <td class="ads-col--tertiary"></td>
+          <td class="ads-end ads-col--secondary">{{ "%.1f" | format(site.pageviews / site.visits) if site.visits else "–" }}</td>
+          <td class="ads-col--secondary"></td><td class="ads-col--secondary"></td><td></td>
+        </tr>
+        {% endfor %}
+        {% endif %}
+        {% endfor %}
+      </tbody>
+      <tfoot>
+        <tr>
+          <td><strong>{{ "Starred projects" if starred else "All projects" }}</strong></td>
+          <td class="ads-end"><strong>{{ num(t.visits) }}</strong></td>
+          <td class="ads-end">{{ change(t.visits, t.previous.visits) }}</td>
+          <td class="ads-col--tertiary">{{ spark(t.spark) }}</td>
+          <td class="ads-end ads-col--secondary">{{ "%.1f" | format(t.pageviews_per_visit) if t.pageviews_per_visit else "–" }}</td>
+          <td class="ads-end ads-col--secondary">{{ pct(t.bounce_rate_pct) }}</td>
+          <td class="ads-end ads-col--secondary">{{ duration(t.avg_visit_duration) }}</td>
+          <td></td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+  {% else %}
+  <div class="ads-card__body"><p class="ads-muted">No starred project. Star one on its page, with the Star button next to the period; starred projects come first here. See <a href="{{ url_with(starred=None) }}">all projects</a>.</p></div>
+  {% endif %}
+  <div class="ads-card__foot ads-muted">Changes under 5% or on fewer than 20 visits stay grey. Excluded traffic (bots, hosting networks, spam) is not counted anywhere on this page, except under "Left out by filters".</div>
+</div>
+{% else %}
+{{ m.empty("No projects yet", "A project groups the sites you track, by hostname: create one, then put the tracking code on its sites.", "/projects/create/", "Create a project") }}
+{% endif %}
+{% endblock %}

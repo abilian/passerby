@@ -1,0 +1,120 @@
+.PHONY: all test test-postgres build format check lint clean
+.PHONY: run develop install db-upgrade seed-db test-randomly audit doc tidy update-deps deploy
+
+PKG=app
+
+# The app has no default database. Local development runs on SQLite; set
+# DATABASE_URL in the environment to use another one.
+run db-upgrade seed-db: export DATABASE_URL ?= sqlite:///data/db.sqlite3
+# Development mode: the demo page, and no check of SECRET_KEY's strength.
+run: export DEBUG ?= true
+
+all: test lint
+
+check: lint
+
+lint:
+	uv run --active ruff check
+	uv run --active ruff format --check
+	@make typecheck
+
+typecheck:
+	uv run --active ty check src
+	uv run --active pyrefly check src
+	uv run --active zuban check src
+	uv run --active mypy src
+
+format:
+	uv run --active ruff format src tests
+	uv run --active ruff check src tests --fix
+	uv run --active ruff format src tests
+
+test:
+	uv run --active pytest
+
+## Apply database migrations
+db-upgrade:
+	uv run --active alembic upgrade head
+
+## Run the tests on PostgreSQL (createdb abilian_analytics_test first)
+test-postgres:
+	TEST_DATABASE_URL=postgresql:///abilian_analytics_test uv run --active pytest
+
+test-cov:
+	uv run --active pytest --cov=$(PKG) --cov-report=html --cov-report=term tests
+
+clean:
+	rm -rf .pytest_cache .ruff_cache dist build __pycache__ .mypy_cache \
+		.coverage htmlcov .coverage.* *.egg-info
+	adt clean
+
+build: clean
+	uv build
+
+publish: build
+	uv publish
+
+#
+# Project-specific tasks
+#
+
+## Run the development server (Litestar, reloading on changes)
+run: db-upgrade
+	uv run uvicorn asgi:app --reload --host 0.0.0.0 --port 5000
+
+## Install development dependencies and pre-commit hook
+develop: install-deps activate-pre-commit configure-git
+
+install-deps:
+	@echo "--> Installing dependencies"
+	uv sync
+
+activate-pre-commit:
+	@echo "--> Activating pre-commit hook"
+	pre-commit install
+
+configure-git:
+	@echo "--> Configuring git"
+	git config branch.autosetuprebase always
+
+## Install project
+install:
+	uv sync
+
+## Seed database with admin user and demo service
+seed-db:
+	uv run python scripts/seed_db.py
+
+## Run python tests in random order
+test-randomly:
+	@echo "--> Running Python tests in random order"
+	uv run pytest
+	@echo ""
+
+## Run a security audit
+audit:
+	uv run pip-audit
+
+## Build documentation
+doc: doc-html
+
+doc-html:
+	uv run sphinx-build -W -b html docs/ docs/_build/html
+
+doc-pdf:
+	uv run sphinx-build -W -b latex docs/ docs/_build/latex
+	make -C docs/_build/latex all-pdf
+
+## Cleanup harder
+tidy: clean
+	rm -rf .nox .tox instance
+
+## Update dependencies
+update-deps:
+	uv sync --upgrade
+	uv export > requirements.txt
+	pre-commit autoupdate
+
+## Deploy to Piku
+deploy:
+	hop3 deploy

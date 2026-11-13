@@ -1,0 +1,89 @@
+{#- The instance's users, for administrators. -#}
+{% extends "base.html" %}
+{% block page_title %}Users{% endblock %}
+{% block pretitle %}Administration{% endblock %}
+{% block heading %}Users{% endblock %}
+
+{% macro role(person) %}
+{%- if person.is_superuser %}Administrator{% elif person.is_staff %}Staff{% else %}User{% endif -%}
+{% endmacro %}
+
+{% block body %}
+{% if error %}<div class="ads-alert ads-tone-danger" role="alert"><div class="ads-alert__desc">{{ error }}</div></div>{% endif %}
+{% if password %}
+<div class="ads-alert ads-tone-warning" role="status">
+  <div class="ads-stack ads-gap-sm">
+    <div class="ads-alert__desc">The password of <strong>{{ password_for.email }}</strong>, shown once: pass it on, and have them change it on their account page.</div>
+    <input class="ads-input" readonly aria-label="Password of {{ password_for.email }}" onfocus="this.select()" value="{{ password }}">
+  </div>
+</div>
+{% endif %}
+
+<div class="ads-with-aside">
+  <div class="ads-card">
+    <div class="ads-table-scroll">
+      <table class="ads-table ads-table--nowrap ads-table--vcenter">
+        <thead><tr><th>User</th><th>Role</th><th class="ads-end">Projects</th><th>Since</th><th></th></tr></thead>
+        <tbody>
+          {% for person in users %}
+          <tr>
+            <td>
+              <strong>{{ person.email }}</strong>{% if person.id == user.id %} <span class="ads-badge ads-tone-info">you</span>{% endif %}
+              {% if not person.is_active %} <span class="ads-badge ads-tone-neutral">deactivated</span>{% endif %}
+              <div class="ads-muted">{{ person.username }}</div>
+            </td>
+            <td>{{ role(person) }}</td>
+            <td class="ads-end">{{ owned.get(person.id, 0) }}</td>
+            <td class="ads-muted">{{ when(person.created_at, user.timezone) }}</td>
+            <td class="ads-end">
+              {% if person.id != user.id %}
+              <details class="ads-dropdown">
+                <summary class="ads-btn ads-btn--ghost ads-btn--sm" aria-label="Actions for {{ person.email }}">{{ icon("dots") }}</summary>
+                <div class="ads-menu">
+                  <form method="post" action="/admin/users/{{ person.id }}/password"><button class="ads-menu__item">Reset the password</button></form>
+                  {% if person.is_superuser %}
+                  <form method="post" action="/admin/users/{{ person.id }}/demote"><button class="ads-menu__item">No longer an administrator</button></form>
+                  {% else %}
+                  <form method="post" action="/admin/users/{{ person.id }}/promote"><button class="ads-menu__item">Make an administrator</button></form>
+                  {% endif %}
+                  <div class="ads-menu__sep"></div>
+                  {% if person.is_active %}
+                  <form method="post" action="/admin/users/{{ person.id }}/deactivate"><button class="ads-menu__item ads-menu__item--danger">Deactivate</button></form>
+                  {% else %}
+                  <form method="post" action="/admin/users/{{ person.id }}/reactivate"><button class="ads-menu__item">Reactivate</button></form>
+                  {% endif %}
+                </div>
+              </details>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <aside>
+    <form class="ads-card" method="post" action="/admin/users/">
+      <div class="ads-card__head"><h3 class="ads-card__title">New user</h3></div>
+      <div class="ads-card__body ads-stack">
+        <div class="ads-field">
+          <label class="ads-label ads-label--required" for="email">Email</label>
+          <input class="ads-input" id="email" name="email" type="email" required>
+        </div>
+        <div class="ads-field">
+          <label class="ads-label" for="username">Username</label>
+          <input class="ads-input" id="username" name="username" placeholder="The email's first part">
+        </div>
+        <label class="ads-switch">
+          <input type="checkbox" name="superuser">
+          <span class="ads-switch__track"></span>
+          Administrator
+        </label>
+        <p class="ads-help">A password is generated and shown once. A deactivated user can't sign in or use the API; their projects stay.</p>
+        <div><button class="ads-btn ads-btn--primary">{{ icon("plus") }} Create the user</button></div>
+      </div>
+    </form>
+  </aside>
+</div>
+{% endblock %}

@@ -1,0 +1,74 @@
+target-version = "py312"
+
+lint.select = [
+    "ALL",
+]
+
+include = [
+    "pyproject.toml",
+    "src/**/*.py",
+    "tests/**/*.py",
+]
+
+lint.extend-ignore = [
+    # Later (or never)
+    "CPY", # Copyright
+    "A",
+    "ANN",
+    "ERA",
+    "FBT",
+    "D",
+    "DOC",
+
+    # False positive (or not)
+    "S101", # Use of `assert` detected
+    "D203", # one-blank-line-before-class
+    "D213", # multi-line-summary-second-line
+    "COM812", # ...
+    "T201", # Print...
+    "PERF401", # list comprehension - explicit append loop is clearer
+
+    # Fix later (or not)
+    "E501", #   	line-too-long
+    "PLR0913", #	too-many-arguments
+    "ARG002", # 	unused-method-argument
+    "B904", #   	raise-without-from-inside-except
+    # "FIX002", # 	line-contains-todo
+    "SLF001", # 	private-member-access
+    "TD002", #  	missing-todo-author
+    "TD003", #  	missing-todo-link
+    "TRY300", # 	try-consider-else
+    "ARG001", # 	unused-function-argument
+    "PLR2004", #	magic-value-comparison
+    "PLW2901", #	redefined-loop-name
+    "PLR0917",
+]
+
+[lint.extend-per-file-ignores]
+"scripts/*.py" = ["INP001"]  # standalone scripts, not a package
+"migrations/**/*.py" = ["INP001"]  # loaded by Alembic, not a package
+# A script rendering static mockups: fixture data from `random`, HTML built on purpose.
+"mockups/*.py" = ["INP001", "S311", "S704"]
+"tests/**/*.py" = [
+    "BLE001", #  blind-except
+    "D",
+    "DOC",
+    "ANN",
+    "PLR2004",
+    "INP001",
+    "PLC0415", # runtime imports for optional dependencies
+    "E501", # line too long in test assertions
+    "N802", # naming (test methods)
+    "N806", # naming (SessionLocal etc.)
+    "S105", # hardcoded passwords in tests are fine
+    "S106", # hardcoded password arguments in tests are fine
+    "RUF012", # mutable class defaults in test mocks are fine
+]
+"src/app/models/**/*.py" = [
+    "TC003", # SQLAlchemy needs this at runtime
+]
+
+[lint.isort]
+combine-as-imports = true
+required-imports = ["from __future__ import annotations"]
+known-first-party = ["abilian-analytics"]

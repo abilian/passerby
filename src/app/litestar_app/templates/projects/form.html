@@ -1,0 +1,176 @@
+{#- A project's settings, or a new project. -#}
+{% extends "base.html" %}
+{% set back = ("/projects/" ~ project.id ~ "/") if project else "/dashboard/" %}
+{% block page_title %}{{ project.name ~ " settings" if project else "New project" }}{% endblock %}
+{% block pretitle %}<a href="/dashboard/">Projects</a>{% if project %} › <a href="{{ back }}">{{ project.name }}</a>{% endif %}{% endblock %}
+{% block heading %}{{ "Settings" if project else "New project" }}{% endblock %}
+{% block actions %}
+<a class="ads-btn" href="{{ back }}">Cancel</a>
+<button class="ads-btn ads-btn--primary" form="settings">{{ icon("device-floppy") }} {{ "Save" if project else "Create project" }}</button>
+{% endblock %}
+
+{% block body %}
+{% if error %}<div class="ads-alert ads-tone-danger" role="alert"><div class="ads-alert__desc">{{ error }}</div></div>{% endif %}
+<div class="ads-with-aside">
+  <form id="settings" class="ads-stack" method="post" action="{{ ('/projects/' ~ project.id ~ '/settings/') if project else '/projects/create/' }}">
+    <div class="ads-card">
+      <div class="ads-card__head"><h3 class="ads-card__title">Project</h3></div>
+      <div class="ads-card__body ads-stack">
+        <div class="ads-field">
+          <label class="ads-label ads-label--required" for="name">Name</label>
+          <input class="ads-input" id="name" name="name" value="{{ form.name }}" required>
+        </div>
+        <div class="ads-field">
+          <label class="ads-label ads-label--required" for="patterns">Hostnames</label>
+          <textarea class="ads-textarea" id="patterns" name="patterns" rows="3" placeholder="example.com&#10;*.example.com" aria-describedby="patterns-help" required>{{ form.patterns }}</textarea>
+          <span class="ads-help" id="patterns-help">One per line. <code>example.com</code> also covers <code>www.example.com</code>; <code>*.example.com</code> covers every subdomain. A matching hostname becomes a site of this project on its first visit.</span>
+        </div>
+        {% if project %}
+        <div class="ads-cluster ads-gap-sm">
+          <span class="ads-muted">Sites so far:</span>
+          {% for site in sites %}<span class="ads-chip ads-tip" data-tip="First visit {{ when(site.created_at, user.timezone) }}">{{ site.hostname }}</span>
+          {% else %}<span class="ads-muted">none yet: no hit has matched these hostnames.</span>{% endfor %}
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="ads-card">
+      <div class="ads-card__head"><h3 class="ads-card__title">Privacy</h3></div>
+      <div class="ads-card__body ads-stack">
+        <label class="ads-switch">
+          <input type="checkbox" name="respect_dnt"{{ " checked" if form.respect_dnt }}>
+          <span class="ads-switch__track"></span>
+          Ignore visitors who send Do Not Track or Global Privacy Control
+        </label>
+        <div class="ads-field">
+          <label class="ads-label" for="ignored">Ignored networks</label>
+          <input class="ads-input" id="ignored" name="ignored_ips" value="{{ form.ignored_ips }}" placeholder="203.0.113.0/24, 2001:db8::/32" aria-describedby="ignored-help">
+          <span class="ads-help" id="ignored-help">Comma-separated. Visits from these networks (your office) are not recorded at all.</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="ads-card">
+      <div class="ads-card__head"><div>
+        <h3 class="ads-card__title">Filtering and retention</h3>
+        <p class="ads-card__subtitle">Bots, automated browsers, hosting networks and referrer spam are always left out of the reports.</p>
+      </div></div>
+      <div class="ads-card__body ads-stack">
+        <div class="ads-field">
+          <label class="ads-label" for="countries">Blocked countries</label>
+          <input class="ads-input" id="countries" name="blocked_countries" value="{{ form.blocked_countries }}" placeholder="CN, RU" aria-describedby="countries-help">
+          <span class="ads-help" id="countries-help">Comma-separated ISO codes. Their visits are recorded but left out of the reports, and listed under Filtering.</span>
+        </div>
+        <div class="ads-field">
+          <label class="ads-label" for="networks">Hosting networks to leave out</label>
+          <input class="ads-input" id="networks" name="excluded_asns" value="{{ form.excluded_asns }}" placeholder="AS200651, AS56655" aria-describedby="networks-help">
+          <span class="ads-help" id="networks-help">Network numbers, comma-separated, of hosting providers the shipped list misses. The Filtering page shows which networks visits came from.</span>
+        </div>
+        <div class="ads-field">
+          <label class="ads-label" for="retention">Keep visits for (days)</label>
+          <input class="ads-input" id="retention" name="retention_days" type="number" min="1" value="{{ form.retention_days }}" placeholder="Forever" aria-describedby="retention-help">
+          <span class="ads-help" id="retention-help">Older visits are deleted every day; leave empty to keep everything. Visits left out of the reports are deleted sooner, after a delay set for the whole server.</span>
+        </div>
+      </div>
+    </div>
+  </form>
+
+  <aside class="ads-stack">
+    {% if project %}
+    {# Its own forms: an upload can't sit inside the settings form. #}
+    <div class="ads-card">
+      <div class="ads-card__head"><h3 class="ads-card__title">Icon</h3></div>
+      <div class="ads-card__body ads-stack ads-gap-sm">
+        {% if icon_error %}<div class="ads-alert ads-tone-danger" role="alert"><div class="ads-alert__desc">{{ icon_error }}</div></div>{% endif %}
+        <div class="aa-with-icon aa-with-icon--center">
+          <span class="aa-project-icon aa-project-icon--lg">{{ m.project_icon(project) }}</span>
+          <span class="ads-muted">{% if project.icon_uploaded %}Your image.{% elif project.icon_version %}The favicon of the project's site.{% else %}No favicon found: the project's initial.{% endif %}</span>
+        </div>
+        <form class="ads-stack ads-gap-sm" method="post" action="/projects/{{ project.id }}/icon/" enctype="multipart/form-data">
+          <input class="ads-input" name="data" type="file" accept="image/png,image/svg+xml,image/x-icon,image/gif,image/jpeg,image/webp" aria-label="Image" required>
+          <div><button class="ads-btn ads-btn--sm">{{ icon("upload") }} Use this image</button></div>
+        </form>
+        <form method="post" action="/projects/{{ project.id }}/icon/fetch/">
+          <button class="ads-btn ads-btn--ghost ads-btn--sm">{{ icon("refresh") }} Use the site's favicon</button>
+        </form>
+        <p class="ads-help">Shown in the menu and the overview. The favicon is fetched by this server, once; visitors' and users' browsers never load it from the site.</p>
+      </div>
+    </div>
+    {% endif %}
+    <div class="ads-card">
+      <div class="ads-card__head"><h3 class="ads-card__title">Tracking code</h3></div>
+      <div class="ads-card__body ads-stack ads-gap-sm">
+        <p class="ads-muted">The same snippet for every site of every project. Hits count for a project when the page's hostname matches one of its hostnames.</p>
+        <input class="ads-input" readonly aria-label="Tracking code" onfocus="this.select()" value='<script defer src="{{ request.base_url }}t.js"></script>'>
+      </div>
+    </div>
+    {% if project %}
+    {# Viewers: people with an account who may read the report, and nothing else. #}
+    <div class="ads-card" id="access">
+      <div class="ads-card__head"><h3 class="ads-card__title">People with access</h3></div>
+      <div class="ads-card__body ads-stack ads-gap-sm">
+        <p class="ads-muted">They see this project's report when they sign in, read-only, as with a share link.</p>
+        {% if viewer_error %}<div class="ads-alert ads-tone-danger" role="alert"><div class="ads-alert__desc">{{ viewer_error }}</div></div>{% endif %}
+        {% for viewer_id, email in viewers %}
+        <div class="ads-spread">
+          <span>{{ email }}</span>
+          <form method="post" action="/projects/{{ project.id }}/viewers/{{ viewer_id }}/delete">
+            <button class="ads-btn ads-btn--ghost ads-btn--sm" aria-label="Remove {{ email }}">Remove</button>
+          </form>
+        </div>
+        {% endfor %}
+        <form class="ads-cluster ads-gap-sm" method="post" action="/projects/{{ project.id }}/viewers/">
+          <input class="ads-input" name="email" type="email" required placeholder="Their account's email" aria-label="Email of the person to add">
+          <button class="ads-btn ads-btn--sm">{{ icon("user-plus") }} Add</button>
+        </form>
+      </div>
+    </div>
+    {# Share links: the report, read-only, for people without an account. #}
+    <div class="ads-card" id="sharing">
+      <div class="ads-card__head"><h3 class="ads-card__title">Share links</h3></div>
+      <div class="ads-card__body ads-stack ads-gap-sm">
+        <p class="ads-muted">Anyone with a link sees this project's report, read-only: figures and breakdowns, not the visit log or the settings. Revoke a link to close it.</p>
+        {% for link in share_links %}
+        <div class="ads-stack ads-gap-sm">
+          <div class="ads-spread">
+            <strong>{{ link.label or "Untitled link" }}</strong>
+            <form method="post" action="/projects/{{ project.id }}/share/{{ link.id }}/delete"
+                  onsubmit="return confirm('Revoke this link? Whoever has it will no longer see the report.')">
+              <button class="ads-btn ads-btn--ghost ads-btn--sm">Revoke</button>
+            </form>
+          </div>
+          <input class="ads-input" readonly aria-label="Link for {{ link.label or 'untitled' }}" onfocus="this.select()" value="{{ request.base_url }}share/{{ link.token }}/">
+        </div>
+        {% endfor %}
+        <form class="ads-cluster ads-gap-sm" method="post" action="/projects/{{ project.id }}/share/">
+          <input class="ads-input" name="label" placeholder="For whom: the client, the board…" aria-label="Who the link is for" maxlength="100">
+          <button class="ads-btn ads-btn--sm">{{ icon("share") }} New link</button>
+        </form>
+      </div>
+    </div>
+    <div class="ads-card ads-card--status ads-tone-danger">
+      <div class="ads-card__head"><h3 class="ads-card__title">Danger zone</h3></div>
+      <div class="ads-card__body ads-stack ads-gap-sm">
+        {% if project.is_active %}
+        <p class="ads-muted">Archiving stops recording and keeps the data. Deleting removes the project, its sites, visits and events for good.</p>
+        {% else %}
+        <p class="ads-muted">This project is archived: its hits are not recorded. Restore it to record them again. Deleting removes the project, its sites, visits and events for good.</p>
+        {% endif %}
+        <div class="ads-cluster ads-gap-sm">
+          {% if project.is_active %}
+          <form method="post" action="/projects/{{ project.id }}/archive/"><button class="ads-btn">{{ icon("archive") }} Archive</button></form>
+          {% else %}
+          <form method="post" action="/projects/{{ project.id }}/restore/"><button class="ads-btn">{{ icon("arrow-back-up") }} Restore</button></form>
+          {% endif %}
+          <form method="post" action="/projects/{{ project.id }}/delete/"
+                onsubmit="return confirm('Delete this project and all its data? This cannot be undone.')">
+            <button class="ads-btn ads-btn--danger">{{ icon("trash") }} Delete</button>
+          </form>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

@@ -1,0 +1,156 @@
+"""The admin CLI against a real SQLite database."""
+
+from __future__ import annotations
+
+import io
+from typing import TYPE_CHECKING
+
+import pytest
+from alembic import command
+from sqlalchemy import create_engine, select
+from sqlalchemy.orm import Session
+
+from app import cli
+from app.litestar_app.config import get_settings
+from app.models import Project
+from app.models.auth import User, hash_api_token
+from app.schema import alembic_config
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
+    from pathlib import Path
+
+
+@pytest.fixture
+def db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Session]:
+    path = tmp_path / "cli.sqlite3"
+    monkeypatch.setenv("DATABASE_URL", f"sqlite+aiosqlite:///{path}")
+    monkeypatch.setenv("DEBUG", "true")
+    get_settings.cache_clear()
+    command.upgrade(alembic_config(), "head")
+    engine = create_engine(f"sqlite:///{path}")
+    with Session(engine) as session:
+        yield session
+    engine.dispose()
+    get_settings.cache_clear()
+
+
+def run(monkeypatch: pytest.MonkeyPatch, stdin: str, *argv: str) -> int:
+    monkeypatch.setattr("sys.stdin", io.StringIO(stdin))
+    return cli.main(argv)
+
+
+def user(db: Session, email: str) -> User:
+    db.expire_all()
+    return db.scalars(select(User).where(User.email == email)).one()
+
+
+def test_user_create_then_set_password(db: Session, monkeypatch) -> None:
+    assert run(monkeypatch, "first\n", "user", "create", "a@example.com") == 0
+    assert user(db, "a@example.com").check_password("first")
+    assert user(db, "a@example.com").username == "a"
+
+    assert run(monkeypatch, "second\n", "user", "set-password", "a@example.com") == 0
+    assert user(db, "a@example.com").check_password("second")
+
+
+def test_emails_are_kept_and_found_in_lower_case(db: Session, monkeypatch) -> None:
+    assert run(monkeypatch, "first\n", "user", "create", "Ann@Example.com") == 0
+    assert user(db, "ann@example.com").check_password("first")
+
+    assert run(monkeypatch, "second\n", "user", "set-password", "ANN@example.com") == 0
+    assert user(db, "ann@example.com").check_password("second")
+
+
+def test_user_create_superuser(db: Session, monkeypatch) -> None:
+    run(monkeypatch, "pw\n", "user", "create", "root@example.com", "--superuser")
+    assert user(db, "root@example.com").is_superuser
+
+
+def test_duplicate_user_is_an_error(db: Session, monkeypatch, capsys) -> None:
+    run(monkeypatch, "pw\n", "user", "create", "a@example.com")
+    assert run(monkeypatch, "pw\n", "user", "create", "a@example.com") == 1
+    assert "already exists" in capsys.readouterr().err
+
+
+def test_empty_password_is_rejected(db: Session, monkeypatch) -> None:
+    assert run(monkeypatch, "\n", "user", "create", "a@example.com") == 1
+    assert db.scalars(select(User)).first() is None
+
+
+def test_unknown_user_is_an_error(db: Session, monkeypatch, capsys) -> None:
+    assert run(monkeypatch, "pw\n", "user", "set-password", "x@example.com") == 1
+    assert "No user" in capsys.readouterr().err
+
+
+def test_token_issue_prints_a_working_token(db: Session, monkeypatch, capsys) -> None:
+    run(monkeypatch, "pw\n", "user", "create", "a@example.com")
+    capsys.readouterr()
+
+    assert run(monkeypatch, "", "token", "issue", "a@example.com") == 0
+    token = capsys.readouterr().out.strip()
+    assert user(db, "a@example.com").api_token_hash == hash_api_token(token)
+
+
+def test_purge(db: Session, monkeypatch, capsys) -> None:
+    assert run(monkeypatch, "", "purge") == 0
+    assert "Deleted 0 visits" in capsys.readouterr().out
+
+
+def test_import_umami_missing_file(db: Session, monkeypatch, capsys) -> None:
+    run(monkeypatch, "pw\n", "user", "create", "a@example.com")
+    args = ("import", "umami", "/nonexistent/dump.sql", "--owner", "a@example.com")
+
+    assert run(monkeypatch, "", *args) == 1
+    assert "No such file" in capsys.readouterr().err
+
+
+def test_import_umami_unknown_owner(db: Session, monkeypatch, capsys) -> None:
+    args = ("import", "umami", "dump.sql", "--owner", "nobody@example.com")
+
+    assert run(monkeypatch, "", *args) == 1
+    assert "No user" in capsys.readouterr().err
+
+
+def test_an_outdated_schema_is_refused(db: Session, monkeypatch, capsys) -> None:
+    command.downgrade(alembic_config(), "-1")
+
+    assert run(monkeypatch, "pw\n", "user", "create", "a@example.com") == 1
+    assert "out of date" in capsys.readouterr().err
+
+
+def test_rules_reapply(db: Session, monkeypatch, capsys) -> None:
+    assert run(monkeypatch, "", "rules", "reapply") == 0
+    assert "No visit changed" in capsys.readouterr().out
+
+
+def test_rules_reapply_unknown_project(db: Session, monkeypatch, capsys) -> None:
+    assert run(monkeypatch, "", "rules", "reapply", "--project", "nope") == 1
+    assert "No project" in capsys.readouterr().err
+
+
+def test_icons_fetch_keeps_an_uploaded_icon(db: Session, monkeypatch, capsys) -> None:
+    run(monkeypatch, "pw\n", "user", "create", "owner@example.com")
+    project = Project(
+        name="Lab",
+        owner_id=user(db, "owner@example.com").id,
+        icon=b"\x89PNG\r\n\x1a\n",
+        icon_type="image/png",
+        icon_version="v1",
+        icon_uploaded=True,
+    )
+    db.add(project)
+    db.commit()
+
+    assert run(monkeypatch, "", "icons", "fetch", "--project", "Lab") == 0
+    assert "Lab: keeps its uploaded icon" in capsys.readouterr().out
+
+
+def test_missing_setting_is_one_line(tmp_path: Path, monkeypatch, capsys) -> None:
+    monkeypatch.chdir(tmp_path)  # no .env
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    get_settings.cache_clear()
+
+    assert run(monkeypatch, "", "rules", "reapply") == 1
+    assert capsys.readouterr().err == "error: DATABASE_URL: Field required\n"
+    get_settings.cache_clear()

@@ -1,0 +1,441 @@
+"""Formatting and drawing helpers for the templates (Jinja globals).
+
+Shared with the mockups (`mockups/build.py`), so the design and the app render
+the same markup. Class names are always written whole, never built from a
+fragment: the design system's linter can only check names it can read in full.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import re
+from dataclasses import dataclass, field
+from datetime import datetime
+from functools import cache
+from hashlib import sha256
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+from zoneinfo import ZoneInfo
+
+import pycountry
+from markupsafe import Markup
+
+from app.models import ExcludedReason
+
+if TYPE_CHECKING:
+    from app.models import Project
+
+STATIC_DIR = Path(__file__).parent / "static"
+STATIC_URL = "/static"
+
+
+PROJECT_PAGE = re.compile(r"/projects/[0-9a-f-]{36}/")
+
+
+@dataclass(frozen=True)
+class Sidebar:
+    """What every signed-in page's menu shows: the user's active projects,
+    and apart, the archived ones and those others share with them."""
+
+    projects: list[Project]
+    is_staff: bool
+    archived: list[Project]
+    is_superuser: bool = False
+    shared: list[Project] = field(default_factory=list)
+
+    def nav(self) -> list[dict[str, Any]]:
+        """The menu, as the design system's nav macro takes it. A project's
+        favicon stands for it; one without shows its initial when folded."""
+
+        def entries(projects: list[Project]) -> list[dict[str, str]]:
+            return [
+                {
+                    "href": f"/projects/{p.id}/",
+                    "label": p.name,
+                    "image": f"/projects/{p.id}/icon/{p.icon_version}"
+                    if p.icon_version
+                    else "",
+                }
+                for p in projects
+            ]
+
+        new = {"href": "/projects/create/", "label": "New project", "icon": "plus"}
+        groups: list[dict[str, Any]] = [
+            {
+                "section": None,
+                "items": [
+                    {
+                        "href": "/dashboard/",
+                        "label": "Overview",
+                        "icon": "layout-dashboard",
+                    }
+                ],
+            },
+            {"section": "Projects", "items": [*entries(self.projects), new]},
+        ]
+        if self.shared:
+            groups.append({"section": "Shared with you", "items": entries(self.shared)})
+        if self.archived:
+            groups.append({"section": "Archived", "items": entries(self.archived)})
+        if self.is_staff:
+            admin = [
+                {
+                    "href": "/projects/unclaimed/",
+                    "label": "Unclaimed hostnames",
+                    "icon": "inbox",
+                }
+            ]
+            if self.is_superuser:
+                admin += [
+                    {"href": "/admin/users/", "label": "Users", "icon": "users"},
+                    {
+                        "href": "/admin/rules/",
+                        "label": "Filtering rules",
+                        "icon": "filter",
+                    },
+                ]
+            admin.append(
+                {
+                    "href": "/admin/health/",
+                    "label": "Instance health",
+                    "icon": "heartbeat",
+                }
+            )
+            groups.append({"section": "Administration", "items": admin})
+        return groups
+
+    @staticmethod
+    def current(path: str) -> str:
+        """The menu entry a page belongs to: a project's pages, the project."""
+        match = PROJECT_PAGE.match(path)
+        return match.group(0) if match else path
+
+
+TONES = {
+    "brand": "ads-tone-brand",
+    "success": "ads-tone-success",
+    "warning": "ads-tone-warning",
+    "danger": "ads-tone-danger",
+    "info": "ads-tone-info",
+    "neutral": "ads-tone-neutral",
+}
+
+# A change below this, or on fewer visits than this, stays grey: +40% of 5
+# visits is not news.
+NOTABLE_PCT = 5
+NOTABLE_COUNT = 20
+NOTABLE_POINTS = 2
+
+DASH = "\u2013"  # for a missing value
+
+
+def num(value: float) -> str:
+    """12,345 below 100k, then 123k, 1.2M."""
+    if value >= 1_000_000:
+        return f"{value / 1_000_000:.1f}M"
+    if value >= 100_000:
+        return f"{value / 1000:.0f}k"
+    return f"{value:,.0f}"
+
+
+def duration(seconds: float | None) -> str:
+    """3m 05s, or 42s; a dash when there is nothing to average."""
+    if seconds is None:
+        return DASH
+    minutes, secs = divmod(round(seconds), 60)
+    return f"{minutes}m {secs:02d}s" if minutes else f"{secs}s"
+
+
+def _change_span(tone: str, title: str, text: str) -> Markup:
+    return Markup('<span class="ads-change {}" title="{}">{}</span>').format(
+        TONES[tone], title, text
+    )
+
+
+def change(
+    current: float, previous: float | None, *, up_is_good: bool = True
+) -> Markup:
+    """A change, coloured by good or bad rather than by direction."""
+    if not previous:
+        if not current:
+            return Markup("")  # nothing either way: nothing to say
+        return _change_span("neutral", "Nothing in the previous period", "new")
+    pct = (current - previous) * 100 / previous
+    tone = "neutral"
+    if abs(pct) >= NOTABLE_PCT and max(current, previous) >= NOTABLE_COUNT:
+        tone = "success" if (pct > 0) == up_is_good else "danger"
+    arrow = "↑" if pct > 0 else "↓" if pct < 0 else ""
+    return _change_span(
+        tone, f"Previous period: {num(previous)}", f"{arrow} {abs(pct):.0f}%".strip()
+    )
+
+
+def points_change(
+    current: float | None, previous: float | None, *, up_is_good: bool
+) -> Markup:
+    """A change in percentage points, for rates (bounce rate)."""
+    if current is None or previous is None:
+        return Markup("")
+    delta = current - previous
+    tone = "neutral"
+    if abs(delta) >= NOTABLE_POINTS:
+        tone = "success" if (delta > 0) == up_is_good else "danger"
+    arrow = "↑" if delta > 0 else "↓" if delta < 0 else ""
+    return _change_span(
+        tone,
+        f"Previous period: {previous:.0f}%",
+        f"{arrow} {abs(delta):.0f} pts".strip(),
+    )
+
+
+def spark(values: list[float], tone: str = "info", label: str = "") -> Markup:
+    """ADS's bar sparkline: each bar's height arrives through `--v`, 0 to 1."""
+    top = max(values, default=0) or 1
+    bars = Markup("").join(
+        Markup('<i style="--v: {:.2f}"></i>').format(v / top) for v in values
+    )
+    aria = (
+        Markup(' role="img" aria-label="{}"').format(label)
+        if label
+        else Markup(' aria-hidden="true"')
+    )
+    return Markup('<span class="ads-sparkline {}"{}>{}</span>').format(
+        TONES[tone], aria, bars
+    )
+
+
+NICE_STEPS = (1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10)
+
+
+def nice_step(value: float) -> float:
+    """The smallest round step at least `value`: 1, 1.5, 2, 2.5, 3, 4, 5, 6
+    or 8 times a power of ten, so that four steps read easily and the chart
+    still fills most of its height."""
+    if value <= 0:
+        return 1
+    power = 10 ** math.floor(math.log10(value))
+    return next(m * power for m in NICE_STEPS if m * power >= value)
+
+
+def axis_label(value: float) -> str:
+    """A scale's value, short: 750, 2.5k, 1.2M."""
+    if value >= 1_000_000:
+        return f"{value / 1_000_000:g}M"
+    if value >= 1000:
+        return f"{value / 1000:g}k"
+    return f"{value:g}"
+
+
+def chart(
+    current: list[float],
+    previous: list[float],
+    ticks: list[str],
+    *,
+    unit: str = "day",
+    what: str = "visits",
+    partial_last: bool = False,
+) -> Markup:
+    """The main chart, drawn on the server: no chart library, no third-party
+    request.
+
+    Area and line for this period, the previous one as a dashed ghost line.
+    When the period runs to now, its last bucket is still filling up: that
+    segment is dashed, so a half day doesn't read as a drop. Colours come
+    from `currentColor` inside ADS tone classes, so dark mode follows.
+    """
+    width, height = 1000, 240
+    # A scale of four steps, each a round number, the highest value under the top.
+    # Counts are whole: a step under 1 would label fractions of a visit.
+    scale = max(1, nice_step(max([*current, *previous], default=0) / 4))
+    top = scale * 4
+    step = width / max(len(current) - 1, 1)
+
+    def xy(series: list[float]) -> list[tuple[float, float]]:
+        return [(i * step, height - v / top * height) for i, v in enumerate(series)]
+
+    def path(pts: list[tuple[float, float]]) -> str:
+        return " ".join(
+            f"{'M' if i == 0 else 'L'}{x:.1f},{y:.1f}" for i, (x, y) in enumerate(pts)
+        )
+
+    now, ghost = xy(current), xy(previous)
+    solid, tail = (now[:-1], now[-2:]) if partial_last and len(now) > 2 else (now, [])
+    area = path(solid) + f" L{solid[-1][0]:.1f},{height} L0,{height} Z" if solid else ""
+    grid = Markup("").join(
+        Markup(
+            '<line x1="0" x2="{w}" y1="{y:.0f}" y2="{y:.0f}" stroke="currentColor" '
+            'stroke-opacity=".15" vector-effect="non-scaling-stroke"/>'
+        ).format(w=width, y=height * f)
+        for f in (0, 0.25, 0.5, 0.75)
+    )
+    # Outside the SVG, which stretches to the card's width: text in it would too.
+    axis = Markup("").join(
+        Markup('<span style="--at: {:.0f}%">{}</span>').format(
+            100 - k * 25, axis_label(k * scale)
+        )
+        for k in range(5)
+    )
+    line = Markup(
+        '<path d="{d}" fill="none" stroke="currentColor" stroke-width="{w}" '
+        'stroke-dasharray="{dash}" vector-effect="non-scaling-stroke"/>'
+    )
+    ghost_path = line.format(d=path(ghost), w=1.5, dash="4 4") if len(ghost) > 1 else ""
+    tail_path = line.format(d=path(tail), w=2, dash="3 4") if tail else ""
+    svg = Markup(
+        '<svg class="ads-full" viewBox="0 0 {w} {h}" height="{h}" width="100%" '
+        'preserveAspectRatio="none" role="img" '
+        'aria-label="{what} per {unit}, this period and the previous one">'
+        '<g class="ads-muted">{grid}{ghost}</g>'
+        '<g class="ads-toned ads-tone-info">'
+        '<path d="{area}" fill="currentColor" fill-opacity=".12"/>'
+        "{solid}{tail}</g></svg>"
+    ).format(
+        w=width,
+        h=height,
+        unit=unit,
+        what=what.capitalize(),
+        grid=grid,
+        ghost=ghost_path,
+        area=area,
+        solid=line.format(d=path(solid), w=2, dash="none"),
+        tail=tail_path,
+    )
+    labels = Markup("").join(Markup("<span>{}</span>").format(t) for t in ticks)
+    article = "an" if unit == "hour" else "a"
+    return Markup(
+        '<div class="aa-chart"><div class="aa-chart__axis" aria-hidden="true">'
+        "{axis}</div>{svg}"
+        '<div class="ads-spread ads-muted aa-chart__ticks">{labels}</div></div>'
+        '<div class="ads-muted">Peak {peak} {what} {article} {unit}</div>'
+    ).format(
+        axis=axis,
+        svg=svg,
+        labels=labels,
+        peak=num(max(current, default=0)),
+        article=article,
+        unit=unit,
+        what=what,
+    )
+
+
+def chart_ticks(buckets: list[str], unit: str, *, live: bool) -> list[str]:
+    """Four dates (or hours) under the chart, evenly spaced, from the chart's
+    ISO bucket labels; the last says it's still going when the period runs
+    to now."""
+    if not buckets:
+        return []
+    picks = sorted({round(i * (len(buckets) - 1) / 3) for i in range(4)})
+
+    def label(iso: str) -> str:
+        moment = datetime.fromisoformat(iso)
+        return f"{moment:%H:%M}" if unit == "hour" else f"{moment.day} {moment:%b}"
+
+    ticks = [label(buckets[i]) for i in picks]
+    if live:
+        ticks[-1] = "Now" if unit == "hour" else "Today (so far)"
+    return ticks
+
+
+def when(moment: datetime, tz: str, now: datetime | None = None) -> str:
+    """A moment in the viewer's timezone: 11 Nov 10:02, with the year when
+    it isn't this year's."""
+    local = moment.astimezone(ZoneInfo(tz))
+    this_year = (now or datetime.now(tz=local.tzinfo)).astimezone(local.tzinfo).year
+    day = f"{local.day} {local:%b}" + (
+        "" if local.year == this_year else f" {local.year}"
+    )
+    return f"{day} {local:%H:%M}"
+
+
+# The exclusion rules in plain words: what a reader of the filtering page sees,
+# next to the rule's name (`Visit.excluded_reason`).
+REASONS = {
+    ExcludedReason.DATACENTER: (
+        "Hosting networks",
+        "Visits from cloud and hosting providers",
+    ),
+    ExcludedReason.BOT_UA: ("Declared bots", "Crawlers, AI bots, HTTP libraries"),
+    ExcludedReason.HEADLESS: (
+        "Automated browsers",
+        "Headless Chrome, webdriver, no language",
+    ),
+    ExcludedReason.REFERRER_SPAM: ("Referrer spam", "Referrers on Matomo's spam list"),
+    ExcludedReason.COUNTRY: ("Blocked countries", "Countries this project leaves out"),
+}
+
+
+@cache
+def _icons() -> dict[str, str]:
+    return json.loads((STATIC_DIR / "icons.json").read_text())
+
+
+def icon(name: str, classes: str = "ads-icon") -> Markup:
+    """Tabler's icons (MIT), the subset in `static/icons.json`."""
+    attributes = Markup('class="{}" aria-hidden="true" focusable="false"').format(
+        classes
+    )
+    svg = _icons()[name].replace("CLASS_SLOT", attributes)
+    return Markup(svg)  # noqa: S704 - our own icon file, not input
+
+
+def flag(code: str | None) -> str:
+    """The flag emoji of an ISO 3166 alpha-2 code; empty if it isn't one."""
+    if not code or len(code) != 2 or not code.isascii() or not code.isalpha():
+        return ""
+    return "".join(chr(0x1F1E6 + ord(c) - ord("A")) for c in code.upper())
+
+
+def country_name(code: str) -> str:
+    """A country's everyday name ("South Korea", not "Korea, Republic of"), or
+    the code itself if it isn't one."""
+    country = pycountry.countries.get(alpha_2=code.upper()) if code else None
+    if country is None:
+        return code
+    return getattr(country, "common_name", None) or country.name
+
+
+def asset(path: str) -> str:
+    """A static file's URL with a fingerprint of its content: when the file
+    changes, so does its URL, and browsers fetch it at once rather than
+    keep a cached copy for the day static files are cached."""
+    file = STATIC_DIR / path
+    return f"{STATIC_URL}/{path}?v={_fingerprint(file, file.stat().st_mtime_ns)}"
+
+
+@cache
+def _fingerprint(file: Path, mtime_ns: int) -> str:
+    """Read again only when the file is modified (while developing)."""
+    return sha256(file.read_bytes()).hexdigest()[:12]
+
+
+@dataclass(frozen=True)
+class Asset:
+    """An `asset()` URL computed when a template prints it, for the design
+    system's shell, which takes its stylesheet and script URLs as values."""
+
+    path: str
+
+    def __str__(self) -> str:
+        return asset(self.path)
+
+
+GLOBALS = {
+    "static": STATIC_URL,
+    "asset": asset,
+    "stylesheet": Asset("ads/ads.css"),
+    "shell_script": Asset("ads/shell.js"),
+    "num": num,
+    "duration": duration,
+    "change": change,
+    "points_change": points_change,
+    "spark": spark,
+    "chart": chart,
+    "icon": icon,
+    "flag": flag,
+    "tones": TONES,
+    "country_name": country_name,
+    "when": when,
+    "chart_ticks": chart_ticks,
+    "reasons": REASONS,
+}

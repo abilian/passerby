@@ -1,0 +1,14 @@
+{#- An error, for a person: what happened, and the way back. -#}
+{% extends "public.html" %}
+{% block title %}{{ title }} · Abilian Analytics{% endblock %}
+{% block body %}
+<div class="ads-card"><div class="ads-card__body ads-stack">
+  <h2 class="ads-card__title">{{ title }}</h2>
+  <p>{{ message }}</p>
+  <div class="ads-cluster ads-gap-sm">
+    <a class="ads-btn ads-btn--primary" href="/dashboard/">Back to the overview</a>
+    <span class="ads-muted">Error {{ status }}</span>
+  </div>
+  {% if traceback %}<pre class="ads-log">{{ traceback }}</pre>{% endif %}
+</div></div>
+{% endblock %}

@@ -1,0 +1,19 @@
+{% extends "public.html" %}
+{% block title %}Sign in · Abilian Analytics{% endblock %}
+{% block body %}
+<form class="ads-card" action="/auth/login" method="post">
+  <div class="ads-card__body ads-stack">
+    <h2 class="ads-card__title">Sign in</h2>
+    {% if error %}<div class="ads-alert ads-tone-danger" role="alert"><div class="ads-alert__desc">{{ error }}</div></div>{% endif %}
+    <div class="ads-field">
+      <label class="ads-label" for="email">Email</label>
+      <input class="ads-input" id="email" name="email" type="email" autocomplete="username" required autofocus>
+    </div>
+    <div class="ads-field">
+      <label class="ads-label" for="password">Password</label>
+      <input class="ads-input" id="password" name="password" type="password" autocomplete="current-password" required>
+    </div>
+    <button class="ads-btn ads-btn--primary">{{ icon("login") }} Sign in</button>
+  </div>
+</form>
+{% endblock %}

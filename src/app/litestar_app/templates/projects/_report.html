@@ -1,0 +1,165 @@
+{#- A project's report: figures, the chart against the previous period, breakdowns.
+    Included by the owner's page (projects/report.html) and by a share link's
+    (share/report.html), and its viewers' (`read_only`): links stay relative, so
+    they keep to the page they're on, and what only the owner may see is left out. -#}
+{% set read_only = read_only | default(false) %}
+{% set prev = stats.compare %}
+{% set filter_names = {"site": "Site", "page": "Page", "referrer": "Referrer", "country": "Country",
+                       "device": "Device", "browser": "Browser", "os": "Operating system", "event": "Event"} %}
+{% set active = filters.active() %}
+{% if not project.is_active and not read_only %}
+<div class="ads-alert ads-tone-warning" role="status"><div class="ads-alert__desc">
+  This project is archived: its hits are not recorded, and it is left out of the overview. <a href="/projects/{{ project.id }}/settings/">Restore it</a> in its settings.
+</div></div>
+{% endif %}
+{# Filters: chips you remove; rows below add them. #}
+<div class="ads-cluster ads-gap-sm">
+  {% if active %}
+  <span class="ads-muted">Filtered by</span>
+  {% for name, value in active.items() %}
+  <span class="ads-chip">{{ filter_names[name] }} is <strong>{{ (flag(value) ~ " " ~ country_name(value)) if name == "country" else value }}</strong> <a class="ads-chip__x" href="{{ url_with(**{name: None}) }}" aria-label="Remove this filter">{{ icon("x") }}</a></span>
+  {% endfor %}
+  {% if active | length > 1 %}<a class="ads-btn ads-btn--ghost ads-btn--sm" href="{{ url_with(**dict.fromkeys(active)) }}">Clear</a>{% endif %}
+  {% else %}
+  <span class="ads-muted">{{ range.label }}, compared with the period before. Click a row to filter by it.</span>
+  {% endif %}
+  {# Without JavaScript: the form sends ?add=…&value=…, and the server turns it
+     into the filter. #}
+  <details class="ads-dropdown ads-push">
+    <summary class="ads-btn ads-btn--sm">{{ icon("filter") }} Add filter</summary>
+    <div class="ads-menu">
+      <form class="ads-stack ads-gap-sm" method="get">
+        {% for name, value in kept_params.items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+        <input type="hidden" name="range" value="{{ range.key }}">
+        {% if range.key == "custom" %}<input type="hidden" name="start" value="{{ start }}"><input type="hidden" name="end" value="{{ end }}">{% endif %}
+        <div class="ads-field">
+          <label class="ads-label" for="add">Filter by</label>
+          <select class="ads-select" id="add" name="add">
+            {% for name, label in filter_names.items() if name not in active %}<option value="{{ name }}">{{ label }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="ads-field">
+          <label class="ads-label" for="filter-value">Value</label>
+          <input class="ads-input" id="filter-value" name="value" required placeholder="/pricing, google.com, FR…">
+        </div>
+        <button class="ads-btn ads-btn--primary ads-btn--sm">Apply</button>
+      </form>
+    </div>
+  </details>
+</div>
+
+{# The figures, then the chart: one panel. #}
+<div class="ads-card">
+  <div class="ads-band">
+    {# Visits and page views pick what the chart draws. #}
+    {% for label, value, delta, picks in [
+      ("Visits", num(stats.visits), change(stats.visits, prev.visits), "visits"),
+      ("Page views", num(stats.pageviews), change(stats.pageviews, prev.pageviews), "pageviews"),
+      ("Pages per visit", "%.2f" | format(stats.pageviews_per_visit) if stats.pageviews_per_visit else "–", "", ""),
+      ("Bounce rate", ("%.0f%%" | format(stats.bounce_rate_pct)) if stats.bounce_rate_pct is not none else "–",
+       points_change(stats.bounce_rate_pct, prev.bounce_rate_pct, up_is_good=false), ""),
+      ("Visit duration", duration(stats.avg_visit_duration), "", ""),
+    ] %}
+    {% set figure %}
+      <span class="ads-subheader">{{ label }}</span>
+      <span class="aa-figure">{{ value }}</span>
+      <span>{{ delta }}</span>
+    {% endset %}
+    {% if picks %}
+    <a href="{{ url_with(metric=(picks if picks != 'visits' else None)) }}"{{ ' aria-current="true"' | safe if picks == metric }}>{{ figure }}</a>
+    {% else %}
+    <div>{{ figure }}</div>
+    {% endif %}
+    {% endfor %}
+  </div>
+  {% set unit = stats.chart.granularity %}
+  {% set what = "page views" if metric == "pageviews" else "visits" %}
+  <div class="ads-card__body ads-stack ads-gap-sm">
+    <ul class="ads-legend">
+      <li><span class="ads-legend__swatch ads-tone-info"></span>{{ what | capitalize }} per {{ unit }}, {{ range.label | lower }}</li>
+      <li><span class="ads-legend__swatch ads-tone-neutral"></span>The period before</li>
+    </ul>
+    {{ chart(stats.chart[metric], stats.chart_previous[metric], chart_ticks(stats.chart.labels, unit, live=live), unit=unit, what=what, partial_last=live) }}
+  </div>
+</div>
+
+{% macro card(title, rows, key="", empty="Unknown", countries=false) %}
+<div class="ads-card">
+  <div class="ads-card__head"><h3 class="ads-card__title">{{ title }}</h3></div>
+  <div class="ads-card__body">{{ m.breakdown(rows, key, empty, countries) }}</div>
+</div>
+{% endmacro %}
+
+{# Custom events: what visitors did, beyond viewing pages. A row filters the report to the
+   visits that sent the event, and shows its properties. #}
+<div class="ads-card">
+  <div class="ads-card__head"><div>
+    <h3 class="ads-card__title">Events</h3>
+    {% if stats.events %}<p class="ads-card__subtitle">Sent during the visits counted above. Conversion: the share of these visits that sent the event.</p>{% endif %}
+  </div></div>
+  {% if stats.events %}
+  <div class="ads-table-scroll">
+    <table class="ads-table ads-table--nowrap ads-table--vcenter">
+      <thead><tr><th>Event</th><th class="ads-end">Visits</th><th class="ads-end">Conversion</th><th class="ads-end">Events</th></tr></thead>
+      <tbody>
+        {% for row in stats.events %}
+        <tr>
+          <td>{% if row.value == filters.event %}<strong>{{ row.value }}</strong>{% else %}<a href="{{ url_with(event=row.value) }}">{{ row.value }}</a>{% endif %}</td>
+          <td class="ads-end">{{ num(row.visits) }}</td>
+          <td class="ads-end">{{ ((row.visits * 100 / stats.visits) | round(1)) ~ "%" if stats.visits else "–" }}</td>
+          <td class="ads-end">{{ num(row.count) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="ads-card__body ads-stack ads-gap-sm ads-muted">
+    <p>No events in this period. Events count what visitors do besides viewing pages, such as downloading a file or sending a form.</p>
+    <p>To count clicks on a link or a button, add a <code>data-event</code> attribute with a name of your choice. For example, to count downloads of a brochure: <code>&lt;a href="/brochure.pdf" data-event="Download"&gt;</code>.</p>
+    <p>To record a detail with each click, add an attribute whose name starts with <code>data-event-</code>. In the same example, <code>data-event-file="brochure.pdf"</code> records which file was downloaded, and this card then breaks Downloads down by file.</p>
+    <p>From JavaScript: <code>abilianAnalytics.track("Download", {file: "brochure.pdf"})</code>.</p>
+  </div>
+  {% endif %}
+</div>
+{% if stats.event_properties %}
+<div class="ads-grid ads-col-lg">
+  {% for property in stats.event_properties %}{{ card(filters.event ~ ": " ~ property.key, property.rows) }}{% endfor %}
+</div>
+{% endif %}
+
+{# Breakdowns. Click a row: it becomes a filter. #}
+<div class="ads-grid ads-col-lg">
+  <div class="ads-card">
+    <div class="ads-card__head">
+      <nav class="ads-tabs" aria-label="Pages">
+        <a class="ads-tab" href="{{ url_with(pages=None) }}"{{ ' aria-current="true"' | safe if pages == "all" }}>Pages</a>
+        <a class="ads-tab" href="{{ url_with(pages='entry') }}"{{ ' aria-current="true"' | safe if pages == "entry" }}>Entry pages</a>
+      </nav>
+    </div>
+    <div class="ads-card__body">{{ m.breakdown(stats.entry_pages if pages == "entry" else stats.pages, "page") }}</div>
+  </div>
+  {% if filters.referrer %}{{ card("Links from " ~ filters.referrer, stats.referrer_urls) }}
+  {% else %}
+  <div class="ads-card">
+    <div class="ads-card__head">
+      <nav class="ads-tabs" aria-label="Sources">
+        <a class="ads-tab" href="{{ url_with(sources=None) }}"{{ ' aria-current="true"' | safe if sources == "referrers" }}>Referrers</a>
+        <a class="ads-tab" href="{{ url_with(sources='campaigns') }}"{{ ' aria-current="true"' | safe if sources == "campaigns" }}>Campaigns</a>
+      </nav>
+    </div>
+    <div class="ads-card__body">
+      {% if sources == "campaigns" %}{{ m.breakdown(stats.campaigns) }}
+      <p class="ads-help">From the <code>utm_campaign</code> and <code>utm_source</code> of the page each visit started on.</p>
+      {% else %}{{ m.breakdown(stats.referrers, "referrer") }}{% endif %}
+    </div>
+  </div>
+  {% endif %}
+  {% if not filters.site %}{{ card("Sites", stats.hostnames, "site") }}{% endif %}
+  {{ card("Countries", stats.countries, "country", countries=true) }}
+  {{ card("Browsers", stats.browsers, "browser") }}
+  {{ card("Operating systems", stats.operating_systems, "os") }}
+  {{ card("Devices", stats.device_types, "device") }}
+</div>
+
+<p class="ads-muted">{{ icon("info-circle") }} {{ num(stats.excluded) }} visit{{ "s" if stats.excluded != 1 }} from bots, hosting networks and spam {{ "are" if stats.excluded != 1 else "is" }} left out of these figures. {% if not read_only %}<a href="/projects/{{ project.id }}/filtering/{{ url_with(**dict.fromkeys(active)) }}">See what was filtered</a>.{% endif %}</p>

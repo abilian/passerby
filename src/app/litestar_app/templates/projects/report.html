@@ -1,0 +1,22 @@
+{#- A project's report: figures, the chart against the previous period, breakdowns. -#}
+{% extends "base.html" %}
+{% set active = filters.active() %}
+{% block page_title %}{{ project.name }}{% endblock %}
+{% block pretitle %}<a href="/dashboard/">Projects</a> › {{ project.host_patterns | map(attribute="pattern") | join(", ") }}{% endblock %}
+{% block heading %}{{ project.name }}{% endblock %}
+{% block actions %}
+{{ m.range_picker() }}
+<form method="post" action="/projects/{{ project.id }}/star">
+  <input type="hidden" name="next" value="/projects/{{ project.id }}/{{ url_with() }}">
+  <button class="ads-btn ads-btn--ghost aa-star" aria-pressed="{{ 'true' if starred else 'false' }}">{{ icon("star") }} {{ "Starred" if starred else "Star" }}</button>
+</form>
+{% if not read_only %}
+<a class="ads-btn ads-btn--ghost" href="/projects/{{ project.id }}/visits/">{{ icon("list-check") }} Visits</a>
+<a class="ads-btn ads-btn--ghost" href="/projects/{{ project.id }}/filtering/{{ url_with(**dict.fromkeys(active)) }}">{{ icon("filter") }} Filtering</a>
+<a class="ads-btn ads-btn--ghost" href="/projects/{{ project.id }}/settings/" aria-label="Settings">{{ icon("settings") }}</a>
+{% endif %}
+{% endblock %}
+
+{% block body %}
+{% include "projects/_report.html" %}
+{% endblock %}

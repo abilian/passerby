@@ -1,0 +1,175 @@
+"""Configuration and fixtures for integration tests.
+
+Database tests run on SQLite by default. Set TEST_DATABASE_URL to a
+PostgreSQL database (e.g. postgresql:///abilian_analytics_test) to run them
+there instead; its tables are dropped and re-created around each test.
+"""
+
+from __future__ import annotations
+
+import os
+from datetime import UTC, datetime, timedelta
+from typing import TYPE_CHECKING
+
+import pytest
+from advanced_alchemy.base import UUIDAuditBase
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
+import app.models  # noqa: F401 - registers the tables
+from app.litestar_app.config import Settings, get_settings
+from app.litestar_app.main import create_app
+from app.models import (
+    Event,
+    EventType,
+    ExcludedReason,
+    Project,
+    Site,
+    User,
+    Visit,
+)
+
+if TYPE_CHECKING:
+    from collections.abc import AsyncIterator, Iterator
+
+    from litestar import Litestar
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+
+def test_database_url() -> str:
+    """The async URI of the database under test."""
+    uri = os.environ.get("TEST_DATABASE_URL", "sqlite+aiosqlite:///:memory:")
+    return Settings(DATABASE_URL=uri, DEBUG=True, _env_file=None).async_database_url
+
+
+@pytest.fixture
+async def db_session() -> AsyncIterator[AsyncSession]:
+    """A session on an empty database with the full schema."""
+    engine = create_async_engine(test_database_url())
+    async with engine.begin() as conn:
+        await conn.run_sync(UUIDAuditBase.metadata.drop_all)
+        await conn.run_sync(UUIDAuditBase.metadata.create_all)
+    async with async_sessionmaker(engine, expire_on_commit=False)() as session:
+        yield session
+    async with engine.begin() as conn:
+        await conn.run_sync(UUIDAuditBase.metadata.drop_all)
+    await engine.dispose()
+
+
+@pytest.fixture
+def litestar_app(monkeypatch: pytest.MonkeyPatch) -> Iterator[Litestar]:
+    """Create Litestar app for testing, on the test database."""
+    monkeypatch.setenv("DATABASE_URL", test_database_url())
+    get_settings.cache_clear()
+    yield create_app()
+    get_settings.cache_clear()
+
+
+# The time the integration tests' data is set around.
+NOW = datetime(2026, 6, 15, 12, 0, tzinfo=UTC)
+
+
+class World:
+    """Builds projects, sites, visits and events in one session."""
+
+    def __init__(self, db: AsyncSession) -> None:
+        self.db = db
+        self.user: User | None = None
+
+    async def project(self, name: str = "Lab", **fields: object) -> Project:
+        """A project, with any of its settings (blocked_countries, …)."""
+        if self.user is None:
+            self.user = User(username="u", email="u@example.com", password_hash="x")
+            self.db.add(self.user)
+            await self.db.flush()
+        project = Project(name=name, owner_id=self.user.id, **fields)
+        self.db.add(project)
+        await self.db.flush()
+        return project
+
+    async def site(self, project: Project, hostname: str = "") -> Site:
+        """A site of the project; by default, a hostname of its own."""
+        site = Site(project_id=project.id, hostname=hostname or f"{project.id}.example")
+        self.db.add(site)
+        await self.db.flush()
+        return site
+
+    async def event(
+        self, visit: Visit, name: str, at: datetime, **properties: str
+    ) -> None:
+        """A custom event in a visit."""
+        site_id = await self.db.scalar(
+            select(Event.site_id).where(Event.visit_id == visit.id).limit(1)
+        )
+        self.db.add(
+            Event(
+                visit_id=visit.id,
+                project_id=visit.project_id,
+                site_id=site_id,
+                type=EventType.CUSTOM,
+                name=name,
+                properties=properties,
+                occurred_at=at,
+                last_seen_at=at,
+                path="/pricing",
+                excluded=visit.excluded_reason is not None,
+            )
+        )
+        await self.db.flush()
+
+    async def visit(
+        self,
+        site: Site,
+        at: datetime = NOW - timedelta(days=1),
+        *paths: str,
+        duration: timedelta = timedelta(0),
+        excluded: ExcludedReason | None = None,
+        country: str = "FR",
+        asn: int | None = None,
+        asn_org: str = "",
+        referrer_host: str = "ref.example.org",
+        query: str = "",
+    ) -> Visit:
+        """A visit with one page view per path, a second apart; the first
+        came from `referrer_host` ("" for none)."""
+        visit = Visit(
+            project_id=site.project_id,
+            visitor_hash="h",
+            started_at=at,
+            last_seen_at=at + duration,
+            country=country,
+            asn=asn,
+            asn_org=asn_org,
+            browser="Firefox",
+            os="Linux",
+            device_type="DESKTOP",
+            is_bounce=len(paths) <= 1,
+            excluded_reason=excluded,
+        )
+        self.db.add(visit)
+        await self.db.flush()
+        for i, path in enumerate(paths or ("/",)):
+            self.db.add(
+                Event(
+                    visit_id=visit.id,
+                    project_id=site.project_id,
+                    site_id=site.id,
+                    occurred_at=at + timedelta(seconds=i),
+                    last_seen_at=at + timedelta(seconds=i),
+                    path=path,
+                    query=query if i == 0 else "",
+                    referrer=f"https://www.{referrer_host}/a"  # as browsers send it
+                    if i == 0 and referrer_host
+                    else "",
+                    referrer_host=referrer_host if i == 0 else "",
+                    load_time=100.0,
+                    excluded=excluded is not None,
+                )
+            )
+        await self.db.flush()
+        return visit
+
+
+@pytest.fixture
+def world(db_session: AsyncSession) -> World:
+    return World(db_session)

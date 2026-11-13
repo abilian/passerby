@@ -1,0 +1,37 @@
+# User-agent substrings (case-insensitive) of crawlers and HTTP libraries
+# that the user_agents library doesn't recognise as bots. Visits matching
+# one are tagged "bot-ua".
+
+# AI crawlers and assistants
+bytespider
+claude-web
+anthropic-ai
+cohere-ai
+meta-externalagent
+meta-externalfetcher
+perplexity
+diffbot
+omgili
+youbot
+timpibot
+imagesift
+# Previews and link expanders
+facebookexternalhit
+slackbot
+discordbot
+whatsapp
+# HTTP libraries and command-line tools
+python-requests
+python-urllib
+aiohttp
+httpx
+go-http-client
+curl/
+wget/
+okhttp
+axios/
+node-fetch
+undici
+scrapy
+java/
+libwww-perl

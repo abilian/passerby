@@ -1,0 +1,345 @@
+"""Turn one tracker hit into a visit and an event.
+
+See notes/03-arch.md, "Ingest pipeline", for the steps and their order.
+"""
+
+from __future__ import annotations
+
+import enum
+import ipaddress
+import secrets
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+from hashlib import sha256
+from typing import TYPE_CHECKING
+from urllib.parse import urlsplit
+
+import user_agents
+from loguru import logger
+from sqlalchemy import delete, func, select
+
+from app.models import (
+    DailySalt,
+    Event,
+    EventType,
+    HostPattern,
+    Project,
+    Site,
+    UnclaimedHost,
+    Visit,
+)
+from app.models.project import (
+    candidate_patterns,
+    is_trackable_hostname,
+    normalize_hostname,
+    referrer_host,
+)
+from app.models.visit import campaign_query, without_query
+
+from .retention import purge
+from .rules import (
+    InstanceRules,
+    ProjectRules,
+    RequestFacts,
+    classify,
+    get_device_type,
+    instance_rules,
+)
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+    from urllib.parse import SplitResult
+
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+    from .config import Settings
+    from .services.geoip import GeoIP
+
+MAX_URL_LENGTH = 2048
+# Anyone can send hits naming any hostname: past this many listed, new
+# unclaimed hostnames are ignored (known ones are still counted).
+MAX_UNCLAIMED_HOSTS = 1000
+
+
+class Outcome(enum.Enum):
+    """What happened to a hit. Never reported to the client."""
+
+    RECORDED = "recorded"
+    INVALID = "invalid"
+    FORGED = "forged"
+    UNTRACKABLE = "untrackable"
+    UNCLAIMED = "unclaimed"
+    INACTIVE = "inactive"
+    DNT = "dnt"
+    IGNORED_IP = "ignored-ip"
+
+
+# A client's address, as ipware parsed it.
+IPAddress = ipaddress.IPv4Address | ipaddress.IPv6Address
+
+
+@dataclass(frozen=True)
+class Hit:
+    """A hit as received, before any lookup."""
+
+    url: str
+    referrer: str = ""
+    load_time: float | None = None
+    webdriver: bool = False
+    event_id: str = ""
+    ip: IPAddress | None = None
+    user_agent: str = ""
+    accept_language: str = ""
+    # The page's origin as sent by the browser. None for the pixel, which
+    # browsers load without one; the URL then comes from the Referer.
+    origin: str | None = None
+    dnt: bool = False
+    # A custom event (the tracker's `track()` or a `data-event` click), with
+    # its properties; empty for a page view or a heartbeat.
+    event_name: str = ""
+    properties: dict[str, str] = field(default_factory=dict)
+
+
+def is_dnt_enabled(headers: Mapping[str, str]) -> bool:
+    """Do Not Track or Global Privacy Control is set."""
+    return (
+        headers.get("dnt", "0").strip() == "1"
+        or headers.get("sec-gpc", "0").strip() == "1"
+    )
+
+
+def hash_visitor(salt: str, project: Project, ip: str, user_agent: str) -> str:
+    data = "\0".join((salt, str(project.id), ip, user_agent))
+    return sha256(data.encode()).hexdigest()
+
+
+async def find_project(db: AsyncSession, hostname: str) -> Project | None:
+    """The project whose most specific pattern matches the hostname."""
+    candidates = candidate_patterns(hostname)
+    rows = await db.execute(
+        select(HostPattern.pattern, Project)
+        .join(Project)
+        .where(HostPattern.pattern.in_(candidates))
+    )
+    by_pattern = dict(rows.tuples().all())
+    for candidate in candidates:  # most specific first
+        if candidate in by_pattern:
+            return by_pattern[candidate]
+    return None
+
+
+async def get_site(db: AsyncSession, project: Project, hostname: str) -> Site:
+    """The site for a hostname, created on first use."""
+    # ponytail: two simultaneous first hits on a new hostname race on the
+    # unique constraint and one fails; the next hit succeeds.
+    site = await db.scalar(select(Site).where(Site.hostname == hostname))
+    if site is None:
+        site = Site(project_id=project.id, hostname=hostname)
+        db.add(site)
+        await db.flush()
+    elif site.project_id != project.id:
+        # The hostname's pattern moved to another project.
+        site.project_id = project.id
+    return site
+
+
+class Ingestor:
+    """Records hits. One instance per request, sharing its DB session."""
+
+    def __init__(self, db: AsyncSession, settings: Settings, geoip: GeoIP) -> None:
+        self.db = db
+        self.settings = settings
+        self.geoip = geoip
+
+    async def record(self, hit: Hit, now: datetime) -> Outcome:
+        url = urlsplit(hit.url[:MAX_URL_LENGTH])
+        if url.scheme not in {"http", "https"} or not url.hostname:
+            return Outcome.INVALID
+        hostname = normalize_hostname(url.hostname)
+
+        if hit.origin is not None:
+            origin_host = urlsplit(hit.origin).hostname or ""
+            if normalize_hostname(origin_host) != hostname:
+                return Outcome.FORGED
+
+        admitted = await self._admit(hit, hostname, now)
+        if isinstance(admitted, Outcome):
+            return admitted
+        await self._store(admitted, hit, url, hostname, now)
+        return Outcome.RECORDED
+
+    async def _admit(self, hit: Hit, hostname: str, now: datetime) -> Project | Outcome:
+        """The project to record the hit in, or why it isn't recorded."""
+        project = await find_project(self.db, hostname)
+        if project is None:
+            if not is_trackable_hostname(hostname):
+                return Outcome.UNTRACKABLE
+            await self._count_unclaimed(hostname, now)
+            return Outcome.UNCLAIMED
+        if not project.is_active:
+            return Outcome.INACTIVE
+        if hit.dnt and project.respect_dnt:
+            return Outcome.DNT
+        if hit.ip and _in_networks(hit.ip, project):
+            return Outcome.IGNORED_IP
+        return project
+
+    async def _store(
+        self,
+        project: Project,
+        hit: Hit,
+        url: SplitResult,
+        hostname: str,
+        now: datetime,
+    ) -> None:
+        site = await get_site(self.db, project, hostname)
+        salt = await self._get_salt(now)
+        visitor_hash = hash_visitor(salt, project, str(hit.ip or ""), hit.user_agent)
+
+        visit = await self._find_visit(project, visitor_hash, now)
+        is_new_visit = visit is None
+        referrer = without_query(hit.referrer)[:MAX_URL_LENGTH]
+        external = referrer_host(urlsplit(referrer).hostname or "", hostname)
+        if not external:
+            referrer = ""  # navigation within the site
+        if visit is None:
+            rules = await instance_rules(self.db)
+            visit = self._new_visit(project, visitor_hash, hit, external, now, rules)
+            self.db.add(visit)
+            await self.db.flush()
+        visit.last_seen_at = now
+
+        event = None
+        if hit.event_id and not is_new_visit and not hit.event_name:
+            event = await self.db.scalar(
+                select(Event)
+                .where(Event.visit_id == visit.id)
+                .where(Event.client_id == hit.event_id)
+            )
+        if event is not None:  # a heartbeat
+            event.last_seen_at = now
+        else:
+            # Any event after the first, a custom one too, makes the visit
+            # more than a bounce.
+            self.db.add(self._new_event(visit, site, hit, url, referrer, external, now))
+            if not is_new_visit:
+                visit.is_bounce = False
+        await self.db.flush()
+
+    async def _count_unclaimed(self, hostname: str, now: datetime) -> None:
+        host = await self.db.scalar(
+            select(UnclaimedHost).where(UnclaimedHost.hostname == hostname)
+        )
+        if host is None:
+            count = select(func.count(UnclaimedHost.id))
+            listed = (await self.db.execute(count)).scalar_one()
+            if listed >= MAX_UNCLAIMED_HOSTS:
+                logger.debug("Unclaimed hostname list full; ignoring {h}", h=hostname)
+                return
+            self.db.add(
+                UnclaimedHost(
+                    hostname=hostname, hits=1, first_seen_at=now, last_seen_at=now
+                )
+            )
+        else:
+            # Counted by the database: concurrent hits each add theirs.
+            host.hits = UnclaimedHost.hits + 1
+            host.last_seen_at = now
+        await self.db.flush()
+
+    async def _get_salt(self, now: datetime) -> str:
+        """Today's salt, created on first use. That is also when the daily
+        housekeeping runs: older salts and expired data are deleted."""
+        today = now.date()
+        salt = await self.db.scalar(
+            select(DailySalt.value).where(DailySalt.day == today)
+        )
+        if salt is None:
+            # ponytail: same race as get_site, once a day. The purge also
+            # slows that one hit down; move it to a cron job if it shows.
+            await self.db.execute(
+                delete(DailySalt).where(DailySalt.day < today - timedelta(days=1))
+            )
+            await purge(self.db, now, self.settings.excluded_retention_days)
+            salt = secrets.token_hex(32)
+            self.db.add(DailySalt(day=today, value=salt))
+            await self.db.flush()
+        return salt
+
+    async def _find_visit(
+        self, project: Project, visitor_hash: str, now: datetime
+    ) -> Visit | None:
+        return await self.db.scalar(
+            select(Visit)
+            .where(Visit.project_id == project.id)
+            .where(Visit.visitor_hash == visitor_hash)
+            .where(Visit.last_seen_at > now - self.settings.visit_timeout)
+            .order_by(Visit.last_seen_at.desc())
+            .limit(1)
+        )
+
+    def _new_visit(
+        self,
+        project: Project,
+        visitor_hash: str,
+        hit: Hit,
+        external_referrer: str,
+        now: datetime,
+        rules: InstanceRules,
+    ) -> Visit:
+        ua = user_agents.parse(hit.user_agent)
+        geo = self.geoip.lookup(hit.ip) if hit.ip else None
+        facts = RequestFacts(
+            user_agent=ua,
+            raw_user_agent=hit.user_agent,
+            accept_language=hit.accept_language,
+            webdriver=hit.webdriver,
+            country=geo.country if geo else "",
+            asn=geo.asn if geo else None,
+            referrer_host=external_referrer,
+        )
+        return Visit(
+            project_id=project.id,
+            visitor_hash=visitor_hash,
+            started_at=now,
+            last_seen_at=now,
+            browser=ua.browser.family or "",
+            os=ua.os.family or "",
+            device_type=get_device_type(ua),
+            country=facts.country,
+            asn=facts.asn,
+            asn_org=geo.asn_org if geo else "",
+            excluded_reason=classify(facts, ProjectRules.of(project), rules),
+        )
+
+    @staticmethod
+    def _new_event(
+        visit: Visit,
+        site: Site,
+        hit: Hit,
+        url: SplitResult,
+        referrer: str,
+        external_referrer: str,
+        now: datetime,
+    ) -> Event:
+        return Event(
+            visit_id=visit.id,
+            project_id=visit.project_id,
+            site_id=site.id,
+            client_id=hit.event_id[:64],
+            excluded=visit.excluded_reason is not None,
+            occurred_at=now,
+            last_seen_at=now,
+            path=url.path or "/",
+            query=campaign_query(url.query),
+            referrer=referrer,
+            referrer_host=external_referrer,
+            load_time=hit.load_time,  # checked by the tracker's route
+            type=EventType.CUSTOM if hit.event_name else EventType.PAGEVIEW,
+            name=hit.event_name,
+            properties=hit.properties,
+        )
+
+
+def _in_networks(ip: IPAddress, project: Project) -> bool:
+    return any(ip in network for network in project.get_ignored_networks())

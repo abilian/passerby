@@ -1,0 +1,67 @@
+"""Alembic environment: the app's models and its configured database."""
+
+from __future__ import annotations
+
+import asyncio
+from typing import TYPE_CHECKING, Any
+
+from advanced_alchemy.base import UUIDAuditBase
+from advanced_alchemy.types import GUID
+from alembic import context
+from sqlalchemy import pool
+from sqlalchemy.ext.asyncio import create_async_engine
+
+import app.models  # noqa: F401 - registers the tables
+from app.litestar_app.config import get_settings
+
+if TYPE_CHECKING:
+    from sqlalchemy.engine import Connection
+
+target_metadata = UUIDAuditBase.metadata
+
+
+def compare_type(
+    context: Any, inspected: Any, metadata: Any, inspected_type: Any, metadata_type: Any
+) -> bool | None:
+    """Default comparison, except for UUIDs: SQLite reflects GUID columns as
+    NUMERIC, which would report a change on every run."""
+    if isinstance(metadata_type, GUID):
+        return False
+    return None
+
+
+def configure(**kwargs: object) -> None:
+    context.configure(
+        target_metadata=target_metadata,
+        compare_type=compare_type,
+        # SQLite can't ALTER most things: rebuild tables instead.
+        render_as_batch=True,
+        **kwargs,
+    )
+
+
+def run_offline() -> None:
+    configure(url=get_settings().async_database_url, literal_binds=True)
+    with context.begin_transaction():
+        context.run_migrations()
+
+
+def run_sync(connection: Connection) -> None:
+    configure(connection=connection)
+    with context.begin_transaction():
+        context.run_migrations()
+
+
+async def run_online() -> None:
+    engine = create_async_engine(
+        get_settings().async_database_url, poolclass=pool.NullPool
+    )
+    async with engine.connect() as connection:
+        await connection.run_sync(run_sync)
+    await engine.dispose()
+
+
+if context.is_offline_mode():
+    run_offline()
+else:
+    asyncio.run(run_online())

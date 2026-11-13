@@ -1,0 +1,43 @@
+[metadata]
+id = "abilian-analytics"
+title = "Abilian Analytics"
+description = "Privacy-friendly, cookie-free web analytics"
+license = "Apache-2.0"
+
+[run]
+# Bring the schema up to date before each start.
+before-run = "alembic upgrade head"
+# Several workers are fine: no state is kept in process memory.
+start = "uvicorn asgi:app --host 0.0.0.0 --port $PORT --workers 2"
+
+[run.workers]
+# DB-IP's country and network databases: downloaded when it starts, then
+# checked daily and downloaded again weekly (DB-IP publishes monthly). The
+# web app reloads them when they change. Until the first download is done,
+# a few seconds, visits get no country or network; a failed download (db-ip.com
+# down) leaves the databases in place and is retried the next day.
+geoip = "abilian-analytics geoip keep-updated"
+
+# Where the worker keeps the databases (GEOIP_DIR, by default data/geoip):
+# kept across deploys, so a deploy doesn't start without them.
+[[volumes]]
+name = "geoip"
+target = "data/geoip"
+
+# Sets DATABASE_URL, which the app requires.
+[[addons]]
+type = "postgres"
+
+[env]
+SECRET_KEY = { generate = "urlsafe", length = 64 }
+
+[healthcheck]
+path = "/health"
+contains = '"status":"ok"'
+
+[build]
+# `hop3 deploy` doesn't read .gitignore: local secrets and data stay here.
+ignore = ["/.venv/", "/.env", "/.envrc", "/data/", "/tmp/", "/sandbox/", "/.mypy_cache/"]
+
+[domains]
+list = ["stats.hop3.abilian.com"]

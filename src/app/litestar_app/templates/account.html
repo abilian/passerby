@@ -1,0 +1,61 @@
+{#- The signed-in user's own account: password and API token. -#}
+{% extends "base.html" %}
+{% block page_title %}Your account{% endblock %}
+{% block heading %}Your account{% endblock %}
+
+{% block body %}
+<p class="ads-muted">Signed in as <strong>{{ user.email }}</strong>. Calendar ranges use your browser's timezone, {{ user.timezone }}.</p>
+{% if notice %}<div class="ads-alert ads-tone-success" role="status"><div class="ads-alert__desc">{{ notice }}</div></div>{% endif %}
+{% if error %}<div class="ads-alert ads-tone-danger" role="alert"><div class="ads-alert__desc">{{ error }}</div></div>{% endif %}
+
+<div class="ads-grid ads-col-lg">
+  <form class="ads-card" method="post" action="/account/password">
+    <div class="ads-card__head"><h3 class="ads-card__title">Password</h3></div>
+    <div class="ads-card__body ads-stack">
+      <div class="ads-field">
+        <label class="ads-label" for="current">Current password</label>
+        <input class="ads-input" id="current" name="current" type="password" autocomplete="current-password" required>
+      </div>
+      <div class="ads-field">
+        <label class="ads-label" for="new">New password</label>
+        <input class="ads-input" id="new" name="new" type="password" autocomplete="new-password" minlength="10" required aria-describedby="new-help">
+        <span class="ads-help" id="new-help">10 characters at least. Other devices are signed out.</span>
+      </div>
+      <div class="ads-field">
+        <label class="ads-label" for="again">New password, again</label>
+        <input class="ads-input" id="again" name="again" type="password" autocomplete="new-password" required>
+      </div>
+      <div><button class="ads-btn ads-btn--primary">Change the password</button></div>
+    </div>
+  </form>
+
+  <div class="ads-card">
+    <div class="ads-card__head"><h3 class="ads-card__title">Sessions</h3></div>
+    <div class="ads-card__body ads-stack">
+      <p class="ads-muted">Signed in on a computer you no longer have, or one you share? Sign out everywhere but here. Changing the password does it too.</p>
+      <form method="post" action="/account/sessions/end"><button class="ads-btn">{{ icon("logout") }} Sign out other devices</button></form>
+    </div>
+  </div>
+
+  <div class="ads-card">
+    <div class="ads-card__head"><h3 class="ads-card__title">API token</h3></div>
+    <div class="ads-card__body ads-stack">
+      <p class="ads-muted">The read-only API (<a href="/docs">documentation</a>) takes it as <code>Authorization: Bearer …</code>. One token at a time: a new one replaces the old.</p>
+      {% if token %}
+      <div class="ads-alert ads-tone-warning" role="status"><div class="ads-alert__desc">Copy it now: it is shown once, and only its fingerprint is kept.</div></div>
+      <input class="ads-input" readonly aria-label="Your new API token" onfocus="this.select()" value="{{ token }}">
+      {% endif %}
+      {% if user.api_token_hash %}
+      <p>A token is active, until {{ when(user.api_token_expires_at, user.timezone) }}.</p>
+      <div class="ads-cluster ads-gap-sm">
+        <form method="post" action="/account/token"><button class="ads-btn">{{ icon("refresh") }} Replace it</button></form>
+        <form method="post" action="/account/token/revoke"><button class="ads-btn ads-btn--danger">Revoke it</button></form>
+      </div>
+      {% else %}
+      <p>No token: the API is closed to you.</p>
+      <form method="post" action="/account/token"><button class="ads-btn ads-btn--primary">Issue a token</button></form>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
