@@ -143,6 +143,9 @@ class World:
             device_type="DESKTOP",
             is_bounce=len(paths) <= 1,
             excluded_reason=excluded,
+            entry_path=(paths or ("/",))[0],
+            entry_query=query,
+            exit_path=(paths or ("/",))[-1],
         )
         self.db.add(visit)
         await self.db.flush()

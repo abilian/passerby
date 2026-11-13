@@ -51,6 +51,7 @@ BREAKDOWN_PAGE = 100
 BreakdownTable = Literal[
     "pages",
     "entry-pages",
+    "exit-pages",
     "referrers",
     "campaigns",
     "sites",
@@ -130,6 +131,7 @@ class Report(Headline):
     excluded: int = 0
     pages: Table = field(default_factory=list)
     entry_pages: Table = field(default_factory=list)
+    exit_pages: Table = field(default_factory=list)
     campaigns: Table = field(default_factory=list)
     referrers: Table = field(default_factory=list)
     referrer_urls: Table = field(default_factory=list)
@@ -181,6 +183,10 @@ EVENT_COLUMNS: dict[str, Any] = {
     "sites": Site.hostname,
 }
 VISIT_COLUMNS: dict[str, Any] = {
+    # The visit's first and last page views: with a page filter, where the
+    # visits that saw that page began, and ended.
+    "entry-pages": Visit.entry_path,
+    "exit-pages": Visit.exit_path,
     "countries": Visit.country,
     "browsers": Visit.browser,
     "systems": Visit.os,
@@ -231,6 +237,7 @@ class AsyncStatsService:
             excluded=excluded,
             pages=await top("pages"),
             entry_pages=await top("entry-pages"),
+            exit_pages=await top("exit-pages"),
             campaigns=[
                 {"value": name, "count": count}
                 for name, count in _most_frequent(counts)[:RESULTS_LIMIT]
@@ -753,8 +760,6 @@ class AsyncStatsService:
             return self._event_counts(EVENT_COLUMNS[table], project, period, filters)
         if table in VISIT_COLUMNS:
             return self._visit_counts(VISIT_COLUMNS[table], project, period, filters)
-        if table == "entry-pages":
-            return self._entry_counts(project, period, filters)
         raise ValueError(table)
 
     def _event_counts(
@@ -772,49 +777,20 @@ class AsyncStatsService:
             stmt = stmt.join(Site, Site.id == Event.site_id)
         return stmt.where(column != "").group_by(column)
 
-    def _first_pageviews(
-        self, project: Project, period: Period, filters: Filters
-    ) -> Any:
-        """Each counted visit's first page view (its path and query), over
-        the visits the filters keep: with a page filter, where the visits
-        that saw that page began."""
-        visits = self._visits(select(Visit.id), period, project, filters)
-        ranked = (
-            select(
-                Event.path,
-                Event.query,
-                func.row_number()
-                .over(
-                    partition_by=Event.visit_id,
-                    order_by=(Event.occurred_at, Event.id),
-                )
-                .label("rank"),
-            )
-            .where(Event.visit_id.in_(visits))
-            .where(Event.type == EventType.PAGEVIEW)
-            .subquery()
-        )
-        return select(ranked).where(ranked.c.rank == 1).subquery()
-
-    def _entry_counts(
-        self, project: Project, period: Period, filters: Filters
-    ) -> Select[Any]:
-        """The page each counted visit started on."""
-        first = self._first_pageviews(project, period, filters)
-        return select(
-            first.c.path.label("value"), func.count().label("count")
-        ).group_by(first.c.path)
-
     async def _campaign_counts(
         self, project: Project, period: Period, filters: Filters
     ) -> Counter[str]:
         """Visits by the campaign their first page's UTM parameters name:
         the campaign, with its source; or the source alone."""
-        first = self._first_pageviews(project, period, filters)
         rows = await self.session.execute(
-            select(first.c.query, func.count())
-            .where(first.c.query.contains("utm_"))
-            .group_by(first.c.query)
+            self._visits(
+                select(Visit.entry_query, func.count(Visit.id)),
+                period,
+                project,
+                filters,
+            )
+            .where(Visit.entry_query.contains("utm_"))
+            .group_by(Visit.entry_query)
         )
         counts: Counter[str] = Counter()
         for query, count in rows.tuples():
@@ -890,12 +866,18 @@ class AsyncStatsService:
     def _visit_counts(
         self, column: Any, project: Project, period: Period, filters: Filters
     ) -> Select[Any]:
-        return self._visits(
-            select(column.label("value"), func.count(Visit.id).label("count")),
-            period,
-            project,
-            filters,
-        ).group_by(column)
+        """Visits per value of `column`, those without one left out (no
+        entry page: a visit of custom events only)."""
+        return (
+            self._visits(
+                select(column.label("value"), func.count(Visit.id).label("count")),
+                period,
+                project,
+                filters,
+            )
+            .where(column.is_not(None))
+            .group_by(column)
+        )
 
     async def _top(self, stmt: Select[Any]) -> list[dict[str, Any]]:
         # Tie-break on the value so the order is stable.

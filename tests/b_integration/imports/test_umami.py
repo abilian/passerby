@@ -141,6 +141,7 @@ async def test_import(db_session, project, owner, dump) -> None:
     )  # fmt: skip
     assert not a.is_bounce
     assert a.excluded_reason is None
+    assert (a.entry_path, a.entry_query, a.exit_path) == ("/", "utm_source=news", "/b")
     assert (a.last_seen_at - a.started_at).total_seconds() == 59.5
 
     b = await db_session.get(Visit, UUID(VISIT_B))

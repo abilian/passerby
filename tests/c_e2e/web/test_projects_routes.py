@@ -970,6 +970,23 @@ async def test_a_table_in_full(litestar_app, db_session, owner, owner_cookies) -
     assert no_page.status_code == 400
 
 
+async def test_exit_pages(litestar_app, db_session, owner, owner_cookies) -> None:
+    project = make_project(db_session, owner, "example.com")
+    add_visit(db_session, project, "example.com", "/thanks")
+
+    async with AsyncTestClient(app=litestar_app, cookies=owner_cookies) as client:
+        report = await client.get(f"/projects/{project.id}/?range=7d&pages=exit")
+        details = await client.get(f"/projects/{project.id}/details/exit-pages/")
+
+    assert 'aria-current="true">Exit pages<' in report.text
+    assert (
+        'href="details/exit-pages/?range=7d&amp;pages=exit">All exit pages<'
+        in report.text
+    )
+    assert details.status_code == 200
+    assert ">/thanks</a>" in details.text
+
+
 async def test_a_table_page_by_page(
     litestar_app, db_session, owner, owner_cookies, monkeypatch: pytest.MonkeyPatch
 ) -> None:

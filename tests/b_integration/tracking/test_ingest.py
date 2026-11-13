@@ -270,6 +270,29 @@ async def test_second_page_view_ends_the_bounce(db_session, ingestor) -> None:
     assert (second.referrer, second.referrer_host) == ("", "")  # internal
 
 
+async def test_a_visit_keeps_its_entry_and_exit_pages(db_session, ingestor) -> None:
+    """The first page view gives the entry page and its campaign, the last the
+    exit page; custom events and heartbeats change neither."""
+    await make_project(db_session, "*.lab.example.com")
+    first = hit("https://a.lab.example.com/landing?utm_source=news&id=7")
+
+    await ingestor.record(first, NOW)
+    await ingestor.record(first, NOW + timedelta(seconds=15))  # a heartbeat
+    await ingestor.record(
+        hit("https://a.lab.example.com/pricing", event_id="e2"),
+        NOW + timedelta(seconds=30),
+    )
+    await ingestor.record(
+        hit("https://a.lab.example.com/pricing", event_id="e3", event_name="Signup"),
+        NOW + timedelta(seconds=40),
+    )
+
+    visit = await db_session.scalar(select(Visit))
+    assert (visit.entry_path, visit.entry_query, visit.exit_path) == (
+        "/landing", "utm_source=news", "/pricing",
+    )  # fmt: skip
+
+
 async def test_one_visit_across_the_projects_sites(db_session, ingestor) -> None:
     await make_project(db_session, "*.lab.example.com")
 

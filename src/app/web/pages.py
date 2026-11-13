@@ -32,7 +32,7 @@ if TYPE_CHECKING:
 # What the report's chart draws.
 Metric = Literal["visits", "pageviews"]
 # Which pages the report's first breakdown lists.
-PagesTab = Literal["all", "entry"]
+PagesTab = Literal["all", "entry", "exit"]
 # Where visits came from: referring sites, or campaigns.
 SourcesTab = Literal["referrers", "campaigns"]
 
@@ -142,6 +142,7 @@ class Table:
 TABLES: dict[BreakdownTable, Table] = {
     "pages": Table("Pages", "Page", "Page views", "page", searchable=True),
     "entry-pages": Table("Entry pages", "Page", "Visits", "page", searchable=True),
+    "exit-pages": Table("Exit pages", "Page", "Visits", "page", searchable=True),
     "referrers": Table(
         "Referrers", "Referrer", "Page views", "referrer", searchable=True
     ),

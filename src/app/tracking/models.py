@@ -67,6 +67,12 @@ class Visit(UUIDAuditBase):
     asn_org: Mapped[str] = mapped_column(default="")
 
     is_bounce: Mapped[bool] = mapped_column(default=True)
+    # The visit's first and last page views (custom events aside), kept as
+    # they arrive: the entry pages, exit pages and campaigns count these.
+    # None until the visit has a page view.
+    entry_path: Mapped[str | None] = mapped_column(default=None)
+    entry_query: Mapped[str] = mapped_column(default="", server_default="")
+    exit_path: Mapped[str | None] = mapped_column(default=None)
     excluded_reason: Mapped[ExcludedReason | None] = mapped_column(
         string_enum(ExcludedReason), default=None
     )

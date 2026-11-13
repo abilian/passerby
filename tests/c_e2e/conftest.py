@@ -209,6 +209,9 @@ def add_visit(
         country=country,
         asn=asn,
         asn_org=asn_org,
+        entry_path=path,
+        entry_query=query,
+        exit_path=path,
     )
     db_session.add(visit)
     db_session.flush()

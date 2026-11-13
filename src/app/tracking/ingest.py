@@ -245,7 +245,12 @@ class Ingestor:
         else:
             # Any event after the first, a custom one too, makes the visit
             # more than a bounce.
-            self.db.add(self._new_event(visit, site, hit, url, referrer, external, now))
+            event = self._new_event(visit, site, hit, url, referrer, external, now)
+            self.db.add(event)
+            if event.type is EventType.PAGEVIEW:
+                visit.exit_path = event.path
+                if visit.entry_path is None:
+                    visit.entry_path, visit.entry_query = event.path, event.query
             if not is_new_visit:
                 visit.is_bounce = False
         await self.db.flush()

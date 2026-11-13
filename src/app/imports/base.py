@@ -128,6 +128,9 @@ class _Visit:
     last_seen_at: datetime
     pageviews: int = 0
     entry_referrer_host: str = ""
+    # The first and last page views so far: (when, path, query).
+    entry: tuple[datetime, str, str] | None = None
+    exit: tuple[datetime, str] | None = None
     # Once all its hits are read (see classify).
     excluded_reason: ExcludedReason | None = None
 
@@ -200,6 +203,11 @@ class Importer(ABC):
             visit.last_seen_at = max(visit.last_seen_at, hit.at)
             if hit.type is EventType.PAGEVIEW:
                 visit.pageviews += 1
+                path = hit.path or "/"
+                if visit.entry is None or hit.at < visit.entry[0]:
+                    visit.entry = (hit.at, path, campaign_query(hit.query))
+                if visit.exit is None or hit.at >= visit.exit[0]:
+                    visit.exit = (hit.at, path)
         for visit in visits.values():
             visit.classify(rules)
         self.report.visits = len(visits)
@@ -283,6 +291,9 @@ class Importer(ABC):
                 "device_type": visitor.device_type,
                 "country": visitor.country,
                 "is_bounce": visit.pageviews <= 1,
+                "entry_path": visit.entry[1] if visit.entry else None,
+                "entry_query": visit.entry[2] if visit.entry else "",
+                "exit_path": visit.exit[1] if visit.exit else None,
                 "excluded_reason": visit.excluded_reason,
                 "source": self.source,
             }

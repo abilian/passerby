@@ -141,6 +141,7 @@
       <nav class="ads-tabs" aria-label="Pages" data-aa-tabs="pages">
         <a class="ads-tab" href="{{ url_with(pages=None) }}" data-aa-tab="tab-pages" aria-controls="tab-pages"{{ ' aria-current="true"' | safe if pages == "all" }}>Pages</a>
         <a class="ads-tab" href="{{ url_with(pages='entry') }}" data-aa-tab="tab-entry-pages" aria-controls="tab-entry-pages"{{ ' aria-current="true"' | safe if pages == "entry" }}>Entry pages</a>
+        <a class="ads-tab" href="{{ url_with(pages='exit') }}" data-aa-tab="tab-exit-pages" aria-controls="tab-exit-pages"{{ ' aria-current="true"' | safe if pages == "exit" }}>Exit pages</a>
       </nav>
     </div>
     <div id="tab-pages"{{ " hidden" if pages != "all" }}>
@@ -150,6 +151,10 @@
     <div id="tab-entry-pages"{{ " hidden" if pages != "entry" }}>
       <div class="ads-card__body">{{ m.breakdown(stats.entry_pages, "page") }}</div>
       {{ all_rows(stats.entry_pages, "entry-pages", "Entry pages") }}
+    </div>
+    <div id="tab-exit-pages"{{ " hidden" if pages != "exit" }}>
+      <div class="ads-card__body">{{ m.breakdown(stats.exit_pages, "page") }}</div>
+      {{ all_rows(stats.exit_pages, "exit-pages", "Exit pages") }}
     </div>
   </div>
   {% if filters.referrer %}{{ card("Links from " ~ filters.referrer, stats.referrer_urls) }}

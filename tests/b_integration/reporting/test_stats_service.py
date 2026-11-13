@@ -348,6 +348,26 @@ async def test_entry_pages(world, stats) -> None:
     assert {row["value"] for row in through_b.entry_pages} == {"/b", "/start"}
 
 
+async def test_exit_pages(world, stats) -> None:
+    project = await world.project()
+    site = await world.site(project, "a.example.com")
+    await world.visit(site, NOW - timedelta(days=1), "/start", "/b")
+    await world.visit(site, NOW - timedelta(days=1), "/b", "/end")
+    await world.visit(
+        site, NOW - timedelta(days=2), "/bot", excluded=ExcludedReason.BOT_UA
+    )
+
+    everything = await stats.get_stats(project, WEEK)
+    from_start = await stats.get_stats(project, WEEK, filters=Filters(page="/start"))
+
+    assert everything.exit_pages == [
+        {"value": "/b", "count": 1},
+        {"value": "/end", "count": 1},
+    ]
+    # The visits that saw /start, and where they ended.
+    assert from_start.exit_pages == [{"value": "/b", "count": 1}]
+
+
 async def test_campaigns(world, stats) -> None:
     project = await world.project()
     site = await world.site(project, "a.example.com")
