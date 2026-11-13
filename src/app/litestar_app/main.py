@@ -163,11 +163,12 @@ def _pagebar_wanted(scope: Scope, *, debug: bool) -> bool:
 
 
 def pagebar_middleware(*, debug: bool) -> type:
-    """The Pagebar performance footer: timings and query counts, plus the
-    SQL text and parameters (`unsafe`) in development only."""
+    """The Pagebar performance footer: timings, and the SQL queries with
+    their parameters (`unsafe`), for those who can see every project's data
+    anyway (see _pagebar_wanted)."""
     return PagebarMiddleware.bound(
         package="abilian-analytics",
-        unsafe=debug,
+        unsafe=True,
         enabled=lambda scope: _pagebar_wanted(scope, debug=debug),
     )
 
