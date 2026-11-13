@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - A hit, a form or a favicon with an address that isn't one, such as `http://[x`, made the request fail; it now counts as invalid.
+- The custom dates and "Add filter" menus had their fields against the menu's edges.
 
 ## [0.1.0] - 2026-11-13
 

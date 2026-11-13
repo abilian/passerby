@@ -275,3 +275,7 @@
 .aa-disclosure .ads-icon { width: 1em; height: 1em; transition: rotate .15s; }
 .aa-disclosure[aria-expanded="true"] .ads-icon { rotate: 90deg; }
 @media (prefers-reduced-motion: reduce) { .aa-disclosure .ads-icon { transition: none; } }
+
+/* A form in a dropdown menu (custom dates, a filter): ADS pads the menu vertically
+   only, for its items' full-width hover. The form takes the items' inset. */
+.ads-menu > form { padding: var(--ads-space-2) var(--ads-space-3); }
