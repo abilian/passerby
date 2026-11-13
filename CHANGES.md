@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Import** of Matomo's history from a `mysqldump` file, after Umami's: on each site, it stops where Umami's history, or our tracker's, starts. Imported visits are judged on their browser's name too: the headless browsers Matomo counted are left out.
 - **All time**, next to "90 days": from the day of the first visit, imported ones included.
+- **Documentation** as a site, built with Zensical from `docs/` and deployed on Hop3 at analytics.lab.abilian.com: getting started, a guide, operations and a reference.
 
 ### Changed
 
@@ -22,12 +23,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.1.0] - 2026-11-13
 
-The first release, in production on our own sites next to Umami.
+This first release runs in production on our own sites, next to Umami.
 
 ### Added
 
 - **Projects** that claim hostnames by pattern (`example.com`, `*.example.com`), with sites created as their hits arrive; a list of the hostnames no project claims, attached in one click; archiving; favicons fetched and served from our domain, or uploaded; search.
-- **Collection:** one snippet for every site (`/t.js`), single-page apps included, and a pixel for pages without JavaScript; custom events (`data-event`, `track()`) with a few short properties. No cookies, no browser storage, no IP address stored (a daily-salted visitor hash); Do Not Track and Global Privacy Control respected; of a page's address, only the path and the standard UTM parameters are kept.
+- **Collection:** one snippet for every site (`/t.js`), single-page apps included, and a pixel for pages without JavaScript; custom events (`data-event`, `track()`) with a few short properties. Nothing stored in the browser, nor any IP address (a daily-salted visitor hash); Do Not Track and Global Privacy Control respected; of a page's address, only the path and the standard UTM parameters are kept.
 - **Filtering:** each visit left out gets its reason: declared bots and AI crawlers, headless browsers, hosting networks, blocked countries, referrer spam. The lists ship with the app; projects and administrators add to them, from the settings or in one click on the filtering page; the rules can be re-applied to past visits. Forged hits are refused.
 - **Reports** per project, in the viewer's time zone: visits, page views, bounce, duration and pages per visit against the period before; hourly or daily charts; pages, entry pages, referrers, campaigns, countries, devices, browsers and systems; filters on any of them; events and their properties; a visit log with CSV export.
 - **Overview** of every project, sorted by any column, starred projects first, with what needs a look (silence, traffic down, visits left out rising, unclaimed hostnames), dismissed for a week.

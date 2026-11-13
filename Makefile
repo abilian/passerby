@@ -95,15 +95,17 @@ test-randomly:
 audit:
 	uv run pip-audit
 
-## Build documentation
-doc: doc-html
+## Build the documentation site (docs/, Zensical)
+doc:
+	$(MAKE) -C docs build
 
-doc-html:
-	uv run sphinx-build -W -b html docs/ docs/_build/html
+## Serve the documentation locally, rebuilt as you edit
+doc-serve:
+	$(MAKE) -C docs serve
 
-doc-pdf:
-	uv run sphinx-build -W -b latex docs/ docs/_build/latex
-	make -C docs/_build/latex all-pdf
+## Deploy the documentation site to Hop3
+doc-deploy:
+	$(MAKE) -C docs deploy
 
 ## Cleanup harder
 tidy: clean
