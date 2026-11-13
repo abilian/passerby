@@ -62,5 +62,5 @@
   })();
 </script>
 {% block page_scripts %}{% endblock %}
-{% if pagebar_html is defined %}{{ pagebar_html() | safe }}{% endif %}
+{{ pagebar_html() | safe }}
 {% endblock %}

@@ -43,6 +43,33 @@ async def test_pagebar_in_development_only(
     assert "pagebar" not in script.text
 
 
+@pytest.mark.parametrize(
+    ("debug", "superuser", "shown"),
+    [
+        (True, None, True),
+        (False, None, False),
+        (False, False, False),
+        (False, True, True),
+    ],
+)
+def test_pagebar_for_administrators_in_production(
+    debug: bool, superuser: bool | None, shown: bool
+) -> None:
+    from app.litestar_app.main import _pagebar_wanted
+    from app.models.auth import User
+
+    user = (
+        None
+        if superuser is None
+        else User(email="a@example.com", is_superuser=superuser)
+    )
+    page = {"path": "/dashboard/", "user": user}
+    tracker = {"path": "/t.js", "user": user}
+
+    assert _pagebar_wanted(page, debug=debug) is shown
+    assert not _pagebar_wanted(tracker, debug=debug)
+
+
 def test_only_the_app_sets_an_after_request_hook(litestar_app) -> None:
     """Litestar runs the closest layer's hook alone: a controller or route
     setting its own would silently turn off the commit (transactions.py)."""

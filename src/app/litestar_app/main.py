@@ -24,6 +24,7 @@ from litestar.static_files import create_static_files_router
 from litestar.status_codes import HTTP_400_BAD_REQUEST, HTTP_500_INTERNAL_SERVER_ERROR
 from litestar.template import TemplateConfig
 from loguru import logger
+from pagebar import PagebarMiddleware, pagebar_html
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from .auth import AuthMiddleware
@@ -150,20 +151,24 @@ def configure_logging() -> None:
     logger.add(sys.stderr, backtrace=False, diagnose=False)
 
 
-def _pagebar_wanted(scope: Scope) -> bool:
-    """Pages only: not the tracker, the API or static files."""
+def _pagebar_wanted(scope: Scope, *, debug: bool) -> bool:
+    """Pages only, not the tracker, the API or static files; in production,
+    for administrators only."""
     path = scope["path"]
     static = {"/t", "/t.js", "/t.gif", "/health", "/favicon.png", "/favicon.ico"}
-    return path not in static and not path.startswith(("/api/", "/docs", "/static/"))
+    if path in static or path.startswith(("/api/", "/docs", "/static/")):
+        return False
+    user = scope.get("user")
+    return debug or (user is not None and user.is_superuser)
 
 
-def pagebar_middleware() -> type:
-    """The Pagebar performance footer, for development only: `unsafe`
-    shows SQL text and parameters. Pagebar is a dev dependency."""
-    from pagebar import PagebarMiddleware  # noqa: PLC0415 - dev dependency
-
+def pagebar_middleware(*, debug: bool) -> type:
+    """The Pagebar performance footer: timings and query counts, plus the
+    SQL text and parameters (`unsafe`) in development only."""
     return PagebarMiddleware.bound(
-        package="abilian-analytics", unsafe=True, enabled=_pagebar_wanted
+        package="abilian-analytics",
+        unsafe=debug,
+        enabled=lambda scope: _pagebar_wanted(scope, debug=debug),
     )
 
 
@@ -172,7 +177,7 @@ def configure_jinja(engine: JinjaTemplateEngine) -> None:
     (block tags on lines of their own)."""
     env = engine.engine
     globals_: dict[str, Any] = env.globals  # typed loosely by Jinja
-    globals_.update(UI_GLOBALS)
+    globals_.update(UI_GLOBALS, pagebar_html=pagebar_html)
     env.trim_blocks = True
     env.lstrip_blocks = True
 
@@ -244,7 +249,7 @@ def create_app(
             CrossSiteMiddleware,
             RequestScopeMiddleware,
             AuthMiddleware,
-            *([pagebar_middleware()] if settings.debug else []),
+            pagebar_middleware(debug=settings.debug),
         ],
         template_config=template_config(),
         exception_handlers=exception_handlers,
@@ -266,10 +271,5 @@ def create_app(
                 lambda: container.get(async_sessionmaker[AsyncSession]), name
             ),
         )
-
-    if settings.debug and app.template_engine:
-        from pagebar import pagebar_html  # noqa: PLC0415 - dev dependency
-
-        app.template_engine.engine.globals["pagebar_html"] = pagebar_html
 
     return app
