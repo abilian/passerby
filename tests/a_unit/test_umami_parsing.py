@@ -7,8 +7,8 @@ from typing import TYPE_CHECKING
 
 import pytest
 
+from app.importers.base import DumpError
 from app.importers.umami import (
-    UmamiDumpError,
     browser_name,
     os_name,
     parse_id,
@@ -51,7 +51,7 @@ def test_unquoted_copy_header_nulls_and_escapes(dump: Path) -> None:
 
 
 def test_missing_table(dump: Path) -> None:
-    with pytest.raises(UmamiDumpError, match="website_event"):
+    with pytest.raises(DumpError, match="website_event"):
         list(read_copy(dump, "website_event"))
 
 
@@ -59,13 +59,13 @@ def test_a_row_with_too_few_fields(tmp_path: Path) -> None:
     path = tmp_path / "dump.sql"
     path.write_text(DUMP.replace("w1\tSite\texample.com", "w1\tSite"))
 
-    with pytest.raises(UmamiDumpError, match="2 fields, not 3"):
+    with pytest.raises(DumpError, match="2 fields, not 3"):
         list(read_copy(path, "website"))
 
 
 @pytest.mark.parametrize("value", ["not-a-uuid", "", None])
 def test_ids_are_uuids(value: str | None) -> None:
-    with pytest.raises(UmamiDumpError, match="Not a visit id"):
+    with pytest.raises(DumpError, match="Not a visit id"):
         parse_id(value, "visit")
 
 
@@ -90,7 +90,7 @@ def test_timestamp_with_offset_minutes() -> None:
 @pytest.mark.parametrize("value", ["yesterday", "2025-05-08 23:32:02"])
 def test_not_a_timestamp(value: str) -> None:
     """Without an offset, a time can't be placed."""
-    with pytest.raises(UmamiDumpError):
+    with pytest.raises(DumpError):
         parse_timestamp(value)
 
 

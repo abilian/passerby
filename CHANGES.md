@@ -5,6 +5,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Import** of Matomo's history from a `mysqldump` file, after Umami's: on each site, it stops where Umami's history, or our tracker's, starts. Imported visits are judged on their browser's name too: the headless browsers Matomo counted are left out.
+
+### Fixed
+
+- A hit, a form or a favicon with an address that isn't one, such as `http://[x`, made the request fail; it now counts as invalid.
+
 ## [0.1.0] - 2026-11-13
 
 The first release, in production on our own sites next to Umami.

@@ -15,6 +15,7 @@ from app.litestar_app.rules import (
     ProjectRules,
     RequestFacts,
     classify,
+    classify_imported,
     classify_stored,
     looks_like_hosting,
 )
@@ -130,6 +131,26 @@ def test_first_matching_rule_wins() -> None:
     assert (
         classify(bot_in_a_datacenter, ProjectRules.of(project), SHIPPED_RULES)
         is ExcludedReason.BOT_UA
+    )
+
+
+@pytest.mark.parametrize(
+    ("browser", "country", "reason"),
+    [
+        ("Firefox", "FR", None),
+        ("HeadlessChrome", "FR", ExcludedReason.HEADLESS),
+        ("aiohttp", "FR", ExcludedReason.BOT_UA),
+        ("Firefox", "RU", ExcludedReason.COUNTRY),
+    ],
+)
+def test_an_imported_visit_is_judged_on_its_browser_name(
+    browser: str, country: str, reason: ExcludedReason | None
+) -> None:
+    project = Project(name="p", blocked_countries="RU", excluded_asns="")
+
+    assert (
+        classify_imported(browser, country, "", ProjectRules.of(project), SHIPPED_RULES)
+        is reason
     )
 
 

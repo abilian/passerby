@@ -97,15 +97,28 @@ def test_purge(db: Session, monkeypatch, capsys) -> None:
     assert "Deleted 0 visits" in capsys.readouterr().out
 
 
-def test_import_umami_missing_file(db: Session, monkeypatch, capsys) -> None:
+@pytest.mark.parametrize("source", ["umami", "matomo"])
+def test_import_a_missing_file(db: Session, monkeypatch, capsys, source) -> None:
     run(monkeypatch, "pw\n", "user", "create", "a@example.com")
-    args = ("import", "umami", "/nonexistent/dump.sql", "--owner", "a@example.com")
+    args = ("import", source, "/nonexistent/dump.sql", "--owner", "a@example.com")
 
     assert run(monkeypatch, "", *args) == 1
     assert "No such file" in capsys.readouterr().err
 
 
-def test_import_umami_unknown_owner(db: Session, monkeypatch, capsys) -> None:
+def test_import_matomo_from_something_else(
+    db: Session, monkeypatch, capsys, tmp_path
+) -> None:
+    run(monkeypatch, "pw\n", "user", "create", "a@example.com")
+    dump = tmp_path / "umami.sql"
+    dump.write_text("COPY public.website (website_id) FROM stdin;\n\\.\n")
+    args = ("import", "matomo", str(dump), "--owner", "a@example.com")
+
+    assert run(monkeypatch, "", *args) == 1
+    assert "No Matomo log_visit table" in capsys.readouterr().err
+
+
+def test_import_with_an_unknown_owner(db: Session, monkeypatch, capsys) -> None:
     args = ("import", "umami", "dump.sql", "--owner", "nobody@example.com")
 
     assert run(monkeypatch, "", *args) == 1

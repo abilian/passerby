@@ -15,7 +15,9 @@ from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
-from app.importers.umami import UmamiDumpError, UmamiImporter
+from app.importers.base import DumpError
+from app.importers.matomo import MatomoImporter
+from app.importers.umami import UmamiImporter
 from app.litestar_app.config import get_settings
 from app.litestar_app.reapply import reapply_rules
 from app.litestar_app.retention import purge
@@ -103,13 +105,13 @@ async def purge_data(session: AsyncSession, args: argparse.Namespace) -> None:
     )
 
 
-async def import_umami(session: AsyncSession, args: argparse.Namespace) -> None:
+async def import_history(session: AsyncSession, args: argparse.Namespace) -> None:
     owner = await _get_user(session, args.owner)
-    importer = UmamiImporter(session, Path(args.dump), owner)
+    importer = args.importer(session, Path(args.dump), owner)
     # The importer reads the file synchronously: fine in a one-off command.
     try:
         report = await importer.run(dry_run=args.dry_run)
-    except (UmamiDumpError, OSError) as e:
+    except (DumpError, OSError) as e:
         raise CommandError(str(e)) from e
 
     if report.created_projects:
@@ -120,7 +122,7 @@ async def import_umami(session: AsyncSession, args: argparse.Namespace) -> None:
     print(f"{verb} {report.visits} visits, {report.events} events")
     print_counts(report.by_hostname)
     if report.after_cutoff:
-        print("Skipped, already tracked natively:")
+        print(f"Skipped, recorded by {args.before}:")
         print_counts(report.after_cutoff)
     if report.unclaimed:
         print("Skipped, no project claims these hostnames:")
@@ -240,20 +242,26 @@ def build_parser() -> argparse.ArgumentParser:
 
     import_command = commands.add_parser("import", help="import history")
     sources = import_command.add_subparsers(required=True, metavar="source")
-    umami = sources.add_parser(
-        "umami", help="from an Umami PostgreSQL dump (pg_dump, plain SQL)"
-    )
-    umami.add_argument("dump", help="the dump file")
-    umami.add_argument(
-        "--owner",
-        required=True,
-        metavar="EMAIL",
-        help="who owns the projects created for Umami websites",
-    )
-    umami.add_argument(
-        "--dry-run", action="store_true", help="report what would be imported"
-    )
-    umami.set_defaults(handler=import_umami)
+    for importer, dump, before in (
+        (UmamiImporter, "an Umami PostgreSQL dump (pg_dump, plain SQL)", "our tracker"),
+        (
+            MatomoImporter,
+            "a Matomo MySQL dump (mysqldump --hex-blob)",
+            "our tracker or Umami",
+        ),
+    ):
+        source = sources.add_parser(importer.source, help=f"from {dump}")
+        source.add_argument("dump", help="the dump file, gzipped or not")
+        source.add_argument(
+            "--owner",
+            required=True,
+            metavar="EMAIL",
+            help="who owns the projects created for the tool's websites",
+        )
+        source.add_argument(
+            "--dry-run", action="store_true", help="report what would be imported"
+        )
+        source.set_defaults(handler=import_history, importer=importer, before=before)
 
     geoip = commands.add_parser("geoip", help="country and network databases")
     geoip_commands = geoip.add_subparsers(required=True, metavar="action")

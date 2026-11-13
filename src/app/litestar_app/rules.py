@@ -195,3 +195,21 @@ def classify_stored(
     if referrer_host and is_referrer_spam(referrer_host, rules.spam_domains):
         return ExcludedReason.REFERRER_SPAM
     return None
+
+
+def classify_imported(
+    browser: str,
+    country: str,
+    referrer_host: str,
+    own: ProjectRules,
+    rules: InstanceRules,
+) -> ExcludedReason | None:
+    """A visit imported from another tool, which kept the browser's name,
+    not the user agent nor the IP address: the user-agent lists judge the
+    name, and no network applies."""
+    name = browser.lower()
+    if any(marker in name for marker in CRAWLER_MARKERS):
+        return ExcludedReason.BOT_UA
+    if any(marker in name for marker in HEADLESS_MARKERS):
+        return ExcludedReason.HEADLESS
+    return classify_stored(None, country, referrer_host, own, rules)
