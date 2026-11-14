@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Import** of Matomo's history from a `mysqldump` file, after Umami's: on each site, it stops where Umami's history, or our tracker's, starts. Imported visits are judged on their browser's name too: the headless browsers Matomo counted are left out.
 - **All time**, next to "90 days": from the day of the first visit, imported ones included.
+- **Goals**, in a project's settings: a page, every page under a prefix (`/docs/*`), or an event. The report lists the visits that reached each, the conversion rate and their change from the period before; click one to filter the report by it. The page filter takes prefixes too.
 - **Outbound links and downloads**, counted by the snippet without markup: clicks on links to other sites, and on links to files (PDF, archives, office documents, media), as "Outbound link" and "File download" events with the link's address, less its query string. `data-outbound="off"` on the script tag turns them off.
 - **Exit pages**, next to pages and entry pages: the page each visit ended on. Visits now keep their entry and exit pages, which an upgrade fills in for the visits already stored; entry pages and campaigns get cheaper to count.
 - **Tables in full:** each table of a report links to a page with all its rows over the same period and filters, a hundred at a time, with their share and their change from the period before. Pages, entry and exit pages, referrers and campaigns can be searched. Shared reports have them too.

@@ -96,6 +96,34 @@
 {% if details and rows %}<div class="ads-card__foot"><a href="details/{{ details }}/{{ url_with() }}">All {{ title | lower }}</a></div>{% endif %}
 {% endmacro %}
 
+{# Goals: the visits that reached each of the project's goals, against the period before.
+   A row filters the report to those visits. #}
+{% if stats.goals %}
+<div class="ads-card">
+  <div class="ads-card__head"><div>
+    <h3 class="ads-card__title">Goals</h3>
+    <p class="ads-card__subtitle">The visits counted above that reached each goal. Conversion: their share of all these visits.</p>
+  </div></div>
+  <div class="ads-table-scroll">
+    <table class="ads-table ads-table--nowrap ads-table--vcenter">
+      <thead><tr><th>Goal</th><th class="ads-end">Visits</th><th class="ads-end">Change</th><th class="ads-end">Conversion</th><th class="ads-end">Change</th></tr></thead>
+      <tbody>
+        {% for row in stats.goals %}
+        {% set goal = row.goal %}
+        <tr>
+          <td><span class="ads-muted">{{ "Page" if goal.kind == "page" else "Event" }}</span> {% if active.get(goal.filter.keys() | first) == goal.value %}<strong>{{ goal.value }}</strong>{% else %}<a href="{{ url_with(**goal.filter) }}">{{ goal.value }}</a>{% endif %}</td>
+          <td class="ads-end">{{ num(row.visits) }}</td>
+          <td class="ads-end">{{ change(row.visits, row.previous) }}</td>
+          <td class="ads-end">{{ ("%.1f%%" | format(row.rate)) if row.rate is not none else "–" }}</td>
+          <td class="ads-end">{{ points_change(row.rate, row.previous_rate, up_is_good=true) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
 {# Custom events: what visitors did, beyond viewing pages. A row filters the report to the
    visits that sent the event, and shows its properties. #}
 <div class="ads-card">

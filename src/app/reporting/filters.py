@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Any
 from sqlalchemy import exists, select
 
 from app.projects.models import Site
+from app.reporting.models import PREFIX_MARK
 from app.tracking.models import Event, EventType, Visit
 
 if TYPE_CHECKING:
@@ -22,7 +23,8 @@ class Filters:
     """What a report is narrowed to. Empty fields don't filter.
 
     Page-level filters (site, page, referrer) keep the matching page views,
-    and the visits that include one. Visitor-level filters (country,
+    and the visits that include one. A page ending with `*` is a prefix:
+    /docs/* keeps the page views under /docs/. Visitor-level filters (country,
     device, browser, os, and event: the visits that sent that custom event)
     keep the matching visits and their page views.
     """
@@ -50,7 +52,7 @@ class Filters:
             site_id = select(Site.id).where(Site.hostname == self.site)
             conditions.append(Event.site_id == site_id.scalar_subquery())
         if self.page:
-            conditions.append(Event.path == self.page)
+            conditions.append(page_matches(self.page))
         if self.referrer:
             conditions.append(Event.referrer_host == self.referrer)
         return conditions
@@ -77,6 +79,13 @@ class Filters:
                 )
             )
         return conditions
+
+
+def page_matches(page: str) -> ColumnElement[bool]:
+    """A page view of this path, or under this prefix (/docs/*)."""
+    if page.endswith(PREFIX_MARK):
+        return Event.path.startswith(page.removesuffix(PREFIX_MARK), autoescape=True)
+    return Event.path == page
 
 
 FILTER_NAMES = [field.name for field in fields(Filters)]

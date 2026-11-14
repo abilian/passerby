@@ -40,6 +40,7 @@ from app.projects.models import (
     UnclaimedHost,
     candidate_patterns,
 )
+from app.reporting.models import Goal
 from app.sharing.models import ProjectViewer, ShareLink
 from app.tracking.models import Event, Visit
 from app.web.auth.guards import (
@@ -154,7 +155,7 @@ async def settings_page(
     **messages: str,
 ) -> Template:
     """The project's settings, with the form as given, and what went wrong
-    or was refused (`error`, `icon_error`, `viewer_error`)."""
+    or was refused (`error`, `icon_error`, `viewer_error`, `goal_error`)."""
     context = {
         "user": user,
         "sidebar": sidebar,
@@ -163,6 +164,13 @@ async def settings_page(
         "sites": await project_sites(db, project),
         "share_links": await share_links(db, project),
         "viewers": await project_viewers(db, project),
+        "goals": list(
+            await db.scalars(
+                select(Goal)
+                .where(Goal.project_id == project.id)
+                .order_by(Goal.kind, Goal.value)
+            )
+        ),
         **messages,
     }
     return Template("projects/form.html", context=context, status_code=status_code)
@@ -221,7 +229,7 @@ async def project_viewers(db: AsyncSession, project: Project) -> list[Any]:
 
 async def delete_project(db: AsyncSession, project: Project) -> None:
     """Delete a project and all its data, children first."""
-    for model in (Event, Visit, Site, ShareLink, ProjectViewer, ProjectStar):
+    for model in (Event, Visit, Site, ShareLink, ProjectViewer, ProjectStar, Goal):
         await db.execute(delete(model).where(model.project_id == project.id))
     await db.delete(project)
 

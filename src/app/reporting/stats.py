@@ -17,16 +17,19 @@ from sqlalchemy import (
     Float,
     Integer,
     Select,
+    and_,
     case,
     cast,
     distinct,
+    exists,
     func,
     literal_column,
     select,
 )
 
 from app.projects.models import Site
-from app.reporting.filters import NO_FILTERS, Filters
+from app.reporting.filters import NO_FILTERS, Filters, page_matches
+from app.reporting.models import Goal, GoalKind
 from app.reporting.periods import (
     Period,
     local_midnight,
@@ -141,6 +144,8 @@ class Report(Headline):
     operating_systems: Table = field(default_factory=list)
     device_types: Table = field(default_factory=list)
     events: Table = field(default_factory=list)
+    # One {"goal", "visits", "previous", "rate", "previous_rate"} per goal.
+    goals: list[dict[str, Any]] = field(default_factory=list)
     # One {"key", "rows"} per property of the event filtered on.
     event_properties: list[dict[str, Any]] = field(default_factory=list)
     chart: dict[str, Any] = field(default_factory=dict)
@@ -254,6 +259,7 @@ class AsyncStatsService:
             operating_systems=await top("systems"),
             device_types=await top("devices"),
             events=await self._custom_events(project, period, filters),
+            goals=await self._goals(project, period, filters, current, previous),
             event_properties=await self._event_properties(project, period, filters)
             if filters.event
             else [],
@@ -818,6 +824,41 @@ class AsyncStatsService:
             Event.visit_id.in_(visits),
         )
 
+    async def _goals(
+        self,
+        project: Project,
+        period: Period,
+        filters: Filters,
+        current: Headline,
+        previous: Headline,
+    ) -> list[dict[str, Any]]:
+        """The project's goals: the counted visits that reached each, and
+        their share of all counted visits (the conversion rate), in this
+        period and the one before."""
+        goals = await self.session.scalars(
+            select(Goal)
+            .where(Goal.project_id == project.id)
+            .order_by(Goal.kind, Goal.value)
+        )
+        rows = []
+        for goal in goals:
+            reached = [
+                await self._scalar(
+                    self._visits(
+                        select(func.count(Visit.id)), p, project, filters
+                    ).where(goal_reached(goal))
+                )
+                for p in (period, period.previous)
+            ]
+            rows.append({
+                "goal": goal,
+                "visits": reached[0],
+                "previous": reached[1],
+                "rate": _pct(reached[0], current.visits),
+                "previous_rate": _pct(reached[1], previous.visits),
+            })  # fmt: skip
+        return rows
+
     async def _custom_events(
         self, project: Project, period: Period, filters: Filters
     ) -> list[dict[str, Any]]:
@@ -935,6 +976,17 @@ def campaign_name(query: str) -> str:
     if campaign and source:
         return f"{campaign} ({source})"
     return campaign or source
+
+
+def goal_reached(goal: Goal) -> Any:
+    """Whether a visit reached the goal: one of its page views is the page
+    (or under the prefix), or one of its custom events has the name."""
+    if goal.kind is GoalKind.PAGE:
+        condition = and_(Event.type == EventType.PAGEVIEW, page_matches(goal.value))
+    else:
+        condition = and_(Event.type == EventType.CUSTOM, Event.name == goal.value)
+    # Correlated, so the visit's own events are looked up by its id.
+    return exists().where(Event.visit_id == Visit.id, condition)
 
 
 def _pct(part: int, whole: int) -> float | None:

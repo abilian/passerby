@@ -16,6 +16,7 @@ from app.accounts.models import User
 from app.filtering.models import ExcludedReason, HostingNetwork, SpamReferrer
 from app.projects.models import HostPattern, Project, Site, UnclaimedHost
 from app.reporting import stats
+from app.reporting.models import Goal
 from app.tracking.models import Event, Visit
 from tests.c_e2e.conftest import (
     E2ETestSettings,
@@ -1030,3 +1031,54 @@ async def test_campaigns_in_full(
     assert "66.7%" in everything.text
     assert "newsletter" in searched.text
     assert "launch (x)" not in searched.text
+
+
+async def test_goals(litestar_app, db_session, owner, owner_cookies) -> None:
+    project = make_project(db_session, owner, "example.com")
+    add_visit(db_session, project, "example.com", "/docs/install")
+    settings = f"/projects/{project.id}/settings/"
+
+    async with AsyncTestClient(app=litestar_app, cookies=owner_cookies) as client:
+        added = await client.post(
+            f"/projects/{project.id}/goals/",
+            data={"kind": "page", "value": "/docs/*"},
+            follow_redirects=False,
+        )
+        refused = await client.post(
+            f"/projects/{project.id}/goals/", data={"kind": "page", "value": "docs"}
+        )
+        page = await client.get(settings)
+        report = await client.get(f"/projects/{project.id}/?range=7d")
+        filtered = await client.get(f"/projects/{project.id}/?range=7d&page=/docs/*")
+        [goal] = db_session.scalars(select(Goal)).all()
+        await client.post(f"/projects/{project.id}/goals/{goal.id}/delete")
+        db_session.expire_all()
+        left = db_session.scalars(select(Goal)).all()
+
+    assert added.headers["location"] == settings + "#goals"
+    assert refused.status_code == 400
+    assert "A page is a path" in refused.text
+    assert "<code>/docs/*</code>" in page.text
+    # The goal's row filters the report to the visits that reached it.
+    assert '<a href="?range=7d&amp;page=%2Fdocs%2F%2A">/docs/*</a>' in report.text
+    assert "100.0%" in report.text
+    assert 'aria-label="Remove this filter"' in filtered.text
+    assert ">/docs/install<" in filtered.text
+    assert left == []
+
+
+async def test_viewers_cant_add_goals(
+    litestar_app, db_session, owner, owner_cookies
+) -> None:
+    stranger = User(username="s", email="s@example.com", password_hash="x")
+    db_session.add(stranger)
+    db_session.flush()
+    theirs = make_project(db_session, stranger, "theirs.example.com")
+
+    async with AsyncTestClient(app=litestar_app, cookies=owner_cookies) as client:
+        response = await client.post(
+            f"/projects/{theirs.id}/goals/", data={"kind": "event", "value": "x"}
+        )
+
+    assert response.status_code == 404
+    assert db_session.scalars(select(Goal)).all() == []

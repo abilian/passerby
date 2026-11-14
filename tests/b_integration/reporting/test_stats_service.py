@@ -11,6 +11,7 @@ from advanced_alchemy.filters import LimitOffset
 
 from app.filtering.models import ExcludedReason
 from app.reporting.filters import Filters
+from app.reporting.models import Goal, GoalKind
 from app.reporting.periods import Period, choose_range
 from app.reporting.stats import SPARK_DAYS, AsyncStatsService, SiteShare, Summary
 from app.web.repositories import NEWEST_VISITS_FIRST, AsyncVisitRepository
@@ -573,3 +574,39 @@ async def test_an_event_after_the_period_in_a_visit_inside_it(world, stats) -> N
     report = await stats.get_stats(project, WEEK)
 
     assert report.events == [{"value": "Signup", "count": 1, "visits": 1}]
+
+
+async def test_goals(world, stats, db_session) -> None:
+    """Visits that saw a page, a page under a prefix, or sent an event, and
+    their share of the counted visits, against the period before."""
+    project = await world.project()
+    site = await world.site(project, "a.example.com")
+    day, week_before = NOW - timedelta(days=1), NOW - timedelta(days=8)
+    await world.visit(site, day, "/", "/pricing")
+    await world.visit(site, day, "/docs/install", "/docs/api")
+    signup = await world.visit(site, day, "/")  # its custom event's path: /pricing
+    await world.event(signup, "Signup", day)
+    await world.visit(site, day, "/pricing", excluded=ExcludedReason.BOT_UA)
+    await world.visit(site, week_before, "/pricing")
+    for kind, value in [
+        (GoalKind.PAGE, "/pricing"),
+        (GoalKind.PAGE, "/docs/*"),
+        (GoalKind.EVENT, "Signup"),
+    ]:
+        db_session.add(Goal(project_id=project.id, kind=kind, value=value))
+    await db_session.flush()
+
+    report = await stats.get_stats(project, WEEK)
+    from_docs = await stats.get_stats(project, WEEK, filters=Filters(page="/docs/*"))
+
+    rows = {row["goal"].value: row for row in report.goals}
+    assert {v: (r["visits"], r["previous"]) for v, r in rows.items()} == {
+        "/docs/*": (1, 0),
+        "/pricing": (1, 1),  # not the bot, nor the custom event's page
+        "Signup": (1, 0),
+    }
+    assert rows["/pricing"]["rate"] == pytest.approx(100 / 3)
+    assert rows["/pricing"]["previous_rate"] == 100
+    # A page prefix filters the report too.
+    assert from_docs.visits == 1
+    assert {r["goal"].value: r["visits"] for r in from_docs.goals}["/pricing"] == 0
