@@ -140,6 +140,8 @@ class Report(Headline):
     referrer_urls: Table = field(default_factory=list)
     hostnames: Table = field(default_factory=list)
     countries: Table = field(default_factory=list)
+    # Every country's visits, by ISO code ("" for unknown), for the map.
+    country_visits: dict[str, int] = field(default_factory=dict)
     browsers: Table = field(default_factory=list)
     operating_systems: Table = field(default_factory=list)
     device_types: Table = field(default_factory=list)
@@ -235,6 +237,15 @@ class AsyncStatsService:
             return await self._top(self._counts(table, project, period, filters))
 
         counts = await self._campaign_counts(project, period, filters)
+        # Every country, for the map; the table shows the first ones.
+        countries: Table = [
+            dict(row._mapping)
+            for row in await self.session.execute(
+                self._counts("countries", project, period, filters).order_by(
+                    func.count().desc(), "value"
+                )
+            )
+        ]
         return Report(
             **vars(current),
             compare=previous,
@@ -254,7 +265,8 @@ class AsyncStatsService:
             if filters.referrer
             else [],
             hostnames=await top("sites"),
-            countries=await top("countries"),
+            countries=countries[:RESULTS_LIMIT],
+            country_visits={row["value"]: row["count"] for row in countries},
             browsers=await top("browsers"),
             operating_systems=await top("systems"),
             device_types=await top("devices"),

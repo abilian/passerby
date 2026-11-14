@@ -279,3 +279,11 @@
 /* A form in a dropdown menu (custom dates, a filter): ADS pads the menu vertically
    only, for its items' full-width hover. The form takes the items' inset. */
 .ads-menu > form { padding: var(--ads-space-2) var(--ads-space-3); }
+
+/* The countries' map (static/world.svg): the land in a neutral tone, the countries with
+   visits in the card's tone, shaded by the page (`--shade`); borders in the card's colour. */
+.aa-map { display: block; width: 100%; height: auto; margin-bottom: var(--ads-space-3); }
+.aa-map use { stroke: var(--ads-surface); stroke-width: .6; }
+.aa-map__land { fill: var(--ads-line-soft); }
+.aa-map a use { fill: var(--ads-tone-solid); fill-opacity: var(--shade); }
+.aa-map a:hover use { fill-opacity: 1; }

@@ -406,9 +406,18 @@ class Asset:
         return asset(self.path)
 
 
+def _viewbox(svg: Path) -> str:
+    """An SVG's viewBox, as written in it."""
+    found = re.search(r'viewBox="([^"]+)"', svg.read_text())
+    assert found, svg
+    return found.group(1)
+
+
 GLOBALS = {
     "static": STATIC_URL,
     "asset": asset,
+    # The world map's, as scripts/build_world_map.py drew it.
+    "world_viewbox": _viewbox(STATIC_DIR / "world.svg"),
     "stylesheet": Asset("ads/ads.css"),
     "shell_script": Asset("ads/shell.js"),
     "num": num,

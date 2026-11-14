@@ -1119,3 +1119,25 @@ async def test_viewers_cant_add_goals(
 
     assert response.status_code == 404
     assert db_session.scalars(select(Goal)).all() == []
+
+
+async def test_the_countries_map(
+    litestar_app, db_session, owner, owner_cookies
+) -> None:
+    project = make_project(db_session, owner, "*.example.com")
+    add_visit(db_session, project, "a.example.com", "/", country="FR")
+    add_visit(db_session, project, "b.example.com", "/", country="FR")
+    add_visit(db_session, project, "c.example.com", "/", country="DE")
+    add_visit(db_session, project, "d.example.com", "/")  # unknown
+    empty = make_project(db_session, owner, "new.example.org", name="New")
+
+    async with AsyncTestClient(app=litestar_app, cookies=owner_cookies) as client:
+        report = await client.get(f"/projects/{project.id}/?range=7d")
+        nothing = await client.get(f"/projects/{empty.id}/?range=7d")
+
+    # Each country with visits filters the report; the busiest is the darkest.
+    assert '<a href="?range=7d&amp;country=FR" tabindex="-1">' in report.text
+    assert "<title>France: 2 visits</title>" in report.text
+    assert re.search(r'world\.svg\?v=\w+#FR" style="--shade: 1\.0"', report.text)
+    assert "#DE" in report.text
+    assert 'class="aa-map' not in nothing.text

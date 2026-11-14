@@ -91,6 +91,24 @@
 </div>
 {% endmacro %}
 
+{# The countries with visits, shaded by them on a world map (static/world.svg, drawn by
+   reference). A country filters the report; the table below has the same links for
+   keyboards and screen readers, so the map is left out of both. #}
+{% macro world_map(visits) %}
+{% set busiest = (visits.values() | max) if visits else 0 %}
+{% if busiest %}
+<svg class="aa-map ads-tone-info" viewBox="{{ world_viewbox }}" aria-hidden="true">
+  <use class="aa-map__land" href="{{ asset('world.svg') }}#land"></use>
+  {% for code, count in visits.items() if code %}
+  <a href="{{ url_with(country=code) }}" tabindex="-1">
+    <title>{{ country_name(code) }}: {{ num(count) }} visit{{ "s" if count != 1 }}</title>
+    <use href="{{ asset('world.svg') }}#{{ code }}" style="--shade: {{ (0.2 + 0.8 * (count / busiest) ** 0.5) | round(2) }}"></use>
+  </a>
+  {% endfor %}
+</svg>
+{% endif %}
+{% endmacro %}
+
 {# The way to a table's page of details (relative: it works for share links too). #}
 {% macro all_rows(rows, details, title) %}
 {% if details and rows %}<div class="ads-card__foot"><a href="details/{{ details }}/{{ url_with() }}">All {{ title | lower }}</a></div>{% endif %}
@@ -208,7 +226,14 @@
   </div>
   {% endif %}
   {% if not filters.site %}{{ card("Sites", stats.hostnames, "site", details="sites") }}{% endif %}
-  {{ card("Countries", stats.countries, "country", countries=true, details="countries") }}
+  <div class="ads-card">
+    <div class="ads-card__head"><h3 class="ads-card__title">Countries</h3></div>
+    <div class="ads-card__body">
+      {{ world_map(stats.country_visits) }}
+      {{ m.breakdown(stats.countries, "country", countries=true) }}
+    </div>
+    {{ all_rows(stats.countries, "countries", "Countries") }}
+  </div>
   {{ card("Browsers", stats.browsers, "browser", details="browsers") }}
   {{ card("Operating systems", stats.operating_systems, "os", details="systems") }}
   {{ card("Devices", stats.device_types, "device", details="devices") }}

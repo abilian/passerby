@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Import** of Matomo's history from a `mysqldump` file, after Umami's: on each site, it stops where Umami's history, or our tracker's, starts. Imported visits are judged on their browser's name too: the headless browsers Matomo counted are left out.
 - **All time**, next to "90 days": from the day of the first visit, imported ones included.
+- **A map of countries** above the countries table, each shaded by its visits; click one to filter the report. Drawn from Natural Earth's public-domain data and served by the app: no third-party tiles or scripts.
 - **Archiving a site**, from the new **Sites** card of a project's settings: its hits are no longer recorded, its history stays in the reports; **Restore** records them again.
 - **Goals**, in a project's settings: a page, every page under a prefix (`/docs/*`), or an event. The report lists the visits that reached each, the conversion rate and their change from the period before; click one to filter the report by it. The page filter takes prefixes too.
 - **Outbound links and downloads**, counted by the snippet without markup: clicks on links to other sites, and on links to files (PDF, archives, office documents, media), as "Outbound link" and "File download" events with the link's address, less its query string. `data-outbound="off"` on the script tag turns them off.
