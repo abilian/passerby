@@ -228,6 +228,21 @@ async def test_ignored_ip(db_session, ingestor) -> None:
     assert await ingestor.record(hit(), NOW) is Outcome.IGNORED_IP
 
 
+async def test_archived_site(db_session, ingestor) -> None:
+    """An archived site records nothing; the project's other sites do."""
+    project = await make_project(db_session, "*.lab.example.com")
+    db_session.add(
+        Site(project_id=project.id, hostname="old.lab.example.com", archived_at=NOW)
+    )
+    await db_session.flush()
+
+    archived = await ingestor.record(hit("https://old.lab.example.com/"), NOW)
+    other = await ingestor.record(hit("https://a.lab.example.com/", event_id="e2"), NOW)
+
+    assert (archived, other) == (Outcome.INACTIVE, Outcome.RECORDED)
+    assert await count(db_session, Visit) == 1
+
+
 async def test_archived_project(db_session, ingestor) -> None:
     await make_project(db_session, "*.lab.example.com", status=StatusEnum.ARCHIVED)
 

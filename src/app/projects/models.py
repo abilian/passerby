@@ -171,10 +171,12 @@ class HostPattern(UUIDAuditBase):
 
 
 class Site(UUIDAuditBase):
-    """A hostname seen under a project, created on its first hit."""
+    """A hostname seen under a project, created on its first hit. Archived,
+    its hits aren't recorded; its history stays in the project's reports."""
 
     project_id: Mapped[UUID] = mapped_column(ForeignKey("project.id"), index=True)
     hostname: Mapped[str] = mapped_column(String(255), unique=True)
+    archived_at: Mapped[datetime | None] = mapped_column(default=None)
 
 
 class UnclaimedHost(UUIDAuditBase):

@@ -20,10 +20,11 @@ from litestar.exceptions import (
 )
 from litestar.params import Body, FromPath, FromQuery
 from litestar.response import Redirect, Template
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession  # noqa: TC002 - Dishka
 
 from app.accounts.models import User
+from app.db import utcnow
 from app.projects.icons import (
     MAX_ICON_BYTES,
     IconError,
@@ -505,6 +506,38 @@ class ProjectsController(Controller):
         """Record the project's hits again."""
         project.status = StatusEnum.ACTIVE
         return Redirect(path=f"/projects/{project.id}/settings/")
+
+    @post("/{project_id:uuid}/sites/{site_id:uuid}/archive/")
+    @inject
+    async def archive_site(
+        self,
+        site_id: FromPath[UUID],
+        project: FromDishka[Project],
+        db: FromDishka[AsyncSession],
+    ) -> Redirect:
+        """Stop recording a site's hits; its history stays in the reports."""
+        await db.execute(
+            update(Site)
+            .where(Site.id == site_id, Site.project_id == project.id)
+            .values(archived_at=utcnow())
+        )
+        return Redirect(path=f"/projects/{project.id}/settings/#sites")
+
+    @post("/{project_id:uuid}/sites/{site_id:uuid}/restore/")
+    @inject
+    async def restore_site(
+        self,
+        site_id: FromPath[UUID],
+        project: FromDishka[Project],
+        db: FromDishka[AsyncSession],
+    ) -> Redirect:
+        """Record a site's hits again."""
+        await db.execute(
+            update(Site)
+            .where(Site.id == site_id, Site.project_id == project.id)
+            .values(archived_at=None)
+        )
+        return Redirect(path=f"/projects/{project.id}/settings/#sites")
 
     @post("/{project_id:uuid}/delete/")
     @inject

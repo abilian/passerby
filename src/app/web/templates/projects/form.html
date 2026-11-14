@@ -25,13 +25,6 @@
           <textarea class="ads-textarea" id="patterns" name="patterns" rows="3" placeholder="example.com&#10;*.example.com" aria-describedby="patterns-help" required>{{ form.patterns }}</textarea>
           <span class="ads-help" id="patterns-help">One per line. <code>example.com</code> also covers <code>www.example.com</code>; <code>*.example.com</code> covers every subdomain. A matching hostname becomes a site of this project on its first visit.</span>
         </div>
-        {% if project %}
-        <div class="ads-cluster ads-gap-sm">
-          <span class="ads-muted">Sites so far:</span>
-          {% for site in sites %}<span class="ads-chip ads-tip" data-tip="First visit {{ when(site.created_at, user.timezone) }}">{{ site.hostname }}</span>
-          {% else %}<span class="ads-muted">none yet: no hit has matched these hostnames.</span>{% endfor %}
-        </div>
-        {% endif %}
       </div>
     </div>
 
@@ -75,6 +68,25 @@
       </div>
     </div>
   </form>
+  {% if project %}
+  {# Sites: the hostnames the patterns caught; an archived one records no more hits. #}
+  <div class="ads-card" id="sites">
+    <div class="ads-card__head"><h3 class="ads-card__title">Sites</h3></div>
+    <div class="ads-card__body ads-stack ads-gap-sm">
+      <p class="ads-muted">The hostnames these patterns have caught. Archive one to stop recording its hits, as for a test or retired site: its history stays in the reports.</p>
+      {% for site in sites %}
+      <div class="ads-spread">
+        <span>{{ site.hostname }} <span class="ads-muted">first visit {{ when(site.created_at, user.timezone) }}{% if site.archived_at %}, archived {{ when(site.archived_at, user.timezone) }}{% endif %}</span></span>
+        <form method="post" action="/projects/{{ project.id }}/sites/{{ site.id }}/{{ 'restore' if site.archived_at else 'archive' }}/">
+          <button class="ads-btn ads-btn--ghost ads-btn--sm" aria-label="{{ 'Restore' if site.archived_at else 'Archive' }} {{ site.hostname }}">{{ "Restore" if site.archived_at else "Archive" }}</button>
+        </form>
+      </div>
+      {% else %}
+      <p class="ads-muted">None yet: no hit has matched these hostnames.</p>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
 
   <aside class="ads-stack">
     {% if project %}

@@ -796,6 +796,40 @@ async def test_archive_then_restore(
     assert 'data-nav-group="Archived"' not in restored.text
 
 
+async def test_archive_then_restore_a_site(
+    litestar_app, db_session, owner, owner_cookies
+) -> None:
+    project = make_project(db_session, owner, "*.example.com")
+    add_visit(db_session, project, "old.example.com", "/")
+    site = db_session.scalar(select(Site).where(Site.hostname == "old.example.com"))
+    stranger = User(username="s", email="s@example.com", password_hash="x")
+    db_session.add(stranger)
+    db_session.commit()
+    theirs = make_project(db_session, stranger, "*.example.org")
+    settings = f"/projects/{project.id}/settings/"
+
+    async with AsyncTestClient(app=litestar_app, cookies=owner_cookies) as client:
+        archived = await client.post(
+            f"/projects/{project.id}/sites/{site.id}/archive/", follow_redirects=False
+        )
+        page = await client.get(settings)
+        report = await client.get(f"/projects/{project.id}/?range=7d")
+        db_session.refresh(site)
+        archived_at = site.archived_at
+        not_theirs = await client.post(
+            f"/projects/{theirs.id}/sites/{site.id}/restore/"
+        )
+        await client.post(f"/projects/{project.id}/sites/{site.id}/restore/")
+        db_session.refresh(site)
+
+    assert archived.headers["location"] == settings + "#sites"
+    assert archived_at is not None
+    assert 'aria-label="Restore old.example.com"' in page.text
+    assert ">old.example.com<" in report.text  # its history stays
+    assert not_theirs.status_code == 404
+    assert site.archived_at is None
+
+
 async def test_archive_only_ones_own_project(
     litestar_app, db_session, owner_cookies
 ) -> None:
@@ -888,11 +922,14 @@ async def test_settings_list_the_sites_so_far(
         )
         nothing = await client.get(f"/projects/{empty.id}/settings/")
 
+    # By hostname, each with a button to archive it.
     assert re.search(
-        r">a\.example\.com</span>\s*<span[^>]*>b\.example\.com<", settings.text
+        r'aria-label="Archive a\.example\.com".*aria-label="Archive b\.example\.com"',
+        settings.text,
+        re.DOTALL,
     )
     assert "b.example.com" in refused.text  # the form again, sites included
-    assert "none yet" in nothing.text
+    assert "None yet" in nothing.text
 
 
 async def test_the_campaigns_tab(

@@ -192,7 +192,10 @@ class Ingestor:
         admitted = await self._admit(hit, hostname, now)
         if isinstance(admitted, Outcome):
             return admitted
-        await self._store(admitted, hit, url, hostname, now)
+        site = await get_site(self.db, admitted, hostname)
+        if site.archived_at is not None:
+            return Outcome.INACTIVE
+        await self._store(admitted, site, hit, url, now)
         return Outcome.RECORDED
 
     async def _admit(self, hit: Hit, hostname: str, now: datetime) -> Project | Outcome:
@@ -214,18 +217,17 @@ class Ingestor:
     async def _store(
         self,
         project: Project,
+        site: Site,
         hit: Hit,
         url: SplitResult,
-        hostname: str,
         now: datetime,
     ) -> None:
-        site = await get_site(self.db, project, hostname)
         salt = await self._get_salt(now)
         visitor_hash = hash_visitor(salt, project, str(hit.ip or ""), hit.user_agent)
 
         visit = await self._find_visit(project, visitor_hash, now)
         is_new_visit = visit is None
-        referrer, external = kept_referrer(hit.referrer, hostname)
+        referrer, external = kept_referrer(hit.referrer, site.hostname)
         if visit is None:
             rules = await instance_rules(self.db)
             visit = self._new_visit(project, visitor_hash, hit, external, now, rules)
