@@ -868,6 +868,8 @@ async def test_settings_show_the_opt_out_switch(
         in page.text
     )
     assert page.text.count("Opt-out switch not seen yet") == 1  # the shop
+    # The consent exemption's check names the site without it.
+    assert "Not seen on shop.example.com" in page.text
 
 
 @pytest.mark.parametrize(

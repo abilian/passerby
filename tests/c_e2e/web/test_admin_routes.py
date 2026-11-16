@@ -142,7 +142,13 @@ async def test_instance_health(litestar_app, admin_cookies) -> None:
         response = await client.get("/admin/health/")
 
     assert response.status_code == 200
-    for name in ("Collection", "GeoIP countries", "Daily salts", "Database schema"):
+    for name in (
+        "Collection",
+        "GeoIP countries",
+        "Daily salts",
+        "Database schema",
+        "Consent exemption",
+    ):
         assert name in response.text
     assert 'href="/admin/health/"' in response.text  # in the menu
 

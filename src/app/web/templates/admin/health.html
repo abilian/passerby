@@ -8,18 +8,7 @@
 <div class="ads-with-aside">
   <div class="ads-card">
     <div class="ads-card__head"><h2 class="ads-card__title">Checks</h2></div>
-    <ul class="ads-list aa-rows aa-issues">
-      {% for check in checks %}
-      <li>
-        <span class="ads-status {{ tones[check.tone] }}"><span class="ads-status__dot"></span>{{ check.name }}</span>
-        <div>
-          <div><strong>{{ check.summary }}</strong></div>
-          {% if check.detail %}<div class="ads-muted">{{ check.detail }}</div>{% endif %}
-        </div>
-        <span></span>
-      </li>
-      {% endfor %}
-    </ul>
+    {{ m.checks(checks) }}
   </div>
   <aside class="ads-card">
     <div class="ads-card__head"><h2 class="ads-card__title">This instance</h2></div>

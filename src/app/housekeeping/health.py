@@ -20,7 +20,7 @@ from app.filtering.rules import (
     instance_rules,
 )
 from app.housekeeping.retention import UNCLAIMED_HOST_RETENTION
-from app.projects.models import Project, UnclaimedHost
+from app.projects.models import Project, Site, StatusEnum, UnclaimedHost
 from app.text import num, when
 from app.tracking.models import DailySalt, Event, Visit
 
@@ -40,6 +40,9 @@ GEOIP_STALE = timedelta(days=45)
 QUIET = timedelta(days=1)
 # Housekeeping runs with the day's first hit; this much slack before worrying.
 HOUSEKEEPING_SLACK = timedelta(days=2)
+# The CNIL's 25 months, in days: the longest a consent-exempt project keeps
+# its visits.
+EXEMPT_RETENTION_DAYS = 760
 
 
 @dataclass(frozen=True)
@@ -165,6 +168,93 @@ def rules_check(rules: InstanceRules) -> Check:
     )
 
 
+def exemption_checks(project: Project, sites: list[Site]) -> list[Check]:
+    """Whether a project meets the conditions of the CNIL's exemption from
+    consent that its settings decide: what each asks, and what is missing.
+    Informative: nothing is blocked."""
+    exempt = Check("Consent-exempt mode", "success", "On")
+    if not project.consent_exempt:
+        exempt = Check(
+            "Consent-exempt mode",
+            "warning",
+            "Off",
+            "Campaigns, full referrers, the visit log and figures about a few "
+            "visits are outside the exemption. Turn it on under Privacy.",
+        )
+
+    live = [site for site in sites if site.archived_at is None]
+    unseen = [site.hostname for site in live if site.optout_seen_at is None]
+    optout = Check("Opt-out switch", "success", "Seen on every site")
+    if not live:
+        optout = Check("Opt-out switch", "neutral", "No site yet")
+    elif unseen:
+        optout = Check(
+            "Opt-out switch",
+            "warning",
+            f"Not seen on {', '.join(unseen)}",
+            "Visitors must be able to object: paste the privacy notice, which "
+            "holds the switch, into each site's privacy page.",
+        )
+
+    days = project.retention_days
+    retention = Check("Retention", "success", f"Visits kept {days} days")
+    if days is None or days > EXEMPT_RETENTION_DAYS:
+        retention = Check(
+            "Retention",
+            "warning",
+            "Visits kept forever" if days is None else f"Visits kept {days} days",
+            f"The CNIL asks for 25 months at most: keep visits for "
+            f"{EXEMPT_RETENTION_DAYS} days or less.",
+        )
+
+    signals = Check("Do Not Track and GPC", "success", "Respected")
+    if not project.respect_dnt:
+        signals = Check(
+            "Do Not Track and GPC",
+            "warning",
+            "Ignored",
+            "Visitors whose browser can't keep the opt-out rely on them.",
+        )
+    return [exempt, optout, retention, signals]
+
+
+async def exemption_check(db: AsyncSession) -> Check:
+    """The active projects that meet every condition of the exemption
+    their settings decide (exemption_checks), and those that don't."""
+    projects = list(
+        await db.scalars(
+            select(Project)
+            .where(Project.status == StatusEnum.ACTIVE)
+            .order_by(Project.name)
+        )
+    )
+    sites = list(await db.scalars(select(Site)))
+    lacking = [
+        project.name
+        for project in projects
+        if any(
+            check.tone == "warning"
+            for check in exemption_checks(
+                project, [s for s in sites if s.project_id == project.id]
+            )
+        )
+    ]
+    name = "Consent exemption"
+    if not projects:
+        return Check(name, "neutral", "No active project")
+    met = len(projects) - len(lacking)
+    summary = f"{num(met)} of {num(len(projects))} projects meet its conditions"
+    if lacking:
+        return Check(
+            name,
+            "warning",
+            summary,
+            "Not yet: " + ", ".join(lacking) + ". Each project's settings say "
+            "what is missing.",
+        )
+    return Check(name, "success", summary)
+
+
 async def instance_checks(
     db: AsyncSession, settings: Settings, geoip: GeoIP, now: datetime
 ) -> list[Check]:
@@ -198,6 +288,7 @@ async def instance_checks(
             "" if current else "Run alembic upgrade head (Hop3 does on release).",
         ),
         rules_check(await instance_rules(db)),
+        await exemption_check(db),
     ]
 
 

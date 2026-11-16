@@ -65,3 +65,19 @@
   {% if href %}<div><a class="ads-btn ads-btn--primary" href="{{ href }}">{{ action }}</a></div>{% endif %}
 </div></div>
 {% endmacro %}
+
+{# Checks (housekeeping.health.Check): each one's state, what it found and what to do. #}
+{% macro checks(checks) %}
+<ul class="ads-list aa-rows aa-issues">
+  {% for check in checks %}
+  <li>
+    <span class="ads-status {{ tones[check.tone] }}"><span class="ads-status__dot"></span>{{ check.name }}</span>
+    <div>
+      <div><strong>{{ check.summary }}</strong></div>
+      {% if check.detail %}<div class="ads-muted">{{ check.detail }}</div>{% endif %}
+    </div>
+    <span></span>
+  </li>
+  {% endfor %}
+</ul>
+{% endmacro %}

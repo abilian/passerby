@@ -97,6 +97,14 @@
         {% endfor %}
       </div>
     </div>
+    {# The conditions of the consent exemption that the settings decide (housekeeping.health). #}
+    <div class="ads-card" id="exemption">
+      <div class="ads-card__head"><div>
+        <h2 class="ads-card__title">Without a consent banner</h2>
+        <p class="ads-card__subtitle">What the CNIL's exemption from consent asks of this project's settings. From the saved settings; nothing is blocked.</p>
+      </div></div>
+      {{ m.checks(exemption) }}
+    </div>
     {# The privacy notice: from the saved settings, not the form's. #}
     {% from "projects/_privacy_notice.html" import notice_en, notice_fr %}
     <div class="ads-card" id="privacy-notice">

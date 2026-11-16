@@ -25,6 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession  # noqa: TC002 - Dishka
 
 from app.accounts.models import User
 from app.db import utcnow
+from app.housekeeping.health import exemption_checks
 from app.projects.icons import (
     MAX_ICON_BYTES,
     IconError,
@@ -160,12 +161,14 @@ async def settings_page(
 ) -> Template:
     """The project's settings, with the form as given, and what went wrong
     or was refused (`error`, `icon_error`, `viewer_error`, `goal_error`)."""
+    sites = await project_sites(db, project)
     context = {
         "user": user,
         "sidebar": sidebar,
         "project": project,
         "form": form,
-        "sites": await project_sites(db, project),
+        "sites": sites,
+        "exemption": exemption_checks(project, sites),
         "share_links": await share_links(db, project),
         "viewers": await project_viewers(db, project),
         "goals": list(
