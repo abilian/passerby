@@ -11,12 +11,13 @@ before-run = "alembic upgrade head"
 start = "uvicorn asgi:app --host 0.0.0.0 --port $PORT --workers 2"
 
 [run.workers]
-# DB-IP's country and network databases: downloaded when it starts, then
-# checked daily and downloaded again weekly (DB-IP publishes monthly). The
-# web app reloads them when they change. Until the first download is done,
-# a few seconds, visits get no country or network; a failed download (db-ip.com
-# down) leaves the databases in place and is retried the next day.
-geoip = "abilian-analytics geoip keep-updated"
+# The background jobs, each at its interval. Among them, DB-IP's country and
+# network databases: downloaded when it starts, then checked daily and
+# downloaded again weekly (DB-IP publishes monthly). The web app reloads them
+# when they change. Until the first download is done, a few seconds, visits
+# get no country or network; a failed download (db-ip.com down) leaves the
+# databases in place and is retried the next day.
+worker = "abilian-analytics worker"
 
 # Where the worker keeps the databases (GEOIP_DIR, by default data/geoip):
 # kept across deploys, so a deploy doesn't start without them.

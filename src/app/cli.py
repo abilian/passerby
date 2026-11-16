@@ -32,6 +32,7 @@ from app.tracking.geoip import (
     needs_update,
     update_database,
 )
+from app.worker import Job, work
 
 if TYPE_CHECKING:
     from collections import Counter
@@ -326,6 +327,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     keep.set_defaults(handler=geoip_keep_updated, database=False)
 
+    worker = commands.add_parser(
+        "worker", help="run the background jobs, forever (GeoIP updates, …)"
+    )
+    worker.set_defaults(handler=run_worker, database=False)
+
     return parser
 
 
@@ -358,16 +364,26 @@ KEEP_UPDATED_CHECK = timedelta(days=1)
 KEEP_UPDATED_MAX_AGE = timedelta(days=7)
 
 
+async def keep_geoip_updated() -> None:
+    await update_geoip(KEEP_UPDATED_MAX_AGE)
+
+
+# A failed download (db-ip.com down) is retried the next day; the databases
+# in place keep serving meanwhile.
+GEOIP_JOB = Job("geoip", KEEP_UPDATED_CHECK, keep_geoip_updated)
+# What `abilian-analytics worker` runs.
+JOBS = [GEOIP_JOB]
+
+
 async def geoip_keep_updated(args: argparse.Namespace) -> None:
-    """Never returns: a failure (db-ip.com down) is reported, and retried
-    the next day; the databases in place keep serving meanwhile."""
-    while True:
-        try:
-            await update_geoip(KEEP_UPDATED_MAX_AGE)
-        except CommandError as e:
-            print(f"error: {e}", file=sys.stderr)
-        sys.stdout.flush()
-        await asyncio.sleep(KEEP_UPDATED_CHECK.total_seconds())
+    """Never returns: the GeoIP job alone, for an instance that wants no
+    other."""
+    await work([GEOIP_JOB])
+
+
+async def run_worker(args: argparse.Namespace) -> None:
+    """Never returns: every job, each at its interval."""
+    await work(JOBS)
 
 
 async def run(args: argparse.Namespace) -> None:

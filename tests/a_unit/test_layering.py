@@ -18,6 +18,7 @@ LAYERS = [
     ["app.sharing", "app.filtering"],
     ["app.tracking"],
     ["app.reporting", "app.imports", "app.housekeeping"],
+    ["app.worker"],
     ["app.web", "app.cli"],
 ]
 
