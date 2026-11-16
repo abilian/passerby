@@ -900,7 +900,7 @@ async def test_errors_are_pages_for_browsers(
         for_the_api = await client.get(f"/projects/{uuid4()}/")
 
     assert missing.status_code == theirs_page.status_code == 404
-    assert '<h2 class="ads-card__title">Not found</h2>' in missing.text
+    assert '<h1 class="ads-card__title">Not found</h1>' in missing.text
     assert forbidden.status_code == 403
     assert "Not allowed" in forbidden.text
     assert for_the_api.json()["status_code"] == 404

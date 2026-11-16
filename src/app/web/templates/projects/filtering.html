@@ -37,7 +37,7 @@
 {# Full width: its length depends on the rules, so it has no neighbour to keep level with. #}
 <div class="ads-card">
   <div class="ads-card__head ads-spread">
-    <h3 class="ads-card__title">Why visits were left out</h3>
+    <h2 class="ads-card__title">Why visits were left out</h2>
     {# The rules change (lists of networks, of spammers, blocked countries): this
        applies today's to visits already recorded. #}
     <form method="post" action="/projects/{{ project.id }}/filtering/reapply/">
@@ -108,7 +108,7 @@
 {% endmacro %}
 <div class="ads-card">
   <div class="ads-card__head"><div>
-    <h3 class="ads-card__title">Networks</h3>
+    <h2 class="ads-card__title">Networks</h2>
     <p class="ads-card__subtitle">Bots often run from hosting providers. Leave out a counted one that isn't on the shipped list; names that suggest hosting are marked.</p>
   </div></div>
   <div class="aa-halves">
@@ -119,7 +119,7 @@
 
 <div class="ads-card">
   <div class="ads-card__head"><div>
-    <h3 class="ads-card__title">Referrers</h3>
+    <h2 class="ads-card__title">Referrers</h2>
     <p class="ads-card__subtitle">Spam sites send fake visits to get their address into reports. {{ "Mark one the shipped list misses as spam: it is left out of every project's reports." if user.is_superuser else "An administrator can add one the shipped list misses to the spam list." }}</p>
   </div></div>
   <div class="ads-table-scroll">
@@ -156,7 +156,7 @@
 </div>
 
 <div class="ads-card">
-  <div class="ads-card__head"><h3 class="ads-card__title">Recently left out</h3></div>
+  <div class="ads-card__head"><h2 class="ads-card__title">Recently left out</h2></div>
   {% if report.sample %}
   <div class="ads-table-scroll">
     <table class="ads-table ads-table--nowrap ads-table--vcenter">

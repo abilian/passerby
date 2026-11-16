@@ -59,8 +59,10 @@
   <aside class="ads-sidebar" id="ads-sidebar">
     <div class="ads-sidebar__inner">
       {% block brand %}
-      <h1 class="ads-brand"><a href="{% block brand_href %}/{% endblock %}">
-        {% block brand_mark %}{% endblock %}<span>{% block brand_name %}{% endblock %}</span></a></h1>
+      {# A link, not a heading: the page's one <h1> is its title, and a screen reader that
+         lists headings should not open every page on the application's name. #}
+      <div class="ads-brand"><a href="{% block brand_href %}/{% endblock %}">
+        {% block brand_mark %}{% endblock %}<span>{% block brand_name %}{% endblock %}</span></a></div>
       {% endblock %}
       {% block nav %}
       {{ ads_nav.menu(nav | default([]), current | default(''), layout_class | default('')) }}
@@ -88,7 +90,8 @@
     <div class="ads-page-header"><div class="ads-container {{ container_class | default('') }} ads-spread">
       <div>
         <div class="ads-pretitle">{% block pretitle %}{% endblock %}</div>
-        <h2 class="ads-page-title">{% block heading %}{% endblock %}</h2>
+        {% set page_heading = self.heading() %}
+        {% if page_heading | trim %}<h1 class="ads-page-title">{{ page_heading }}</h1>{% endif %}
       </div>
       <div class="ads-cluster ads-gap-sm">{% block actions %}{% endblock %}</div>
     </div></div>

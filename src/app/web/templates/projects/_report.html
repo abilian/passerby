@@ -85,7 +85,7 @@
 
 {% macro card(title, rows, key="", empty="Unknown", countries=false, details="") %}
 <div class="ads-card">
-  <div class="ads-card__head"><h3 class="ads-card__title">{{ title }}</h3></div>
+  <div class="ads-card__head"><h2 class="ads-card__title">{{ title }}</h2></div>
   <div class="ads-card__body">{{ m.breakdown(rows, key, empty, countries) }}</div>
   {{ all_rows(rows, details, title) }}
 </div>
@@ -119,7 +119,7 @@
 {% if stats.goals %}
 <div class="ads-card">
   <div class="ads-card__head"><div>
-    <h3 class="ads-card__title">Goals</h3>
+    <h2 class="ads-card__title">Goals</h2>
     <p class="ads-card__subtitle">The visits counted above that reached each goal. Conversion: their share of all these visits.</p>
   </div></div>
   <div class="ads-table-scroll">
@@ -146,7 +146,7 @@
    visits that sent the event, and shows its properties. #}
 <div class="ads-card">
   <div class="ads-card__head"><div>
-    <h3 class="ads-card__title">Events</h3>
+    <h2 class="ads-card__title">Events</h2>
     {% if stats.events %}<p class="ads-card__subtitle">Sent during the visits counted above. Conversion: the share of these visits that sent the event.</p>{% endif %}
   </div></div>
   {% if stats.events %}
@@ -227,7 +227,7 @@
   {% endif %}
   {% if not filters.site %}{{ card("Sites", stats.hostnames, "site", details="sites") }}{% endif %}
   <div class="ads-card">
-    <div class="ads-card__head"><h3 class="ads-card__title">Countries</h3></div>
+    <div class="ads-card__head"><h2 class="ads-card__title">Countries</h2></div>
     <div class="ads-card__body">
       {{ world_map(stats.country_visits) }}
       {{ m.breakdown(stats.countries, "country", countries=true) }}

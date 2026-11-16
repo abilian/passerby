@@ -14,7 +14,7 @@
 <div class="ads-with-aside">
   <form id="settings" class="ads-stack" method="post" action="{{ ('/projects/' ~ project.id ~ '/settings/') if project else '/projects/create/' }}">
     <div class="ads-card">
-      <div class="ads-card__head"><h3 class="ads-card__title">Project</h3></div>
+      <div class="ads-card__head"><h2 class="ads-card__title">Project</h2></div>
       <div class="ads-card__body ads-stack">
         <div class="ads-field">
           <label class="ads-label ads-label--required" for="name">Name</label>
@@ -29,7 +29,7 @@
     </div>
 
     <div class="ads-card">
-      <div class="ads-card__head"><h3 class="ads-card__title">Privacy</h3></div>
+      <div class="ads-card__head"><h2 class="ads-card__title">Privacy</h2></div>
       <div class="ads-card__body ads-stack">
         <label class="ads-switch">
           <input type="checkbox" name="respect_dnt"{{ " checked" if form.respect_dnt }}>
@@ -46,7 +46,7 @@
 
     <div class="ads-card">
       <div class="ads-card__head"><div>
-        <h3 class="ads-card__title">Filtering and retention</h3>
+        <h2 class="ads-card__title">Filtering and retention</h2>
         <p class="ads-card__subtitle">Bots, automated browsers, hosting networks and referrer spam are always left out of the reports.</p>
       </div></div>
       <div class="ads-card__body ads-stack">
@@ -71,7 +71,7 @@
   {% if project %}
   {# Sites: the hostnames the patterns caught; an archived one records no more hits. #}
   <div class="ads-card" id="sites">
-    <div class="ads-card__head"><h3 class="ads-card__title">Sites</h3></div>
+    <div class="ads-card__head"><h2 class="ads-card__title">Sites</h2></div>
     <div class="ads-card__body ads-stack ads-gap-sm">
       <p class="ads-muted">The hostnames these patterns have caught. Archive one to stop recording its hits, as for a test or retired site: its history stays in the reports.</p>
       {% for site in sites %}
@@ -92,7 +92,7 @@
     {% if project %}
     {# Its own forms: an upload can't sit inside the settings form. #}
     <div class="ads-card">
-      <div class="ads-card__head"><h3 class="ads-card__title">Icon</h3></div>
+      <div class="ads-card__head"><h2 class="ads-card__title">Icon</h2></div>
       <div class="ads-card__body ads-stack ads-gap-sm">
         {% if icon_error %}<div class="ads-alert ads-tone-danger" role="alert"><div class="ads-alert__desc">{{ icon_error }}</div></div>{% endif %}
         <div class="aa-with-icon aa-with-icon--center">
@@ -111,7 +111,7 @@
     </div>
     {% endif %}
     <div class="ads-card">
-      <div class="ads-card__head"><h3 class="ads-card__title">Tracking code</h3></div>
+      <div class="ads-card__head"><h2 class="ads-card__title">Tracking code</h2></div>
       <div class="ads-card__body ads-stack ads-gap-sm">
         <p class="ads-muted">The same snippet for every site of every project. Hits count for a project when the page's hostname matches one of its hostnames.</p>
         <input class="ads-input" readonly aria-label="Tracking code" onfocus="this.select()" value='<script defer src="{{ request.base_url }}t.js"></script>'>
@@ -120,7 +120,7 @@
     {% if project %}
     {# Goals: what the report counts as a success. #}
     <div class="ads-card" id="goals">
-      <div class="ads-card__head"><h3 class="ads-card__title">Goals</h3></div>
+      <div class="ads-card__head"><h2 class="ads-card__title">Goals</h2></div>
       <div class="ads-card__body ads-stack ads-gap-sm">
         <p class="ads-muted">The report counts the visits that reached each goal: saw a page, or sent an event. A page ending with <code>*</code> covers every page under it, as <code>/docs/*</code>.</p>
         {% if goal_error %}<div class="ads-alert ads-tone-danger" role="alert"><div class="ads-alert__desc">{{ goal_error }}</div></div>{% endif %}
@@ -144,7 +144,7 @@
     </div>
     {# Viewers: people with an account who may read the report, and nothing else. #}
     <div class="ads-card" id="access">
-      <div class="ads-card__head"><h3 class="ads-card__title">People with access</h3></div>
+      <div class="ads-card__head"><h2 class="ads-card__title">People with access</h2></div>
       <div class="ads-card__body ads-stack ads-gap-sm">
         <p class="ads-muted">They see this project's report when they sign in, read-only, as with a share link.</p>
         {% if viewer_error %}<div class="ads-alert ads-tone-danger" role="alert"><div class="ads-alert__desc">{{ viewer_error }}</div></div>{% endif %}
@@ -164,7 +164,7 @@
     </div>
     {# Share links: the report, read-only, for people without an account. #}
     <div class="ads-card" id="sharing">
-      <div class="ads-card__head"><h3 class="ads-card__title">Share links</h3></div>
+      <div class="ads-card__head"><h2 class="ads-card__title">Share links</h2></div>
       <div class="ads-card__body ads-stack ads-gap-sm">
         <p class="ads-muted">Anyone with a link sees this project's report, read-only: figures and breakdowns, not the visit log or the settings. Revoke a link to close it.</p>
         {% for link in share_links %}
@@ -186,7 +186,7 @@
       </div>
     </div>
     <div class="ads-card ads-card--status ads-tone-danger">
-      <div class="ads-card__head"><h3 class="ads-card__title">Danger zone</h3></div>
+      <div class="ads-card__head"><h2 class="ads-card__title">Danger zone</h2></div>
       <div class="ads-card__body ads-stack ads-gap-sm">
         {% if project.is_active %}
         <p class="ads-muted">Archiving stops recording and keeps the data. Deleting removes the project, its sites, visits and events for good.</p>

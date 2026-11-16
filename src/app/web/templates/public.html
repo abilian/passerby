@@ -14,7 +14,8 @@
 <body>
 <main class="ads-centered" id="content">
   <div class="ads-centered__inner ads-stack">
-    <h1 class="ads-center"><img src="{{ static }}/abilian-logo.png" alt="Abilian" width="240"><br><span class="aa-brandname">Analytics</span></h1>
+    {#- The page's title is its h1; the home page, which has none, makes the brand its h1. #}
+    {% block brand %}<div class="ads-center"><img src="{{ static }}/abilian-logo.png" alt="Abilian" width="240"><br><span class="aa-brandname">Analytics</span></div>{% endblock %}
     {% block body %}{% endblock %}
     <p class="ads-muted ads-center">Privacy-friendly, cookie-free web analytics.</p>
   </div>

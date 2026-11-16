@@ -92,7 +92,7 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "abilian-devtools", specifier = ">=0.5.13,<1.0.0" },
-    { name = "abilian-ds", specifier = ">=0.1.1" },
+    { name = "abilian-ds", specifier = "==0.2.0" },
     { name = "devtools", specifier = ">=0.12.2,<1.0.0" },
     { name = "faker", specifier = ">=40,<41" },
     { name = "httpx", specifier = ">=0.28.1" },
@@ -140,11 +140,11 @@ wheels = [
 
 [[package]]
 name = "abilian-ds"
-version = "0.1.1"
+version = "0.2.0"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/36/d5/4f70ada80cc5009cba8622170c5dcace11a1e11d51bc9f3400e5c2956ccb/abilian_ds-0.1.1.tar.gz", hash = "sha256:6fd61ad3aab87d40340a15bd640c4ed068b00b814f501a673e6f668770902951", size = 92145, upload-time = "2026-11-12T06:25:58.69Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/b8/b5/2803d8c9713397afe056a7bc7c54831ad315a704876cfd4f935fef654a93/abilian_ds-0.2.0.tar.gz", hash = "sha256:ad3a55c2c80e61325e208660f0df0e5047ae42071c3ea7e6d8d0e96e243c789a", size = 97080, upload-time = "2026-11-16T10:36:00.401Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/04/1a/933aa5c6473746d3944b4129ba00affd29d30ca6580e45ed9eccf0aec9f3/abilian_ds-0.1.1-py3-none-any.whl", hash = "sha256:a399ca7e947ed33d0686d58b193ff7a5af6eb5394686c0dd0d6e8859a356e199", size = 100288, upload-time = "2026-11-12T06:25:57.299Z" },
+    { url = "https://files.pythonhosted.org/packages/d2/6b/2d7bac1c3040195b9cc135961b4b72282a60b713096212c2e3973a4e27c1/abilian_ds-0.2.0-py3-none-any.whl", hash = "sha256:2f755585322f6e8d8e29efd934b075c775ed8941f9dd7aa3879c64a16e2b161d", size = 103482, upload-time = "2026-11-16T10:35:59.169Z" },
 ]
 
 [[package]]

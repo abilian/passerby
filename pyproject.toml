@@ -57,7 +57,7 @@ dev = [
     "nox>=2026.2.9",
     "pre-commit>=4.5.1",
     "httpx>=0.28.1",
-    "abilian-ds>=0.1.1",
+    "abilian-ds==0.2.0",
     "zuban>=0.10.2",
     "zensical>=0.1.1",
 ]

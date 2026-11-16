@@ -89,6 +89,10 @@
    * is compact, and every padding, gap and margin in the system follows. */
   --ads-space-scale: 1;
   --ads-space-unit: 0.25rem;
+  /* The padding above and below every row (table cells, list rows, tree nodes, accordion
+   * summaries) on top of the space scale, so a reader can pick a density without the
+   * rest of the page moving. 1 is Tabler's; each component keeps its own proportion. */
+  --ads-row-scale: 1;
 
   /* ---- type -------------------------------------------------------------
    * One knob: the body size. Every other step is a fixed multiple of it, so
@@ -158,8 +162,8 @@
 
   /* ---- roles: what a colour is FOR, in both themes at once -------------- */
   --ads-page:     light-dark(
-      color-mix(in oklab, var(--ads-n-0), var(--ads-n-100) calc(var(--ads-page-contrast) * 100%)),
-      color-mix(in oklab, var(--ads-n-900), var(--ads-n-950) calc(var(--ads-page-contrast) * 100%)));
+      color-mix(in oklab, var(--ads-n-0), var(--ads-n-100) calc(min(var(--ads-page-contrast), 1) * 100%)),
+      color-mix(in oklab, var(--ads-n-900), var(--ads-n-950) calc(min(var(--ads-page-contrast), 1) * 100%)));
   --ads-surface:  light-dark(var(--ads-n-0),   var(--ads-n-900));
   --ads-raised:   light-dark(var(--ads-n-0),   var(--ads-n-800));
   --ads-sunken:   light-dark(var(--ads-n-50),  var(--ads-n-950));
@@ -177,8 +181,12 @@
    * 3.07 on a dark raised one). Dark takes it outright, as the inks do. Light takes it
    * through `--ads-contrast`, because Tabler's input border is n-200 and 0 is the
    * reference. */
+  /* A share past 100% (or under 0%) is clamped by Chromium and by Firefox from 155, but
+   * Firefox 153 drew the colour at half opacity, so every text in `--ads-ink` went grey at
+   * `--ads-contrast: 1.5`. Each share that the knobs can push out of range is clamped here:
+   * above 1 these mixes stay at their darker end in every engine. */
   --ads-line-input: light-dark(
-      color-mix(in oklab, var(--ads-n-200), var(--ads-n-500) calc(var(--ads-contrast) * 100%)),
+      color-mix(in oklab, var(--ads-n-200), var(--ads-n-500) calc(min(var(--ads-contrast), 1) * 100%)),
       var(--ads-n-500));
   /* a card's edge is the ink at low opacity, so it sits on any surface; 12% is Tabler's,
      which `--ads-contrast` firms to 18% */
@@ -187,7 +195,7 @@
   /* Body text is gray-700 in Tabler, which softens it and lets headings hold the contrast.
    * `--ads-contrast` takes it to n-800. */
   --ads-ink:       light-dark(
-      color-mix(in oklab, var(--ads-n-700), var(--ads-n-800) calc(var(--ads-contrast) * 100%)),
+      color-mix(in oklab, var(--ads-n-700), var(--ads-n-800) calc(min(var(--ads-contrast), 1) * 100%)),
       var(--ads-n-100));
   --ads-ink-strong: light-dark(var(--ads-n-900), var(--ads-n-0));
   /* Muted text sits at 4.39:1 on the page's own ground — close, and under. It needs far
@@ -204,7 +212,7 @@
   --ads-brand-active: color-mix(in oklab, var(--ads-brand) 76%, black);
   --ads-brand-ink:   light-dark(
       color-mix(in oklab, var(--ads-brand), black calc(var(--ads-contrast) * 25%)),
-      color-mix(in oklab, var(--ads-brand) calc(55% - var(--ads-contrast) * 20%), white));
+      color-mix(in oklab, var(--ads-brand) max(55% - var(--ads-contrast) * 20%, 0%), white));
   --ads-brand-wash:   color-mix(in srgb, var(--ads-brand) 8%, transparent);
   --ads-brand-edge:   color-mix(in oklab, var(--ads-brand) 30%, transparent);
   --ads-ring:         color-mix(in oklab, var(--ads-brand) 35%, transparent);
@@ -411,6 +419,14 @@ code, pre { font-family: var(--ads-font-mono); font-size: var(--ads-text-sm); }
 /* the ink variant, not the knob: a brand chosen to read on white is below the
  * contrast floor on a dark surface, and a link is the commonest text there is */
 a { color: var(--ads-brand-ink); }
+/* A link that is a name rather than part of a sentence (a row's title in a table, a card's
+ * title, the page header's breadcrumbs or actions) is told apart by being alone in its
+ * place, as a whole list row is (content.css). Underlined, a dense page read as noise
+ * (SourceLab). In running text, help, alerts and everything else, a link keeps its
+ * underline, because colour alone does not set it apart from the words beside it
+ * (WCAG 1.4.1). */
+:is(.ads-table :is(td, th), .ads-card__head, .ads-page-header) a:not(.ads-btn) { text-decoration: none; }
+:is(.ads-table :is(td, th), .ads-card__head, .ads-page-header) a:not(.ads-btn):hover { text-decoration: underline; }
 
 /* One focus treatment for everything, so it cannot be forgotten per component. */
 :focus-visible {
@@ -456,12 +472,33 @@ a { color: var(--ads-brand-ink); }
   a[href^="http"]::after { content: " (" attr(href) ")"; font-size: var(--ads-text-xs); }
 }
 
-/* Every inline icon in the system. One declaration, and it is not decorative: an `<svg>`
- * is a flex item like any other, `min-width: auto` resolves to zero for a replaced
- * element with an intrinsic ratio, and a button in a narrow table cell therefore squashed
- * its icon to nothing — an 18px-wide "Actions" control with nothing visible inside it.
- * Size stays with the SVG's own attributes, which are the reference's. */
-.ads-icon { flex: none; }
+/* Every inline icon in the system, and neither declaration is decorative. An `<svg>` is
+ * a flex item like any other, `min-width: auto` resolves to zero for a replaced element
+ * with an intrinsic ratio, and a button in a narrow table cell squashed its icon to
+ * nothing: an 18px-wide "Actions" control with nothing visible inside it. And the reset
+ * at the top caps an SVG at its box, which a table cell's minimum width then ignores:
+ * beside an `ads-full` cell an icon alone shrank to nothing, and an icon before text
+ * spilled into the next cell (SourceLab). Size stays with the SVG's own attributes, which
+ * are the reference's. */
+/* In a line of text an icon sat on the baseline and rode high (SourceLab). Tabler's
+ * `.icon` is `vertical-align: bottom`: at the reference's sizes the icon fills the line
+ * box. A flex row ignores it, which is where most icons are. */
+.ads-icon { flex: none; max-width: none; vertical-align: bottom; }
+
+/* A small thing in a row (a button, an avatar, a chip, a status, a sparkline) reaches into
+ * the row's padding by what it has over the line, centred on the line and never past the
+ * padding, so a one-line row is one height whatever it holds (SourceLab measured 19 to
+ * 44px across one application). Each row publishes `--ads-row-pad`; each small thing
+ * publishes its height as `--ads-own`. One that is taller than line and padding together
+ * makes the row grow, as it must. */
+:is(.ads-table :is(td, th), .ads-list > li, .ads-tree__node, .ads-accordion summary)
+  > :is(.ads-btn--sm, .ads-avatar, .ads-chip, .ads-status, .ads-badge, .ads-sparkline, .ads-switch, .ads-check, input[type="checkbox"], input[type="radio"]),
+:is(.ads-table :is(td, th), .ads-list > li, .ads-tree__node, .ads-accordion summary)
+  > .ads-cluster > :is(.ads-btn--sm, .ads-avatar, .ads-chip, .ads-status, .ads-badge, .ads-sparkline, .ads-switch, .ads-check, input[type="checkbox"], input[type="radio"]) {
+  vertical-align: top;
+  margin-block: max(calc((var(--ads-line-control) - var(--ads-own, var(--ads-line-control))) / 2),
+                    calc(-1 * var(--ads-row-pad)));
+}
 
 
 /* The application shell: sidebar, main column, page header, page body.
@@ -503,6 +540,8 @@ a { color: var(--ads-brand-ink); }
 
 .ads-brand {
   margin: 0;
+  /* set here, not inherited from an <h1>: the brand is a link in the sidebar, not a heading */
+  font-weight: var(--ads-weight-bold);
   padding: var(--ads-space-3) var(--ads-space-4);
   font-size: var(--ads-text-lg);
   line-height: var(--ads-line-control);
@@ -965,6 +1004,7 @@ a { color: var(--ads-brand-ink); }
 .ads-btn--ghost:hover { background: var(--ads-brand-tint); color: var(--ads-brand); }
 
 .ads-btn--sm {
+  --ads-own: calc(2 * (var(--ads-space-1) + 1px) + var(--ads-line-sm) + 2 * var(--ads-border-width));
   padding: calc(var(--ads-space-1) + 1px) var(--ads-space-2);
   font-size: var(--ads-text-sm);
   line-height: var(--ads-line-sm);
@@ -1223,33 +1263,40 @@ a { color: var(--ads-brand-ink); }
 /* A list that is a list, not a table. */
 .ads-list { list-style: none; margin: 0; padding: 0; }
 .ads-list > li {
+  --ads-row-pad: calc(var(--ads-space-3) * var(--ads-row-scale));
   display: flex;
   align-items: center;
   gap: var(--ads-space-3);
-  padding: var(--ads-space-3) var(--ads-space-5);
+  padding: var(--ads-row-pad) var(--ads-space-5);
+  /* one body line at least, so a row of smaller text (a hash in monospace) is not shorter */
+  min-height: calc(var(--ads-line-control) + 2 * var(--ads-row-pad));
   border-top: var(--ads-border-width) solid var(--ads-line-soft);
 }
 .ads-list > li:first-child { border-top: 0; }
 /* Columns: each row a subgrid of the list, so cells line up across rows; after status
  * chips of different widths the text of each row starts in one place. One leading cell,
  * the row's main cell marked `.ads-fill`, and up to four trailing cells. Cells align on
- * their first line. A phone gets back the ordinary row. */
+ * their first line. On a phone the leading cell takes a line of its own, above the main
+ * cell and whatever trails it. */
+.ads-list--columns { display: grid; grid-template-columns: minmax(0, 1fr) repeat(4, auto); }
+.ads-list--columns > li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  column-gap: 0;
+  row-gap: var(--ads-space-1);
+  align-items: baseline;
+}
+.ads-list--columns > li > * + * { margin-inline-start: var(--ads-space-3); }
+/* a ghost button at the end gives back its padding, so its label lines up with the edge */
+.ads-list--columns > li > .ads-btn--ghost:last-child { margin-inline-end: calc(-1 * var(--ads-control-pad-x)); }
+@media (width < 48em) {
+  .ads-list--columns > li > :first-child:not(.ads-fill) { grid-column: 1 / -1; justify-self: start; }
+  .ads-list--columns > li > :first-child + .ads-fill { margin-inline-start: 0; }
+}
 @media (min-width: 48em) {
-  .ads-list--columns {
-    display: grid;
-    grid-template-columns: [lead] auto [main] minmax(0, 1fr) [trail] repeat(4, auto);
-  }
-  .ads-list--columns > li {
-    display: grid;
-    grid-column: 1 / -1;
-    grid-template-columns: subgrid;
-    column-gap: 0;
-    align-items: baseline;
-  }
+  .ads-list--columns { grid-template-columns: [lead] auto [main] minmax(0, 1fr) [trail] repeat(4, auto); }
   .ads-list--columns > li > .ads-fill { grid-column: main; }
-  .ads-list--columns > li > * + * { margin-inline-start: var(--ads-space-3); }
-  /* a ghost button at the end gives back its padding, so its label lines up with the edge */
-  .ads-list--columns > li > .ads-btn--ghost:last-child { margin-inline-end: calc(-1 * var(--ads-control-pad-x)); }
 }
 /* A list inside a card body rather than running edge to edge: it has the body's padding
  * already, so it gives back its own INLINE padding and keeps only the rules between rows.
@@ -1336,13 +1383,21 @@ a { color: var(--ads-brand-ink); }
   display: flex;
   align-items: center;
   gap: var(--ads-space-3);
-  padding: var(--ads-space-4) var(--ads-space-5);
+  --ads-row-pad: calc(var(--ads-space-4) * var(--ads-row-scale));
+  padding: var(--ads-row-pad) var(--ads-space-5);
   /* the summary IS the section heading, and reads at heading size */
   font-size: var(--ads-text-lg);
   line-height: var(--ads-line-heading);
   color: var(--ads-ink);
   cursor: pointer;
   list-style: none;
+}
+/* Compact: the summary at text size with a row's padding, for the steps of a job or a group
+ * of settings, where heading-size summaries read as a column of headings (SourceLab). */
+.ads-accordion--compact summary {
+  --ads-row-pad: calc(var(--ads-space-2) * var(--ads-row-scale));
+  font-size: var(--ads-text);
+  line-height: var(--ads-line-control);
 }
 .ads-accordion summary::-webkit-details-marker { display: none; }
 .ads-accordion summary:hover { background: var(--ads-sunken); }
@@ -1645,13 +1700,20 @@ a { color: var(--ads-brand-ink); }
  * Labels dim one step per level — the child selector applies cumulatively, so depth reads
  * without a class per depth. */
 .ads-tree { list-style: none; margin: 0; padding: 0; }
-.ads-tree__node { padding-block: calc(var(--ads-space-1) / 2); }
+.ads-tree__node {
+  --ads-row-pad: calc(var(--ads-space-1) / 2 * var(--ads-row-scale));
+  padding-block: var(--ads-row-pad);
+}
 .ads-tree--nested {
   margin-inline-start: var(--ads-space-2);
   padding-inline-start: var(--ads-space-4);
   border-inline-start: var(--ads-border-width) solid var(--ads-line);
 }
 .ads-tree__label { color: var(--ads-ink); }
+/* A label that is a link takes the row's padding, so the whole row is the target
+ * (SourceLab had to set this themselves). */
+.ads-tree__node:has(> a.ads-tree__label) { padding-block: 0; }
+a.ads-tree__label { display: block; padding-block: var(--ads-row-pad); text-decoration: none; }
 .ads-tree__node .ads-tree__node .ads-tree__label { color: var(--ads-ink-muted); }
 
 /* Form controls. The wrapper owns the label/help/error relationship. */
@@ -1659,7 +1721,13 @@ a { color: var(--ads-brand-ink); }
 /* Spacing is per element, not a uniform gap: the spec puts more room under a label
  * than under a control, and a single gap cannot say both. */
 .ads-field { margin-bottom: var(--ads-space-3); }
-.ads-label {
+/* A group of radios or checkboxes is a `<fieldset>` with a `<legend>`, which a screen reader
+ * announces with each control in it. The browser's groove, padding and legend notch made
+ * people build it from a `div` with `role="group"` instead (SourceLab); without them the
+ * native element is the quiet group it should be, and its legend reads as a label. */
+fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+legend { padding: 0; }
+.ads-label, legend {
   display: block;
   margin-bottom: var(--ads-space-2);
   font-size: var(--ads-text);
@@ -1730,7 +1798,7 @@ a { color: var(--ads-brand-ink); }
  * with their own rule, and a class beats an element selector without needing to. */
 /* The <label> is the target — clicking the words toggles the box — so it is the label
    and not the 20px box that has to be reachable. */
-.ads-check { display: flex; align-items: center; gap: var(--ads-space-3);
+.ads-check { --ads-own: var(--ads-tap); display: flex; align-items: center; gap: var(--ads-space-3);
              min-height: var(--ads-tap); cursor: pointer; }
 input[type="checkbox"],
 input[type="radio"] {
@@ -1782,6 +1850,10 @@ input[type="checkbox"]:disabled, input[type="radio"]:disabled { opacity: .5; cur
 }
 .ads-input-icon__addon svg { width: var(--ads-icon-size); height: var(--ads-icon-size); }
 .ads-input-icon .ads-input { padding-inline-start: calc(var(--ads-space-8) + var(--ads-space-1)); }
+/* A field that fills a wrapping row asks for room to wrap at. `.ads-fill` has a zero
+ * basis, so a query box beside its filter menus shrank to "is:open m" on a phone before
+ * the row ever wrapped (SourceLab). Text in a fill can truncate; a field cannot. */
+.ads-cluster > :is(.ads-input-icon, .ads-input, .ads-select).ads-fill { flex-basis: 16rem; }
 
 /* A radio or checkbox presented as a card, for a choice that deserves room. */
 .ads-choice {
@@ -1797,7 +1869,7 @@ input[type="checkbox"]:disabled, input[type="radio"]:disabled { opacity: .5; cur
 .ads-choice__note { display: block; color: var(--ads-ink-muted); font-size: var(--ads-text-sm); }
 
 /* A switch: a checkbox for a setting that takes effect immediately. */
-.ads-switch { display: inline-flex; align-items: center; gap: var(--ads-space-3);
+.ads-switch { --ads-own: var(--ads-tap); display: inline-flex; align-items: center; gap: var(--ads-space-3);
               min-height: var(--ads-tap); cursor: pointer; }
 /* The input covers the track rather than collapsing to nothing: a 0×0 focusable element
  * has no box for a browser to scroll to or an assistive technology to point at, and the
@@ -2016,6 +2088,7 @@ input[type="checkbox"]:disabled, input[type="radio"]:disabled { opacity: .5; cur
 }
 
 .ads-avatar {
+  --ads-own: var(--ads-avatar-size);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2034,6 +2107,7 @@ input[type="checkbox"]:disabled, input[type="radio"]:disabled { opacity: .5; cur
 .ads-avatar--lg { --ads-avatar-size: calc(var(--ads-control) + var(--ads-space-2)); font-size: var(--ads-text-lg); line-height: var(--ads-text-lg); }
 
 .ads-status {
+  --ads-own: calc(2 * var(--ads-space-1) + var(--ads-text));
   display: inline-flex;
   align-items: center;
   gap: var(--ads-space-2);
@@ -2098,6 +2172,7 @@ input[type="checkbox"]:disabled, input[type="radio"]:disabled { opacity: .5; cur
  * 0.5rem either side, a 0.5rem gap, on the surface rather than the sunken tone, with the
  * same shadow an input carries. */
 .ads-chip {
+  --ads-own: var(--ads-control-sm);
   display: inline-flex;
   align-items: center;
   gap: var(--ads-space-2);
@@ -2206,6 +2281,7 @@ input[type="checkbox"]:disabled, input[type="radio"]:disabled { opacity: .5; cur
  * Each bar's height is data and arrives through `--v` (0–1), the same named channel the
  * progress bar uses for `--bar`. */
 .ads-sparkline {
+  --ads-own: var(--ads-sparkline-height, var(--ads-control-sm));
   display: inline-flex;
   align-items: flex-end;
   gap: 1px;
@@ -2434,16 +2510,21 @@ input[type="checkbox"]:disabled, input[type="radio"]:disabled { opacity: .5; cur
 /* `--ads-tab-bg` is the surface the panel below is drawn on: the active tab wears it, so
  * the two read as one shape. A card head sets it to the card's own surface (card.css); on
  * its own, a tab list sits on the page's ground. */
-.ads-tabs { display: flex; flex-wrap: wrap; gap: var(--ads-space-1); list-style: none; margin: 0; padding: 0;
+/* One line, scrolling when short of room. Wrapped, a second row of boxed tabs no longer
+ * read as tabs, and the current tab joined the panel only from the last row (SourceLab).
+ * A scroller clips what pokes past its edge, so the bottom rule is an inset shadow drawn
+ * under the tabs, where the current tab's own bottom border covers it. */
+.ads-tabs { display: flex; gap: var(--ads-space-1); list-style: none; margin: 0; padding: 0;
+            overflow-x: auto;
             --ads-tab-bg: var(--ads-sunken);
-            border-bottom: var(--ads-border-width) solid var(--ads-line); }
+            box-shadow: inset 0 calc(-1 * var(--ads-border-width)) var(--ads-line); }
+.ads-tabs > * { flex: none; }
 /* The boxed tab, which is what Tabler's cards use. An underline tab was the first
  * implementation here and it is a different design — pretty, but not the reference.
  *
- * The mechanism is worth stating: the tab carries a transparent border on all four sides
- * and sits one border-width lower than the list's bottom rule, so an ACTIVE tab's own
- * bottom border lands exactly on the rule and erases it. That is what joins the tab to
- * the panel below; nothing is drawn to cover the line. */
+ * The tab carries a transparent border on all four sides, so an ACTIVE tab's own bottom
+ * border lands on the list's bottom rule and covers it. That is what joins the tab to the
+ * panel below. */
 .ads-tab {
   display: block;
   padding: var(--ads-space-2) var(--ads-space-3);
@@ -2451,9 +2532,10 @@ input[type="checkbox"]:disabled, input[type="radio"]:disabled { opacity: .5; cur
   text-decoration: none;
   border: var(--ads-border-width) solid transparent;
   border-radius: var(--ads-radius) var(--ads-radius) 0 0;
-  margin-bottom: calc(-1 * var(--ads-border-width));
 }
 .ads-tab:hover { color: var(--ads-ink); }
+/* inside the scroller, so the ring is drawn inward or it would be clipped */
+.ads-tab:focus-visible { outline-offset: -2px; }
 .ads-tab[aria-current] {
   color: var(--ads-ink);
   background: var(--ads-tab-bg);
@@ -2474,6 +2556,11 @@ input[type="checkbox"]:disabled, input[type="radio"]:disabled { opacity: .5; cur
 }
 .ads-pill:hover { background: var(--ads-sunken); }
 .ads-pill[aria-current] { color: var(--ads-brand-fg); background: var(--ads-brand); }
+/* On a brand fill a tone is unreadable (green on navy), so toned text inside a filled
+ * current item or a primary button takes the fill's foreground. Tints keep their tone:
+ * a chip or badge brings its own ground. */
+:is(.ads-pill[aria-current], .ads-page-link[aria-current], .ads-btn--primary)
+  :is(.ads-toned, .ads-change) { color: inherit; }
 
 /* Breadcrumbs — where you are, when the sidebar cannot say it. The separator is a
  * pseudo-element so it never lands in a copy-paste or a screen reader's output.
@@ -2545,12 +2632,19 @@ input[type="checkbox"]:disabled, input[type="radio"]:disabled { opacity: .5; cur
 /* The application's own top bar. */
 .ads-topbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--ads-space-3);
   padding: var(--ads-space-2) var(--ads-space-4);
   background: var(--ads-surface);
   box-shadow: inset 0 calc(-1 * var(--ads-border-width)) 0 0 var(--ads-line);
 }
+/* A search in the top bar gives way first. It kept its width on a phone, and the buttons
+ * beside it wrapped into a 112px bar at 390px (SourceLab). Shrinking does not fix that: the
+ * cluster takes its share of any shrink, and a fraction of a pixel wraps its last item.
+ * So the search asks for 5rem and grows into the room left, and on a screen too narrow
+ * for even that, the bar wraps and the cluster moves down whole. */
+.ads-topbar > .ads-input-icon { flex: 1 1 5rem; max-width: 24rem; }
 
 /* Segmented control — a small set of mutually exclusive views: list/board, day/week/month,
  * all/mine/archived. It is a toolbar control, not page navigation, which is why it reads
@@ -3012,7 +3106,8 @@ input[type="checkbox"]:disabled, input[type="radio"]:disabled { opacity: .5; cur
   font-size: var(--ads-text);
 }
 .ads-table th {
-  padding: var(--ads-space-2) var(--ads-space-3);
+  --ads-row-pad: calc(var(--ads-space-2) * var(--ads-row-scale));
+  padding: var(--ads-row-pad) var(--ads-space-3);
   font-size: var(--ads-text-sm);
   font-weight: var(--ads-weight-medium);
   color: var(--ads-ink-muted);
@@ -3028,7 +3123,8 @@ input[type="checkbox"]:disabled, input[type="radio"]:disabled { opacity: .5; cur
 .ads-table th.ads-end { text-align: end; }
 .ads-table th.ads-center { text-align: center; }
 .ads-table td {
-  padding: var(--ads-space-3);
+  --ads-row-pad: calc(var(--ads-space-3) * var(--ads-row-scale));
+  padding: var(--ads-row-pad) var(--ads-space-3);
   /* figures in a column line up whatever the font */
   font-variant-numeric: tabular-nums;
   border-top: var(--ads-border-width) solid var(--ads-line-soft);
@@ -3044,12 +3140,16 @@ input[type="checkbox"]:disabled, input[type="radio"]:disabled { opacity: .5; cur
 .ads-table--selectable tbody tr { cursor: pointer; }
 .ads-table--selectable tbody tr.is-selected { background: var(--ads-brand-wash); }
 .ads-table--sticky thead th { position: sticky; inset-block-start: 0; z-index: 1; }
-.ads-table--compact th, .ads-table--compact td { padding: var(--ads-space-1) var(--ads-space-2); }
-/* a small button would make its row taller than the rest; it gives the difference back */
-.ads-table--compact .ads-btn--sm { margin-block: calc((var(--ads-line-control) - var(--ads-control-sm)) / 2); }
+.ads-table--compact :is(th, td) {
+  --ads-row-pad: calc(var(--ads-space-1) * var(--ads-row-scale));
+  padding: var(--ads-row-pad) var(--ads-space-2);
+}
 /* Rows of one height on a narrow screen: cells keep to one line and the table scrolls
  * inside `.ads-table-scroll`. */
 .ads-table--nowrap :is(th, td) { white-space: nowrap; }
+/* Beside the main column, the short cells (a result, an age, a size) keep to one line and
+ * the `ads-full` cell is the one that wraps (SourceLab). */
+.ads-table td:has(~ td.ads-full), .ads-table td.ads-full ~ td { white-space: nowrap; }
 
 /* A scroll container for a table too wide for its column.
  *
@@ -3064,9 +3164,18 @@ input[type="checkbox"]:disabled, input[type="radio"]:disabled { opacity: .5; cur
  * The scroller stays on, and the clipping is lifted only for the moment it is in the way:
  * while a menu inside the table is open. Nothing else needs the overflow, and a menu is
  * open for a second at a time. */
-.ads-table-scroll { overflow-x: auto; container-type: inline-size; }
+.ads-table-scroll { overflow-x: auto; }
 /* Column priorities, on a column's `th` and `td`. The wrapper is the container, so the
- * room a sidebar or a split leaves is what counts, not the window. */
+ * room a sidebar or a split leaves is what counts, not the window.
+ *
+ * A size container ignores its content when its own width is worked out, so in a parent
+ * that shrinks to fit (a dialog, a flex item, an inline block) it came out 0px wide and
+ * the table vanished. Only a table that uses priorities pays for the container, and it
+ * asks for the width at which every column shows: the parent's room, if that is less. */
+.ads-table-scroll:has(:is(.ads-col--secondary, .ads-col--tertiary)) {
+  container-type: inline-size;
+  contain-intrinsic-inline-size: 40rem;
+}
 @container (width < 40rem) { .ads-col--secondary { display: none; } }
 @container (width < 30rem) { .ads-col--tertiary { display: none; } }
 .ads-table-scroll:has(details[open]) { overflow: visible; }

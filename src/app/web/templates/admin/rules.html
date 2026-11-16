@@ -34,7 +34,7 @@
 <div class="ads-grid ads-col-lg">
   <div class="ads-card">
     <div class="ads-card__head"><div>
-      <h3 class="ads-card__title">Blocked countries</h3>
+      <h2 class="ads-card__title">Blocked countries</h2>
       <p class="ads-card__subtitle">Their visits are recorded, and left out of every project's reports.</p>
     </div></div>
     {% call entries(countries, "None. Projects can block countries in their own settings.") %}
@@ -50,7 +50,7 @@
 
   <div class="ads-card">
     <div class="ads-card__head"><div>
-      <h3 class="ads-card__title">Referrer spam</h3>
+      <h2 class="ads-card__title">Referrer spam</h2>
       <p class="ads-card__subtitle">Visits from these domains or their subdomains, besides the {{ num(shipped_domains) }} on the shipped list.</p>
     </div></div>
     {% call entries(domains, "None added. Paste a domain, or a whole link, that shows among a report's referrers.") %}
@@ -66,7 +66,7 @@
 
   <div class="ads-card">
     <div class="ads-card__head"><div>
-      <h3 class="ads-card__title">Hosting networks</h3>
+      <h2 class="ads-card__title">Hosting networks</h2>
       <p class="ads-card__subtitle">Besides the {{ num(shipped_networks) }} on the shipped list. Projects' Filtering pages offer to add a counted network.</p>
     </div></div>
     {% call entries(networks, "None added.") %}
@@ -85,7 +85,7 @@
 {% if projects %}
 <div class="ads-card">
   <div class="ads-card__head"><div>
-    <h3 class="ads-card__title">Projects' own rules</h3>
+    <h2 class="ads-card__title">Projects' own rules</h2>
     <p class="ads-card__subtitle">What several projects block may belong above.</p>
   </div></div>
   <div class="ads-table-scroll">

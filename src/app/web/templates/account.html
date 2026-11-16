@@ -10,7 +10,7 @@
 
 <div class="ads-grid ads-col-lg">
   <form class="ads-card" method="post" action="/account/password">
-    <div class="ads-card__head"><h3 class="ads-card__title">Password</h3></div>
+    <div class="ads-card__head"><h2 class="ads-card__title">Password</h2></div>
     <div class="ads-card__body ads-stack">
       <div class="ads-field">
         <label class="ads-label" for="current">Current password</label>
@@ -30,7 +30,7 @@
   </form>
 
   <div class="ads-card">
-    <div class="ads-card__head"><h3 class="ads-card__title">Sessions</h3></div>
+    <div class="ads-card__head"><h2 class="ads-card__title">Sessions</h2></div>
     <div class="ads-card__body ads-stack">
       <p class="ads-muted">Signed in on a computer you no longer have, or one you share? Sign out everywhere but here. Changing the password does it too.</p>
       <form method="post" action="/account/sessions/end"><button class="ads-btn">{{ icon("logout") }} Sign out other devices</button></form>
@@ -38,7 +38,7 @@
   </div>
 
   <div class="ads-card">
-    <div class="ads-card__head"><h3 class="ads-card__title">API token</h3></div>
+    <div class="ads-card__head"><h2 class="ads-card__title">API token</h2></div>
     <div class="ads-card__body ads-stack">
       <p class="ads-muted">The read-only API (<a href="/docs">documentation</a>) takes it as <code>Authorization: Bearer …</code>. One token at a time: a new one replaces the old.</p>
       {% if token %}

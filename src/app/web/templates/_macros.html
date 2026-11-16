@@ -60,7 +60,7 @@
 {# An empty state: what's missing, and the way forward. #}
 {% macro empty(title, text, href="", action="") %}
 <div class="ads-card"><div class="ads-card__body ads-stack ads-gap-sm">
-  <h3 class="ads-card__title">{{ title }}</h3>
+  <h2 class="ads-card__title">{{ title }}</h2>
   <p class="ads-muted">{{ text }}</p>
   {% if href %}<div><a class="ads-btn ads-btn--primary" href="{{ href }}">{{ action }}</a></div>{% endif %}
 </div></div>

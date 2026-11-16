@@ -59,7 +59,7 @@
 {% if attention or unclaimed %}
 <div class="ads-card">
   <div class="ads-card__head ads-spread">
-    <h3 class="ads-card__title">Needs attention</h3>
+    <h2 class="ads-card__title">Needs attention</h2>
     <form method="post" action="/dashboard/dismiss">
       <input type="hidden" name="keys" value="{{ dismiss_keys }}">
       <input type="hidden" name="next" value="/dashboard/{{ url_with() }}">
@@ -97,7 +97,7 @@
 <div class="ads-card">
   <div class="ads-card__head ads-spread">
     <div>
-      <h3 class="ads-card__title">Projects</h3>
+      <h2 class="ads-card__title">Projects</h2>
       <p class="ads-card__subtitle">{{ range.label }}, compared with the period before. Click a column's title to sort by it.</p>
     </div>
     {% if any_star %}
