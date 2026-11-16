@@ -48,51 +48,6 @@
 </div>
 {% endif %}
 
-{# What needs a look, before anything else. #}
-{% macro dismiss(keys) -%}
-<form method="post" action="/dashboard/dismiss">
-  <input type="hidden" name="keys" value="{{ keys }}">
-  <input type="hidden" name="next" value="/dashboard/{{ url_with() }}">
-  <button class="ads-btn ads-btn--ghost ads-btn--sm ads-tip" data-tip="Hide for a week" aria-label="Dismiss">{{ icon("x") }}</button>
-</form>
-{%- endmacro %}
-{% if attention or unclaimed %}
-<div class="ads-card">
-  <div class="ads-card__head ads-spread">
-    <h2 class="ads-card__title">Needs attention</h2>
-    <form method="post" action="/dashboard/dismiss">
-      <input type="hidden" name="keys" value="{{ dismiss_keys }}">
-      <input type="hidden" name="next" value="/dashboard/{{ url_with() }}">
-      <button class="ads-btn ads-btn--ghost ads-btn--sm ads-tip" data-tip="Hidden for a week; what is still wrong then shows again">{{ icon("check") }} Dismiss all</button>
-    </form>
-  </div>
-  <ul class="ads-list aa-rows aa-issues">
-    {% for row in attention %}
-    {% for problem in row.problems %}
-    <li>
-      <span class="ads-status {{ tones[problem.tone] }}"><span class="ads-status__dot"></span>{{ problem.title }}</span>
-      <div><a href="/projects/{{ row.project.id }}/{{ url_with(sort=None) }}"><strong>{{ row.project.name }}</strong></a> <span class="ads-muted">{{ problem.detail }}</span></div>
-      <div class="ads-cluster ads-gap-sm">
-        <a class="ads-btn ads-btn--ghost ads-btn--sm" href="/projects/{{ row.project.id }}/{{ 'filtering/' if problem.kind == 'surge' }}{{ url_with(sort=None) }}">Look</a>
-        {{ dismiss(problem.key(row.project.id)) }}
-      </div>
-    </li>
-    {% endfor %}
-    {% endfor %}
-    {% if unclaimed %}
-    <li>
-      <span class="ads-status ads-tone-info"><span class="ads-status__dot"></span>{{ unclaimed | length }} unclaimed hostname{{ "s" if unclaimed | length > 1 }}</span>
-      <div><strong>{{ unclaimed[0].hostname }}</strong>{% if unclaimed | length > 1 %} and {{ unclaimed | length - 1 }} other{{ "s" if unclaimed | length > 2 }}{% endif %} <span class="ads-muted">send hits, but no project claims {{ "them" if unclaimed | length > 1 else "it" }}</span></div>
-      <div class="ads-cluster ads-gap-sm">
-        <a class="ads-btn ads-btn--ghost ads-btn--sm" href="/projects/unclaimed/">Review</a>
-        {{ dismiss(unclaimed_keys) }}
-      </div>
-    </li>
-    {% endif %}
-  </ul>
-</div>
-{% endif %}
-
 {# Every project, starred ones first. #}
 <div class="ads-card">
   <div class="ads-card__head ads-spread">

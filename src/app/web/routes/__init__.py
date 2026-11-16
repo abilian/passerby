@@ -5,6 +5,7 @@ from __future__ import annotations
 from .account import AccountController
 from .admin import AdminController
 from .api import ApiController
+from .attention import AttentionController
 from .auth import AuthController
 from .dashboard import DashboardController
 from .filtering import FilteringController
@@ -19,6 +20,7 @@ from .visits import VisitsController
 
 ROUTE_HANDLERS = [
     HomeController,
+    AttentionController,
     TrackerController,
     AuthController,
     DashboardController,
@@ -39,6 +41,7 @@ __all__ = [
     "AccountController",
     "AdminController",
     "ApiController",
+    "AttentionController",
     "AuthController",
     "DashboardController",
     "FilteringController",

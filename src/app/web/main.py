@@ -34,6 +34,7 @@ from .auth import AuthMiddleware
 from .di import get_providers
 from .forms import PASSWORD_ATTEMPTS
 from .routes import ROUTE_HANDLERS
+from .routes.attention import COUNT_STORE
 from .routes.tracker import HIT_RATE_LIMIT
 from .security import CrossSiteMiddleware, add_security_headers
 from .stores import DatabaseStore
@@ -268,7 +269,8 @@ def create_app(
     )
     setup_dishka(container, app)
     # The rate limits count in the database, for every worker to see.
-    for name in (HIT_RATE_LIMIT.store, PASSWORD_ATTEMPTS.store):
+    # So does the bell's count, cached for every worker.
+    for name in (HIT_RATE_LIMIT.store, PASSWORD_ATTEMPTS.store, COUNT_STORE):
         app.stores.register(
             name,
             DatabaseStore(

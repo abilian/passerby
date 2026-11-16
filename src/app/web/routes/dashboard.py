@@ -2,35 +2,23 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from typing import TYPE_CHECKING, Annotated, Any
+from typing import TYPE_CHECKING, Any
 from zoneinfo import ZoneInfo
 
-from advanced_alchemy.filters import OrderBy
 from dishka.integrations.litestar import FromDishka, inject
-from litestar import Controller, get, post
+from litestar import Controller, get
 from litestar.params import FromQuery  # noqa: TC002 - Litestar reads it at runtime
-from litestar.response import Redirect, Template
-from sqlalchemy import delete, or_, select
+from litestar.response import Template
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession  # noqa: TC002 - Dishka
 
 from app.accounts.models import User  # noqa: TC001 - Dishka
-from app.db import utcnow
 from app.projects.models import ProjectStar
-from app.reporting.attention import (
-    DISMISS_FOR,
-    project_problems,
-    unclaimed_key,
-    worst,
-)
-from app.reporting.models import Dismissal
+from app.reporting.attention import dismissed, project_problems, worst
 from app.reporting.periods import choose_range
 from app.reporting.stats import AsyncStatsService, Overview, Summary
 from app.web.auth.guards import auth_guard
-from app.web.forms import FormBody, RangeKey, range_context
-from app.web.repositories import (  # noqa: TC001 - Dishka
-    AsyncUnclaimedHostRepository,
-)
+from app.web.forms import RangeKey, range_context
 from app.web.ui import Sidebar  # noqa: TC001 - Dishka
 
 if TYPE_CHECKING:
@@ -113,16 +101,6 @@ def totals(overview: Sequence[Overview]) -> Overview:
     )
 
 
-# At most this many problems dismissed at once: one form's worth.
-MAX_DISMISSED = 500
-
-
-@dataclass
-class DismissForm:
-    keys: str  # the problems shown, space-separated (Problem.key, unclaimed_key)
-    next: str = "/dashboard/"  # the overview, with its range and order
-
-
 class DashboardController(Controller):
     path = "/dashboard"
     guards = [auth_guard]  # noqa: RUF012
@@ -135,7 +113,6 @@ class DashboardController(Controller):
         user: FromDishka[User],
         sidebar: FromDishka[Sidebar],
         stats_service: FromDishka[AsyncStatsService],
-        host_repo: FromDishka[AsyncUnclaimedHostRepository],
         db: FromDishka[AsyncSession],
         range_key: RangeKey = "7d",
         start: FromQuery[str] = "",
@@ -158,21 +135,14 @@ class DashboardController(Controller):
         now = stats_service.now  # one clock for the period, the alerts, "live"
         choice = await choose_range(db, projects, range_key, tz, now, start, end)
         overview = await stats_service.get_overview(projects, choice.period, tz)
-        dismissed = set(
-            await db.scalars(
-                select(Dismissal.key).where(
-                    Dismissal.user_id == user.id,
-                    Dismissal.created_at > now - DISMISS_FOR,
-                )
-            )
-        )
+        hidden = await dismissed(db, user, now)
         shown = [p for p in projects if p.id in stars or not starred]
         # The owner's to fix: a viewer sees the figures only.
         problems = {
             p.id: [
                 problem
                 for problem in project_problems(overview[p.id], now, user.timezone)
-                if problem.key(p.id) not in dismissed
+                if problem.key(p.id) not in hidden
             ]
             for p in shown
             if p.owner_id == user.id
@@ -186,22 +156,6 @@ class DashboardController(Controller):
             }
             for p in shown
         ]
-        # Hits nobody claims: an administrator's problem, not a project's.
-        unclaimed = [
-            host
-            for host in (
-                await host_repo.get_many(OrderBy(field_name="hits", sort_order="desc"))
-                if sidebar.is_staff
-                else []
-            )
-            if unclaimed_key(host.hostname) not in dismissed
-        ]
-        unclaimed_keys = [unclaimed_key(host.hostname) for host in unclaimed]
-        dismiss_keys = [
-            problem.key(project_id)
-            for project_id, found in problems.items()
-            for problem in found
-        ] + unclaimed_keys
         context = {
             "user": user,
             "sidebar": sidebar,
@@ -210,38 +164,6 @@ class DashboardController(Controller):
             "starred": bool(starred),
             "any_star": bool(stars),
             "totals": totals([overview[p.id] for p in shown]) if shown else None,
-            # The worst first, starred or not.
-            "attention": sorted(
-                (row for row in rows if row["problems"]), key=SORTS["alerts"]
-            ),
-            "unclaimed": unclaimed,
-            "dismiss_keys": " ".join(dismiss_keys),
-            "unclaimed_keys": " ".join(unclaimed_keys),
             **range_context(choice, now, start, end, sort=sort, starred=starred),
         }
         return Template("dashboard/index.html", context=context)
-
-    @post("/dismiss")
-    @inject
-    async def dismiss(
-        self,
-        user: FromDishka[User],
-        db: FromDishka[AsyncSession],
-        data: Annotated[DismissForm, FormBody],
-    ) -> Redirect:
-        """Hide the problems listed for a while (DISMISS_FOR); then back to
-        the overview, as it was."""
-        keys = {key[:300] for key in data.keys.split()[:MAX_DISMISSED]}
-        await db.execute(
-            delete(Dismissal).where(
-                Dismissal.user_id == user.id,
-                or_(
-                    Dismissal.key.in_(keys),
-                    Dismissal.created_at <= utcnow() - DISMISS_FOR,
-                ),
-            )
-        )
-        db.add_all(Dismissal(user_id=user.id, key=key) for key in keys)
-        # Only back to the overview: a form's target is no open redirect.
-        page = "/dashboard/"
-        return Redirect(path=data.next if data.next.startswith(page) else page)

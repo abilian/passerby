@@ -36,6 +36,7 @@ from .repositories import (
     AsyncUserRepository,
     AsyncVisitRepository,
 )
+from .routes.attention import bell_count
 from .ui import Sidebar
 
 
@@ -161,10 +162,15 @@ class RequestContextProvider(Provider):
 
     @provide
     async def sidebar(
-        self, user: User, project_repo: AsyncProjectRepository
+        self,
+        request: Request,
+        user: User,
+        project_repo: AsyncProjectRepository,
+        stats: AsyncStatsService,
     ) -> Sidebar:
-        """What the menu shows: the user's projects, by name whatever its
-        case (the database would put "Zeta" before "alpha")."""
+        """What the frame shows: the user's projects, by name whatever its
+        case (the database would put "Zeta" before "alpha"), and the bell's
+        count."""
 
         def by_name(projects: Iterable[Project]) -> list[Project]:
             return sorted(projects, key=lambda project: project.name.casefold())
@@ -175,12 +181,14 @@ class RequestContextProvider(Provider):
             .join(ProjectViewer, ProjectViewer.project_id == Project.id)
             .where(ProjectViewer.user_id == user.id)
         )
+        active = [p for p in owned if p.is_active]
         return Sidebar(
-            [p for p in owned if p.is_active],
+            active,
             is_staff=user.is_staff,
             archived=[p for p in owned if not p.is_active],
             is_superuser=user.is_superuser,
             shared=[p for p in by_name(shared) if p.is_active],
+            attention=await bell_count(request, stats, user, active),
         )
 
 

@@ -287,3 +287,17 @@
 .aa-map__land { fill: var(--ads-line-soft); }
 .aa-map a use { fill: var(--ads-tone-solid); fill-opacity: var(--shade); }
 .aa-map a:hover use { fill-opacity: 1; }
+
+/* The top bar's bell: how many things need attention, on its corner. */
+.aa-bell { position: relative; }
+.aa-bell__count {
+  position: absolute;
+  top: 0;
+  right: 0;
+  min-width: 1.1rem;
+  justify-content: center;
+  padding: 0 .25rem;
+  font-size: .7rem;
+  line-height: 1.1rem;
+  border-radius: 999px;
+}

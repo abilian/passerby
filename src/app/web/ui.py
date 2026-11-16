@@ -36,14 +36,16 @@ PROJECT_PAGE = re.compile(r"/projects/[0-9a-f-]{36}/")
 
 @dataclass(frozen=True)
 class Sidebar:
-    """What every signed-in page's menu shows: the user's active projects,
-    and apart, the archived ones and those others share with them."""
+    """What every signed-in page's frame shows: in the menu, the user's
+    active projects, and apart, the archived ones and those others share
+    with them; on the top bar's bell, how many things need their look."""
 
     projects: list[Project]
     is_staff: bool
     archived: list[Project]
     is_superuser: bool = False
     shared: list[Project] = field(default_factory=list)
+    attention: int = 0
 
     def nav(self) -> list[dict[str, Any]]:
         """The menu, as the design system's nav macro takes it. A project's

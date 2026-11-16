@@ -6,10 +6,7 @@ from datetime import timedelta
 
 import pytest
 from litestar.testing import AsyncTestClient
-from sqlalchemy import select, update
 
-from app.db import utcnow
-from app.reporting.models import Dismissal
 from tests.c_e2e.conftest import add_visit, make_project
 
 pytestmark = pytest.mark.anyio
@@ -72,74 +69,17 @@ async def test_a_project_with_several_sites_lists_them(
     assert page.count(f'data-aa-row-of="sites-{project.id}" hidden') == 2
 
 
-async def test_a_silent_project_needs_attention(
+async def test_a_silent_project_is_marked(
     litestar_app, db_session, owner, owner_cookies
 ) -> None:
+    """Its row says so, over the overview's period."""
     project = make_project(db_session, owner, "quiet.example.com", name="Quiet")
     add_visit(db_session, project, "quiet.example.com", "/", ago=timedelta(days=3))
 
     async with AsyncTestClient(app=litestar_app, cookies=owner_cookies) as client:
         response = await client.get("/dashboard/")
 
-    assert "Needs attention" in response.text
     assert "No traffic for 3 days" in response.text
-
-
-async def test_dismiss_all(litestar_app, db_session, owner, owner_cookies) -> None:
-    """Hidden for a while, for the user who dismissed them; back to the
-    overview as it was, and never elsewhere."""
-    project = make_project(db_session, owner, "quiet.example.com", name="Quiet")
-    add_visit(db_session, project, "quiet.example.com", "/", ago=timedelta(days=3))
-    keys = f"{project.id}:silence"
-
-    async with AsyncTestClient(app=litestar_app, cookies=owner_cookies) as client:
-        before = await client.get("/dashboard/?range=30d")
-        dismissed = await client.post(
-            "/dashboard/dismiss",
-            data={"keys": keys, "next": "/dashboard/?range=30d"},
-            follow_redirects=False,
-        )
-        after = await client.get("/dashboard/?range=30d")
-        elsewhere = await client.post(
-            "/dashboard/dismiss",
-            data={"keys": keys, "next": "https://evil.example/"},
-            follow_redirects=False,
-        )
-
-    assert f'name="keys" value="{keys}"' in before.text
-    assert dismissed.headers["location"] == "/dashboard/?range=30d"
-    assert "No traffic for 3 days" not in after.text
-    assert "Needs attention" not in after.text
-    assert elsewhere.headers["location"] == "/dashboard/"
-    db_session.expire_all()
-    assert db_session.scalars(select(Dismissal.key)).all() == [keys]  # not twice
-
-    # A week later, what is still wrong shows again.
-    db_session.execute(
-        update(Dismissal).values(created_at=utcnow() - timedelta(days=8))
-    )
-    db_session.commit()
-    async with AsyncTestClient(app=litestar_app, cookies=owner_cookies) as client:
-        later = await client.get("/dashboard/?range=30d")
-    assert "No traffic for 3 days" in later.text
-
-
-async def test_dismiss_one(litestar_app, db_session, owner, owner_cookies) -> None:
-    """Each row has its own button, which hides that problem only."""
-    quiet = make_project(db_session, owner, "quiet.example.com", name="Quiet")
-    still = make_project(db_session, owner, "still.example.com", name="Still")
-    add_visit(db_session, quiet, "quiet.example.com", "/", ago=timedelta(days=3))
-    add_visit(db_session, still, "still.example.com", "/", ago=timedelta(days=4))
-
-    async with AsyncTestClient(app=litestar_app, cookies=owner_cookies) as client:
-        before = await client.get("/dashboard/?range=30d")
-        await client.post("/dashboard/dismiss", data={"keys": f"{quiet.id}:silence"})
-        after = await client.get("/dashboard/?range=30d")
-
-    assert f'name="keys" value="{quiet.id}:silence"' in before.text
-    assert f'name="keys" value="{still.id}:silence"' in before.text
-    assert "No traffic for 3 days" not in after.text
-    assert "No traffic for 4 days" in after.text
 
 
 def order(html: str, *names: str) -> list[str]:

@@ -1,4 +1,5 @@
-"""What needs a look: the problems the overview lists first.
+"""What needs a look: the problems the bell in the top bar counts and its
+page lists.
 
 Each rule reads a project's figures from `AsyncStatsService.get_overview`.
 The thresholds are guesses to tune with use, not settings.
@@ -9,11 +10,23 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Literal
+from zoneinfo import ZoneInfo
 
+from sqlalchemy import select
+
+from app.projects.models import UnclaimedHost
+from app.reporting.models import Dismissal
+from app.reporting.periods import Period
 from app.text import num, when
 
 if TYPE_CHECKING:
-    from app.reporting.stats import Overview
+    from collections.abc import Sequence
+
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+    from app.accounts.models import User
+    from app.projects.models import Project
+    from app.reporting.stats import AsyncStatsService, Overview
 
 Tone = Literal["danger", "warning", "info"]
 Kind = Literal["silence", "drop", "surge"]
@@ -34,6 +47,8 @@ SURGE_MIN_VISITS = 20
 # How long "Dismiss all" hides the problems it dismissed. One still there
 # after that shows again.
 DISMISS_FOR = timedelta(days=7)
+# The period the problems are judged on, against the one before.
+WATCHED = timedelta(days=7)
 
 
 @dataclass(frozen=True)
@@ -108,3 +123,76 @@ def worst(problems: list[Problem]) -> int:
     """For sorting: 0 for a danger, 1 for a warning, 2 for anything else."""
     tones = {problem.tone for problem in problems}
     return 0 if "danger" in tones else 1 if "warning" in tones else 2
+
+
+async def dismissed(db: AsyncSession, user: User, now: datetime) -> set[str]:
+    """The keys of the problems the user dismissed less than DISMISS_FOR
+    ago (Problem.key, unclaimed_key)."""
+    return set(
+        await db.scalars(
+            select(Dismissal.key).where(
+                Dismissal.user_id == user.id, Dismissal.created_at > now - DISMISS_FOR
+            )
+        )
+    )
+
+
+@dataclass(frozen=True)
+class Attention:
+    """What needs the user's look: their projects' problems, the worst
+    first, and for staff, the hostnames no project claims. Dismissed ones
+    are left out."""
+
+    problems: list[tuple[Project, Problem]]
+    unclaimed: list[UnclaimedHost]
+
+    @property
+    def count(self) -> int:
+        """What the bell shows: each problem, and the unclaimed hostnames as
+        one."""
+        return len(self.problems) + bool(self.unclaimed)
+
+    @property
+    def unclaimed_keys(self) -> list[str]:
+        return [unclaimed_key(host.hostname) for host in self.unclaimed]
+
+    @property
+    def keys(self) -> list[str]:
+        """Every key shown, for "Dismiss all"."""
+        problems = [problem.key(project.id) for project, problem in self.problems]
+        return problems + self.unclaimed_keys
+
+
+async def find_attention(
+    stats: AsyncStatsService,
+    user: User,
+    owned: Sequence[Project],
+    *,
+    is_staff: bool,
+) -> Attention:
+    """What needs the user's look over the last WATCHED, now, in their own
+    active projects: a shared project's problems are its owner's."""
+    db, now = stats.session, stats.now
+    overview = await stats.get_overview(
+        owned, Period(now - WATCHED, now), ZoneInfo(user.timezone)
+    )
+    hidden = await dismissed(db, user, now)
+    found = [
+        (project, problem)
+        for project in owned
+        for problem in project_problems(overview[project.id], now, user.timezone)
+        if problem.key(project.id) not in hidden
+    ]
+    found.sort(key=lambda pair: worst([pair[1]]))
+    unclaimed = (
+        [
+            host
+            for host in await db.scalars(
+                select(UnclaimedHost).order_by(UnclaimedHost.hits.desc())
+            )
+            if unclaimed_key(host.hostname) not in hidden
+        ]
+        if is_staff
+        else []
+    )
+    return Attention(found, unclaimed)
