@@ -45,6 +45,13 @@ class Settings(BaseSettings):
     # the links in what it sends: alerts, emails. Without it, they have none.
     public_url: str = Field(default="", alias="PUBLIC_URL")
 
+    # Where the worker sends mail (alerts, reports): an SMTP server without
+    # authentication, as Hop3's email addon injects it (127.0.0.1:25, its
+    # relay). Without SMTP_HOST, the app sends no mail and offers none.
+    smtp_host: str = Field(default="", alias="SMTP_HOST")
+    smtp_port: int = Field(default=25, alias="SMTP_PORT")
+    smtp_from: str = Field(default="", alias="SMTP_FROM")
+
     # Server settings
     debug: bool = Field(default=False, alias="DEBUG")
 
@@ -61,6 +68,10 @@ class Settings(BaseSettings):
         default="aa_session",  # Unique name to avoid conflicts with old cookies
         alias="AUTH_COOKIE_NAME",
     )
+
+    @property
+    def sends_mail(self) -> bool:
+        return bool(self.smtp_host and self.smtp_from)
 
     @model_validator(mode="after")
     def validate_production_settings(self) -> Settings:

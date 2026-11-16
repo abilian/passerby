@@ -262,7 +262,7 @@ def create_app(
         after_request=commit_on_success,
     )
 
-    app.state.settings = settings  # for the error handlers
+    app.state.settings = settings  # for the error handlers, and the templates
     # Set up Dishka dependency injection
     container = make_async_container(
         *(providers or get_providers()), context={Settings: settings}

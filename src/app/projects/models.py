@@ -135,6 +135,8 @@ class Project(UUIDAuditBase):
         String(300), default="", server_default=""
     )
     webhook_failed_at: Mapped[datetime | None] = mapped_column(default=None)
+    # The owner gets the alerts by email too, when the instance sends mail.
+    email_alerts: Mapped[bool] = mapped_column(default=False, server_default=false())
 
     # The project's icon in menus and lists: its site's favicon, fetched by the
     # server, or an image the owner uploaded (which a fetch doesn't replace).
@@ -192,6 +194,11 @@ class Site(UUIDAuditBase):
     # The last page seen showing the opt-out switch, and when.
     optout_path: Mapped[str | None] = mapped_column(default=None)
     optout_seen_at: Mapped[datetime | None] = mapped_column(default=None)
+    # The address the worker checks to know whether the site answers; empty
+    # when the site isn't watched (app.liveness).
+    liveness_url: Mapped[str] = mapped_column(
+        String(500), default="", server_default=""
+    )
 
 
 class UnclaimedHost(UUIDAuditBase):

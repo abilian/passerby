@@ -6,6 +6,7 @@ import argparse
 import asyncio
 import getpass
 import sys
+from contextlib import asynccontextmanager
 from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -17,7 +18,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from app.accounts.models import User, normalize_email
 from app.accounts.users import UserError, create_user, generated_password
-from app.alerts.webhooks import send_alerts
+from app.alerts.reports import send_reports
+from app.alerts.send import Sender, send_alerts, send_incidents
 from app.config import get_settings
 from app.db import load_models, schema_is_current, utcnow
 from app.housekeeping.reapply import reapply_rules
@@ -25,6 +27,7 @@ from app.housekeeping.retention import purge
 from app.imports.base import DumpError
 from app.imports.matomo import MatomoImporter
 from app.imports.umami import UmamiImporter
+from app.liveness.checks import TIMEOUT as LIVENESS_TIMEOUT, check_sites
 from app.projects.icons import IconFetcher, icon_client
 from app.projects.models import Project
 from app.reporting.stats import AsyncStatsService
@@ -38,7 +41,7 @@ from app.worker import Job, work
 
 if TYPE_CHECKING:
     from collections import Counter
-    from collections.abc import Sequence
+    from collections.abc import AsyncGenerator, Sequence
 
     from app.filtering.models import ExcludedReason
 
@@ -379,23 +382,67 @@ ALERTS_EVERY = timedelta(minutes=5)
 WEBHOOK_TIMEOUT = 10
 
 
-async def post_alerts() -> None:
-    settings = get_settings()
-    engine = create_async_engine(settings.async_database_url)
+# Each watched site is checked this often (app.liveness).
+LIVENESS_EVERY = timedelta(minutes=5)
+
+
+@asynccontextmanager
+async def transaction() -> AsyncGenerator[AsyncSession]:
+    """A session for one run of a job, committed if the run succeeds."""
+    engine = create_async_engine(get_settings().async_database_url)
     try:
-        async with (
-            AsyncSession(engine) as session,
-            session.begin(),
-            httpx.AsyncClient(timeout=WEBHOOK_TIMEOUT) as client,
-        ):
-            stats = AsyncStatsService(session, utcnow())
-            await send_alerts(stats, client, settings.public_url)
+        async with AsyncSession(engine) as session, session.begin():
+            yield session
     finally:
         await engine.dispose()
 
 
+async def post_alerts() -> None:
+    now = utcnow()
+    async with (
+        transaction() as session,
+        httpx.AsyncClient(timeout=WEBHOOK_TIMEOUT) as client,
+    ):
+        sender = Sender(client, get_settings(), now)
+        await send_alerts(AsyncStatsService(session, now), sender)
+
+
+async def check_liveness() -> None:
+    now = utcnow()
+    async with (
+        transaction() as session,
+        httpx.AsyncClient(
+            timeout=LIVENESS_TIMEOUT,
+            follow_redirects=True,
+            headers={"user-agent": "Abilian Analytics liveness check"},
+        ) as sites,
+        httpx.AsyncClient(timeout=WEBHOOK_TIMEOUT) as hooks,
+    ):
+        changes = await check_sites(session, sites, now)
+        await send_incidents(session, Sender(hooks, get_settings(), now), changes)
+
+
+async def mail_reports() -> None:
+    settings = get_settings()
+    if not settings.sends_mail:
+        return
+    now = utcnow()
+    async with transaction() as session, httpx.AsyncClient() as client:
+        await send_reports(
+            AsyncStatsService(session, now), Sender(client, settings, now)
+        )
+
+
+# Reports due are looked for this often; they go out from 7:00, local time.
+REPORTS_EVERY = timedelta(minutes=15)
+
 # What `abilian-analytics worker` runs.
-JOBS = [GEOIP_JOB, Job("alerts", ALERTS_EVERY, post_alerts)]
+JOBS = [
+    GEOIP_JOB,
+    Job("alerts", ALERTS_EVERY, post_alerts),
+    Job("liveness", LIVENESS_EVERY, check_liveness),
+    Job("reports", REPORTS_EVERY, mail_reports),
+]
 
 
 async def geoip_keep_updated(args: argparse.Namespace) -> None:

@@ -1,0 +1,136 @@
+"""What the checks say of a project's watched sites: up or down, how often
+they answered, how fast, and the incidents."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any
+from urllib.parse import urlsplit
+
+from sqlalchemy import case, func, or_, select
+from sqlalchemy.orm import aliased
+
+from app.liveness.checks import CHECKS_KEPT
+from app.liveness.models import Incident, LivenessCheck
+from app.projects.models import Site
+
+if TYPE_CHECKING:
+    from datetime import datetime
+    from uuid import UUID
+
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+
+def latest_check(check: type[LivenessCheck]) -> Any:
+    """The moment of the latest check of `check`'s site, for a query that
+    keeps that check alone; over its own alias, so that it correlates with
+    the outer query's check, not with everything."""
+    earlier = aliased(LivenessCheck)
+    return (
+        select(func.max(earlier.checked_at))
+        .where(earlier.site_id == check.site_id)
+        .scalar_subquery()
+    )
+
+
+@dataclass(frozen=True)
+class Uptime:
+    """A watched site, as its checks of the last CHECKS_KEPT found it."""
+
+    site: Site
+    last: LivenessCheck | None  # None until the first check
+    availability: float | None  # the share of checks it answered, in %
+    response_ms: float | None  # the average time of its answers
+    down_since: datetime | None  # the open incident's start
+
+
+def watchable(url: str, hostname: str) -> bool:
+    """Whether a site may be checked at this address: http or https, on the
+    site's own hostname. The worker requests it: any other host would make
+    the server probe addresses of someone's choice."""
+    try:
+        parts = urlsplit(url)
+        host = parts.hostname
+    except ValueError:  # a bracketed host that isn't an address
+        return False
+    return parts.scheme in {"http", "https"} and host == hostname
+
+
+async def uptimes(db: AsyncSession, project_id: UUID, now: datetime) -> list[Uptime]:
+    """The project's watched sites, by hostname, with their figures."""
+    sites = list(
+        await db.scalars(
+            select(Site)
+            .where(Site.project_id == project_id, Site.liveness_url != "")
+            .order_by(Site.hostname)
+        )
+    )
+    ids = [site.id for site in sites]
+    figures = {
+        site_id: (total, answered, ms)
+        for site_id, total, answered, ms in (
+            await db.execute(
+                select(
+                    LivenessCheck.site_id,
+                    func.count(),
+                    func.sum(case((LivenessCheck.ok, 1), else_=0)),
+                    func.avg(LivenessCheck.response_ms),
+                )
+                .where(
+                    LivenessCheck.site_id.in_(ids),
+                    LivenessCheck.checked_at >= now - CHECKS_KEPT,
+                )
+                .group_by(LivenessCheck.site_id)
+            )
+        ).tuples()
+    }
+    latest = latest_check(LivenessCheck)
+    last = {
+        check.site_id: check
+        for check in await db.scalars(
+            select(LivenessCheck).where(
+                LivenessCheck.site_id.in_(ids), LivenessCheck.checked_at == latest
+            )
+        )
+    }
+    down = dict(
+        (
+            await db.execute(
+                select(Incident.site_id, Incident.started_at).where(
+                    Incident.site_id.in_(ids), Incident.ended_at.is_(None)
+                )
+            )
+        )
+        .tuples()
+        .all()
+    )
+    result = []
+    for site in sites:
+        total, answered, ms = figures.get(site.id, (0, 0, None))
+        result.append(
+            Uptime(
+                site=site,
+                last=last.get(site.id),
+                availability=answered * 100 / total if total else None,
+                response_ms=float(ms) if ms is not None else None,
+                down_since=down.get(site.id),
+            )
+        )
+    return result
+
+
+async def incidents_between(
+    db: AsyncSession, project_id: UUID, start: datetime, end: datetime
+) -> list[tuple[Site, Incident]]:
+    """The project's incidents that overlap [start, end), the oldest first."""
+    rows = await db.execute(
+        select(Site, Incident)
+        .join(Incident, Incident.site_id == Site.id)
+        .where(
+            Site.project_id == project_id,
+            Incident.started_at < end,
+            or_(Incident.ended_at.is_(None), Incident.ended_at >= start),
+        )
+        .order_by(Incident.started_at)
+    )
+    return list(rows.tuples())

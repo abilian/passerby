@@ -11,7 +11,8 @@ import pytest
 from sqlalchemy import select
 
 from app.alerts.models import PostedAlert
-from app.alerts.webhooks import send_alerts
+from app.alerts.send import Sender, send_alerts
+from app.config import Settings
 from app.reporting.stats import AsyncStatsService
 from tests.b_integration.conftest import NOW
 
@@ -39,7 +40,12 @@ class Chat:
 
 async def run(db_session, chat: Chat, now=NOW) -> None:
     async with chat.client() as client:
-        await send_alerts(AsyncStatsService(db_session, now), client, "https://stats")
+        settings = Settings(
+            DATABASE_URL="sqlite://", DEBUG=True, PUBLIC_URL="https://stats"
+        )
+        await send_alerts(
+            AsyncStatsService(db_session, now), Sender(client, settings, now)
+        )
     await db_session.flush()
 
 

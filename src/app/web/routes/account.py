@@ -1,16 +1,21 @@
-"""The signed-in user's own account: password and API token."""
+"""The signed-in user's own account: password, API token, email reports."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Annotated, Any
+from zoneinfo import ZoneInfo
 
 from dishka.integrations.litestar import FromDishka, inject
-from litestar import Controller, get, post
+from litestar import Controller, Request, get, post
 from litestar.params import FromQuery  # noqa: TC002 - Litestar reads it at runtime
 from litestar.response import Redirect, Template
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession  # noqa: TC002 - Dishka
 
 from app.accounts.models import User  # noqa: TC001 - Dishka
+from app.alerts.models import Frequency, ReportSubscription
+from app.db import utcnow
 from app.web.auth.guards import auth_guard
 from app.web.auth.session import SessionManager  # noqa: TC001 - Dishka
 from app.web.forms import PASSWORD_ATTEMPTS, FormBody
@@ -24,6 +29,7 @@ NOTICES = {
     "password": "Your password is changed; other devices are signed out.",
     "sessions": "Every other device is signed out.",
     "revoked": "The API token is revoked: it no longer opens the API.",
+    "reports": "Your email reports are saved.",
 }
 
 
@@ -51,11 +57,24 @@ class AccountController(Controller):
     include_in_schema = False  # pages, not the API: /docs is the API's
 
     @staticmethod
-    def page(user: User, sidebar: Sidebar, **context: Any) -> Template:
+    async def page(
+        db: AsyncSession, user: User, sidebar: Sidebar, **context: Any
+    ) -> Template:
         status = 400 if context.get("error") else 200
+        reports = dict(
+            (
+                await db.execute(
+                    select(
+                        ReportSubscription.project_id, ReportSubscription.frequency
+                    ).where(ReportSubscription.user_id == user.id)
+                )
+            )
+            .tuples()
+            .all()
+        )
         return Template(
             "account.html",
-            context={"user": user, "sidebar": sidebar, **context},
+            context={"user": user, "sidebar": sidebar, "reports": reports, **context},
             status_code=status,
         )
 
@@ -65,10 +84,11 @@ class AccountController(Controller):
         self,
         user: FromDishka[User],
         sidebar: FromDishka[Sidebar],
+        db: FromDishka[AsyncSession],
         done: FromQuery[str] = "",
     ) -> Template:
         """The account page; `done` names what was just changed."""
-        return self.page(user, sidebar, notice=NOTICES.get(done, ""))
+        return await self.page(db, user, sidebar, notice=NOTICES.get(done, ""))
 
     @post("/password", middleware=[PASSWORD_ATTEMPTS.middleware])
     @inject
@@ -77,12 +97,13 @@ class AccountController(Controller):
         user: FromDishka[User],
         sidebar: FromDishka[Sidebar],
         session_manager: FromDishka[SessionManager],
+        db: FromDishka[AsyncSession],
         data: Annotated[PasswordForm, FormBody],
     ) -> Redirect | Template:
         """Change one's password, knowing the current one. Rate-limited like
         the login: it checks a password."""
         if problem := password_problem(user, data):
-            return self.page(user, sidebar, error=problem)
+            return await self.page(db, user, sidebar, error=problem)
         user.set_password(data.new)
         # Whoever else held a session (a stolen cookie, a forgotten
         # computer) is out; this device stays in with a fresh one.
@@ -113,11 +134,52 @@ class AccountController(Controller):
         self,
         user: FromDishka[User],
         sidebar: FromDishka[Sidebar],
+        db: FromDishka[AsyncSession],
     ) -> Template:
         """A new API token, replacing any other. Shown once, on this answer:
         never in a URL, and only its hash is stored."""
         token = user.generate_api_token(expires_in_days=TOKEN_DAYS)
-        return self.page(user, sidebar, token=token)
+        return await self.page(db, user, sidebar, token=token)
+
+    @post("/reports")
+    @inject
+    async def set_reports(
+        self,
+        request: Request,
+        user: FromDishka[User],
+        sidebar: FromDishka[Sidebar],
+        db: FromDishka[AsyncSession],
+    ) -> Redirect:
+        """Which projects the user gets an email report of, and how often:
+        a field per project they can read (report-<id>: weekly, monthly, or
+        empty for none). A new report's first goes on the next Monday, or
+        1st: the day it is asked for counts as sent."""
+        form = await request.form()
+        today = utcnow().astimezone(ZoneInfo(user.timezone)).date()
+        current = {
+            s.project_id: s
+            for s in await db.scalars(
+                select(ReportSubscription).where(ReportSubscription.user_id == user.id)
+            )
+        }
+        for project in sidebar.projects + sidebar.shared:
+            choice = form.get(f"report-{project.id}", "")
+            subscription = current.get(project.id)
+            if choice not in set(Frequency):
+                if subscription is not None:
+                    await db.delete(subscription)
+            elif subscription is not None:
+                subscription.frequency = Frequency(choice)
+            else:
+                db.add(
+                    ReportSubscription(
+                        user_id=user.id,
+                        project_id=project.id,
+                        frequency=Frequency(choice),
+                        last_sent_on=today,
+                    )
+                )
+        return Redirect(path="/account/", query_params={"done": "reports"})
 
     @post("/token/revoke")
     @inject

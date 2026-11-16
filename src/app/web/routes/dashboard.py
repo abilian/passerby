@@ -14,7 +14,12 @@ from sqlalchemy.ext.asyncio import AsyncSession  # noqa: TC002 - Dishka
 
 from app.accounts.models import User  # noqa: TC001 - Dishka
 from app.projects.models import ProjectStar
-from app.reporting.attention import dismissed, project_problems, worst
+from app.reporting.attention import (
+    dismissed,
+    project_problems,
+    site_problems,
+    worst,
+)
 from app.reporting.periods import choose_range
 from app.reporting.stats import AsyncStatsService, Overview, Summary
 from app.web.auth.guards import auth_guard
@@ -138,14 +143,18 @@ class DashboardController(Controller):
         hidden = await dismissed(db, user, now)
         shown = [p for p in projects if p.id in stars or not starred]
         # The owner's to fix: a viewer sees the figures only.
+        mine = [p for p in shown if p.owner_id == user.id]
         problems = {
-            p.id: [
-                problem
-                for problem in project_problems(overview[p.id], now, user.timezone)
-                if problem.key(p.id) not in hidden
-            ]
-            for p in shown
-            if p.owner_id == user.id
+            p.id: project_problems(overview[p.id], now, user.timezone) for p in mine
+        }
+        for project, problem in await site_problems(db, mine, now, user.timezone):
+            problems[project.id].append(problem)
+        problems = {
+            pid: sorted(
+                (p for p in found if p.key(pid) not in hidden),
+                key=lambda problem: worst([problem]),
+            )
+            for pid, found in problems.items()
         }
         rows = [
             {

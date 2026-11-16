@@ -148,6 +148,37 @@
 {% if details and rows %}<div class="ads-card__foot"><a href="details/{{ details }}/{{ url_with() }}">All {{ title | lower }}</a></div>{% endif %}
 {% endmacro %}
 
+{# Uptime: the watched sites, as the worker's checks of the last 30 days found them. #}
+{% if uptimes %}
+<div class="ads-card" id="uptime">
+  <div class="ads-card__head"><div>
+    <h2 class="ads-card__title">Uptime</h2>
+    <p class="ads-card__subtitle">Checked every 5 minutes; the last 30 days.</p>
+  </div></div>
+  <div class="ads-table-scroll">
+    <table class="ads-table ads-table--nowrap ads-table--vcenter">
+      <thead><tr><th>Site</th><th>Now</th><th class="ads-end">Answered</th><th class="ads-end">Response</th><th class="ads-end">Certificate until</th></tr></thead>
+      <tbody>
+        {% for up in uptimes %}
+        <tr>
+          <td>{{ up.site.hostname }}</td>
+          <td>
+            {%- if up.down_since %}<span class="ads-status ads-tone-danger"><span class="ads-status__dot"></span>Down since {{ when(up.down_since, tz) }}</span>
+            {%- elif up.last and up.last.ok %}<span class="ads-status ads-tone-success"><span class="ads-status__dot"></span>Up</span>
+            {%- elif up.last %}<span class="ads-status ads-tone-warning"><span class="ads-status__dot"></span>{{ up.last.reason }}</span>
+            {%- else %}<span class="ads-muted">Not checked yet</span>{% endif -%}
+          </td>
+          <td class="ads-end">{{ ("%.2f%%" | format(up.availability)) if up.availability is not none else "–" }}</td>
+          <td class="ads-end">{{ ("%.0f ms" | format(up.response_ms)) if up.response_ms is not none else "–" }}</td>
+          <td class="ads-end">{{ when(up.last.cert_expires_at, tz) if up.last and up.last.cert_expires_at else "–" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
 {# Goals: the visits that reached each of the project's goals, against the period before.
    A row filters the report to those visits. #}
 {% if stats.goals %}

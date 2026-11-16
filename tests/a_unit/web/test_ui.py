@@ -10,8 +10,8 @@ import pytest
 
 from app.filtering.models import ExcludedReason
 from app.projects.models import Project
+from app.text import DASH, duration
 from app.web.ui import (
-    DASH,
     REASONS,
     Asset,
     Sidebar,
@@ -20,7 +20,6 @@ from app.web.ui import (
     chart,
     chart_ticks,
     country_name,
-    duration,
     flag,
     icon,
     num,

@@ -14,9 +14,10 @@ from litestar.params import (
 )
 from litestar.response import Redirect
 
+from app.liveness.status import incidents_between, uptimes
 from app.reporting.filters import FILTER_NAMES, Filters
-from app.reporting.periods import choose_range
-from app.text import when
+from app.reporting.periods import chart_position, choose_range, time_buckets
+from app.text import lasted, when
 from app.web.forms import (
     RangeKey,
     range_context,
@@ -116,6 +117,24 @@ async def report_page(
         query.end,
     )
     stats = await stats_service.get_stats(project, choice.period, tz, filters)
+    period, db = choice.period, stats_service.session
+    buckets = time_buckets(period, tz)
+    # An incident's mark says when it began, and how long it lasted.
+    downs = [
+        (
+            chart_position(incident.started_at, buckets, tz),
+            f"{when(incident.started_at, tz.key)}: {site.hostname} down"
+            + (
+                f" for {lasted(incident.ended_at - incident.started_at)}"
+                if incident.ended_at
+                else ", still"
+            )
+            + f" ({incident.reason})",
+        )
+        for site, incident in await incidents_between(
+            db, project.id, period.start, period.end
+        )
+    ]
     return {
         "project": project,
         "filters": filters,
@@ -125,7 +144,9 @@ async def report_page(
         "marks": [
             (note["x"], f"{when(note['at'], tz.key)}: {note['text']}")
             for note in stats.annotations
-        ],
+        ]
+        + downs,
+        "uptimes": await uptimes(db, project.id, now),
         "metric": query.metric,
         "pages": query.pages,
         "sources": query.sources,

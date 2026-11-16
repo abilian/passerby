@@ -13,10 +13,11 @@ from pytest_archon import archrule
 # never from above, nor from a neighbour on its layer.
 LAYERS = [
     ["app.db", "app.config", "app.text"],
+    ["app.mail"],
     ["app.accounts"],
     ["app.projects"],
     ["app.sharing", "app.filtering"],
-    ["app.tracking"],
+    ["app.tracking", "app.liveness"],
     ["app.reporting", "app.imports", "app.housekeeping"],
     ["app.alerts"],
     ["app.worker"],

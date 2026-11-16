@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Email**: weekly or monthly **email reports**, chosen per project on the account page; and alerts by email, from a project's settings. Through the SMTP server `SMTP_HOST` names, such as Hop3's email addon; without it, nothing is offered.
+- **Liveness checks**, optional, per site: the worker requests the site every 5 minutes. Two failures in a row open an incident, shown on the bell and the report, posted to the webhook, and marked on the chart; an **Uptime** card gives each watched site's availability over 30 days, response time and certificate expiry. A certificate expiring within 14 days shows on the bell.
 - **Alerts by webhook**: a project's settings take a Slack or Mattermost incoming webhook, or any address taking JSON. The worker posts each problem the bell shows once, when it appears, with a link to the report when `PUBLIC_URL` is set.
 - **`abilian-analytics worker`** runs the background jobs, each at its interval; a failing job is retried at its next turn without stopping the others. On Hop3, the `geoip` worker becomes `worker`.
 - **Notes on the chart**: a dated text, added from a project's report, marked on its chart with a dashed line. Share links and viewers see them.

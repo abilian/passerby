@@ -16,6 +16,7 @@ from litestar.datastructures import (
 )
 from litestar.enums import RequestEncodingType
 from litestar.exceptions import (
+    ClientException,
     NotFoundException,
 )
 from litestar.params import Body, FromPath, FromQuery
@@ -24,9 +25,11 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession  # noqa: TC002 - Dishka
 
 from app.accounts.models import User
-from app.alerts.models import PostedAlert
+from app.alerts.models import PostedAlert, ReportSubscription
 from app.db import utcnow
 from app.housekeeping.health import exemption_checks
+from app.liveness.models import Incident, LivenessCheck
+from app.liveness.status import uptimes, watchable
 from app.projects.icons import (
     MAX_ICON_BYTES,
     IconError,
@@ -53,6 +56,7 @@ from app.web.auth.guards import (
     staff_guard,
 )
 from app.web.forms import (
+    MAX_WEBHOOK_URL,
     FormBody,
     FormError,
     parse_asns,
@@ -82,6 +86,12 @@ class ProjectForm:
     excluded_asns: str = ""
     retention_days: str = ""
     webhook_url: str = ""
+    email_alerts: str = ""
+
+
+@dataclass
+class WatchForm:
+    url: str
 
 
 @dataclass
@@ -133,6 +143,7 @@ async def apply_form(db: AsyncSession, project: Project, form: ProjectForm) -> N
     project.blocked_countries = blocked_countries
     project.excluded_asns = excluded_asns
     project.retention_days = retention_days
+    project.email_alerts = bool(form.email_alerts)
     if webhook_url != project.webhook_url:  # a new address: its old error is moot
         project.webhook_url, project.webhook_error = webhook_url, ""
     existing = {p.pattern: p for p in project.host_patterns}
@@ -153,6 +164,7 @@ def project_form(project: Project) -> ProjectForm:
         excluded_asns=project.excluded_asns,
         retention_days=str(project.retention_days or ""),
         webhook_url=project.webhook_url,
+        email_alerts="on" if project.email_alerts else "",
     )
 
 
@@ -175,6 +187,8 @@ async def settings_page(
         "project": project,
         "form": form,
         "sites": sites,
+        # The watched sites' status, by site.
+        "uptimes": {u.site.id: u for u in await uptimes(db, project.id, utcnow())},
         "exemption": exemption_checks(project, sites),
         "share_links": await share_links(db, project),
         "viewers": await project_viewers(db, project),
@@ -243,6 +257,10 @@ async def project_viewers(db: AsyncSession, project: Project) -> list[Any]:
 
 async def delete_project(db: AsyncSession, project: Project) -> None:
     """Delete a project and all its data, children first."""
+    # What hangs on the project's sites, before the sites.
+    sites = select(Site.id).where(Site.project_id == project.id)
+    for checked in (LivenessCheck, Incident):
+        await db.execute(delete(checked).where(checked.site_id.in_(sites)))
     for model in (
         Event,
         Visit,
@@ -253,6 +271,7 @@ async def delete_project(db: AsyncSession, project: Project) -> None:
         Goal,
         Annotation,
         PostedAlert,
+        ReportSubscription,
     ):
         await db.execute(delete(model).where(model.project_id == project.id))
     await db.delete(project)
@@ -559,6 +578,45 @@ class ProjectsController(Controller):
             update(Site)
             .where(Site.id == site_id, Site.project_id == project.id)
             .values(archived_at=None)
+        )
+        return Redirect(path=f"/projects/{project.id}/settings/#sites")
+
+    @post("/{project_id:uuid}/sites/{site_id:uuid}/watch/")
+    @inject
+    async def watch_site(
+        self,
+        site_id: FromPath[UUID],
+        project: FromDishka[Project],
+        db: FromDishka[AsyncSession],
+        data: Annotated[WatchForm, FormBody],
+    ) -> Redirect:
+        """Check that the site answers, every few minutes, at an address of
+        its own."""
+        site = await db.scalar(
+            select(Site).where(Site.id == site_id, Site.project_id == project.id)
+        )
+        if site is None:
+            raise NotFoundException
+        url = data.url.strip()
+        if not watchable(url, site.hostname) or len(url) > MAX_WEBHOOK_URL:
+            msg = f"Check an http or https address of {site.hostname}."
+            raise ClientException(msg)
+        site.liveness_url = url
+        return Redirect(path=f"/projects/{project.id}/settings/#sites")
+
+    @post("/{project_id:uuid}/sites/{site_id:uuid}/unwatch/")
+    @inject
+    async def unwatch_site(
+        self,
+        site_id: FromPath[UUID],
+        project: FromDishka[Project],
+        db: FromDishka[AsyncSession],
+    ) -> Redirect:
+        """Stop checking the site; its incidents stay."""
+        await db.execute(
+            update(Site)
+            .where(Site.id == site_id, Site.project_id == project.id)
+            .values(liveness_url="")
         )
         return Redirect(path=f"/projects/{project.id}/settings/#sites")
 

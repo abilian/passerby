@@ -23,7 +23,7 @@ from markupsafe import Markup
 from app.filtering.models import ExcludedReason
 from app.reporting.models import MAX_NOTE
 from app.reporting.stats import MIN_VISITS
-from app.text import num, when
+from app.text import duration, num, when
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -132,16 +132,6 @@ TONES = {
 NOTABLE_PCT = 5
 NOTABLE_COUNT = 20
 NOTABLE_POINTS = 2
-
-DASH = "\u2013"  # for a missing value
-
-
-def duration(seconds: float | None) -> str:
-    """3m 05s, or 42s; a dash when there is nothing to average."""
-    if seconds is None:
-        return DASH
-    minutes, secs = divmod(round(seconds), 60)
-    return f"{minutes}m {secs:02d}s" if minutes else f"{secs}s"
 
 
 def _change_span(tone: str, title: str, text: str) -> Markup:

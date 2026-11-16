@@ -4,8 +4,11 @@ health)."""
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
+
+# For a missing value.
+DASH = "\u2013"
 
 
 def num(value: float) -> str:
@@ -26,3 +29,22 @@ def when(moment: datetime, tz: str, now: datetime | None = None) -> str:
         "" if local.year == this_year else f" {local.year}"
     )
     return f"{day} {local:%H:%M}"
+
+
+def lasted(span: timedelta) -> str:
+    """How long something lasted, to the minute: 12 min, 3 h 05 min, 2 d 4 h."""
+    minutes = max(1, round(span.total_seconds() / 60))
+    hours, minutes = divmod(minutes, 60)
+    days, hours = divmod(hours, 24)
+    if days:
+        return f"{days} d {hours} h"
+    return f"{hours} h {minutes:02d} min" if hours else f"{minutes} min"
+
+
+def duration(seconds: float | None) -> str:
+    """A visit's length: 3m 05s, or 42s; a dash when there is nothing to
+    average."""
+    if seconds is None:
+        return DASH
+    minutes, secs = divmod(round(seconds), 60)
+    return f"{minutes}m {secs:02d}s" if minutes else f"{secs}s"

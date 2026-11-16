@@ -14,7 +14,9 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 
-from app.projects.models import UnclaimedHost
+from app.liveness.models import Incident, LivenessCheck
+from app.liveness.status import latest_check
+from app.projects.models import Site, UnclaimedHost
 from app.reporting.models import Dismissal
 from app.reporting.periods import Period
 from app.text import num, when
@@ -29,7 +31,7 @@ if TYPE_CHECKING:
     from app.reporting.stats import AsyncStatsService, Overview
 
 Tone = Literal["danger", "warning", "info"]
-Kind = Literal["silence", "drop", "surge"]
+Kind = Literal["silence", "drop", "surge", "down", "certificate"]
 
 # A project with no counted visit for this long has probably lost its tracker.
 # Past the second limit it isn't news any more: the project is abandoned, and
@@ -49,6 +51,8 @@ SURGE_MIN_VISITS = 20
 DISMISS_FOR = timedelta(days=7)
 # The period the problems are judged on, against the one before.
 WATCHED = timedelta(days=7)
+# A watched site's certificate expiring within this is a warning.
+CERT_WARNING = timedelta(days=14)
 
 
 @dataclass(frozen=True)
@@ -57,10 +61,12 @@ class Problem:
     tone: Tone
     title: str
     detail: str
+    site: str = ""  # the hostname, for a problem of one site (down, certificate)
 
     def key(self, project_id: object) -> str:
         """What a dismissal of this problem records."""
-        return f"{project_id}:{self.kind}"
+        key = f"{project_id}:{self.kind}"
+        return f"{key}:{self.site}" if self.site else key
 
 
 def project_problems(figures: Overview, now: datetime, tz: str) -> list[Problem]:
@@ -181,8 +187,8 @@ async def find_attention(
         (project, problem)
         for project in owned
         for problem in project_problems(overview[project.id], now, user.timezone)
-        if problem.key(project.id) not in hidden
-    ]
+    ] + await site_problems(db, owned, now, user.timezone)
+    found = [pair for pair in found if pair[1].key(pair[0].id) not in hidden]
     found.sort(key=lambda pair: worst([pair[1]]))
     unclaimed = (
         [
@@ -196,3 +202,53 @@ async def find_attention(
         else []
     )
     return Attention(found, unclaimed)
+
+
+async def site_problems(
+    db: AsyncSession, owned: Sequence[Project], now: datetime, tz: str
+) -> list[tuple[Project, Problem]]:
+    """The watched sites that are down, or whose certificate expires within
+    CERT_WARNING, as their latest check found (app.liveness)."""
+    projects = {project.id: project for project in owned}
+    down = await db.execute(
+        select(Site, Incident)
+        .join(Incident, Incident.site_id == Site.id)
+        .where(Site.project_id.in_(projects), Incident.ended_at.is_(None))
+    )
+    found = [
+        (
+            projects[site.project_id],
+            Problem(
+                "down",
+                "danger",
+                f"{site.hostname} is down",
+                f"Since {when(incident.started_at, tz)}: {incident.reason}",
+                site=site.hostname,
+            ),
+        )
+        for site, incident in down.tuples()
+    ]
+    expiring = await db.execute(
+        select(Site, LivenessCheck.cert_expires_at)
+        .join(LivenessCheck, LivenessCheck.site_id == Site.id)
+        .where(
+            Site.project_id.in_(projects),
+            Site.liveness_url != "",
+            LivenessCheck.checked_at == latest_check(LivenessCheck),
+            LivenessCheck.cert_expires_at < now + CERT_WARNING,
+        )
+    )
+    for site, expires in expiring.tuples():
+        assert expires is not None  # the query compares it: it has one
+        days = max(0, (expires - now).days)
+        found.append((
+            projects[site.project_id],
+            Problem(
+                "certificate",
+                "warning",
+                f"{site.hostname}: certificate expires in {days} days",
+                f"On {when(expires, tz)}; renew it, or browsers will refuse the site",
+                site=site.hostname,
+            ),
+        ))  # fmt: skip
+    return found

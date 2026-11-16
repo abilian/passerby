@@ -1,0 +1,177 @@
+"""Email reports: a project's week, or month, in a plain-text email, to the
+users who asked for it on their account page. Sent by the worker."""
+
+from __future__ import annotations
+
+import sys
+from datetime import date, datetime, timedelta
+from typing import TYPE_CHECKING
+from zoneinfo import ZoneInfo
+
+from sqlalchemy import delete, select
+
+from app.accounts.models import User
+from app.alerts.models import Frequency, ReportSubscription
+from app.mail import message as mail_message, send as send_mail
+from app.projects.models import Project, StatusEnum
+from app.reporting.attention import find_attention
+from app.reporting.periods import Period, local_midnight
+from app.sharing.models import ProjectViewer
+from app.text import DASH, duration, num
+
+if TYPE_CHECKING:
+    from app.alerts.send import Sender
+    from app.reporting.attention import Problem
+    from app.reporting.stats import AsyncStatsService, Report
+
+# Reports go out from this hour, in each user's timezone: read with the
+# morning's mail.
+SEND_HOUR = 7
+# The rows of each table a report lists.
+TOP_ROWS = 5
+
+
+def due_day(frequency: Frequency, now: datetime) -> date:
+    """The latest day a report was due, as of `now` (local): the last Monday,
+    or 1st, whose SEND_HOUR has come."""
+    today = now.date() - timedelta(days=1 if now.hour < SEND_HOUR else 0)
+    if frequency is Frequency.WEEKLY:
+        return today - timedelta(days=today.weekday())
+    return today.replace(day=1)
+
+
+def covered(frequency: Frequency, day: date) -> tuple[date, date]:
+    """The first and last local days a report due on `day` covers: the week,
+    or the month, that ended the day before."""
+    last = day - timedelta(days=1)
+    if frequency is Frequency.WEEKLY:
+        return day - timedelta(days=7), last
+    return last.replace(day=1), last
+
+
+def change(current: float, previous: float, unit: str) -> str:
+    """How a figure moved: "+12% on the week before"."""
+    if not previous:
+        return "" if not current else f"none the {unit} before"
+    pct = round((current - previous) * 100 / previous)
+    return f"{pct:+d}% on the {unit} before"
+
+
+def report_text(
+    project: Project,
+    frequency: Frequency,
+    days: tuple[date, date],
+    report: Report,
+    problems: list[Problem],
+    link: str,
+) -> tuple[str, str]:
+    """A report's subject and body, in plain text: it reads the same in every
+    mail client."""
+    first, last = days
+    unit = "week" if frequency is Frequency.WEEKLY else "month"
+    span = f"{first.day} {first:%b} to {last.day} {last:%b %Y}"
+    before = report.compare
+    figures = [
+        ("Visits", num(report.visits), change(report.visits, before.visits, unit)),
+        (
+            "Page views",
+            num(report.pageviews),
+            change(report.pageviews, before.pageviews, unit),
+        ),
+        (
+            "Bounce rate",
+            f"{report.bounce_rate_pct:.0f}%"
+            if report.bounce_rate_pct is not None
+            else DASH,
+            "",
+        ),
+        ("Visit duration", duration(report.avg_visit_duration), ""),
+    ]
+    lines = [f"{project.name}, {span}", ""]
+    lines += [
+        f"{label:<16}{value:>8}   {moved}".rstrip() for label, value, moved in figures
+    ]
+    for title, rows in (
+        ("Top pages", report.pages),
+        ("Top referrers", report.referrers),
+    ):
+        if rows:
+            lines += ["", title]
+            lines += [
+                f"{num(row['count']):>8}  {row['value']}" for row in rows[:TOP_ROWS]
+            ]
+    if problems:
+        lines += ["", "Needs a look"]
+        lines += [f"- {p.title}: {p.detail}" for p in problems]
+    if link:
+        query = f"?range=custom&start={first}&end={last}"
+        lines += ["", f"The full report: {link}{query}"]
+    lines += [
+        "",
+        f"You get this report every {unit}; your account page changes that.",
+    ]
+    return f"{project.name}: your {unit}, {span}", "\n".join(lines) + "\n"
+
+
+async def send_reports(stats: AsyncStatsService, sender: Sender) -> None:
+    """Send each report that is due, in its user's timezone. A user who may
+    no longer read the project loses the subscription; a mail that fails
+    goes again at the next turn."""
+    db, now = stats.session, stats.now
+    rows = await db.execute(
+        select(ReportSubscription, User, Project)
+        .join(User, User.id == ReportSubscription.user_id)
+        .join(Project, Project.id == ReportSubscription.project_id)
+        .where(User.is_active, Project.status == StatusEnum.ACTIVE)
+    )
+    for subscription, user, project in rows.tuples():
+        owner = project.owner_id == user.id
+        if not owner and not await db.scalar(
+            select(ProjectViewer.id).where(
+                ProjectViewer.project_id == project.id,
+                ProjectViewer.user_id == user.id,
+            )
+        ):
+            await db.execute(
+                delete(ReportSubscription).where(
+                    ReportSubscription.id == subscription.id
+                )
+            )
+            continue
+        tz = ZoneInfo(user.timezone)
+        day = due_day(subscription.frequency, now.astimezone(tz))
+        if subscription.last_sent_on >= day:
+            continue
+        first, last = covered(subscription.frequency, day)
+        period = Period(
+            local_midnight(first, tz), local_midnight(last + timedelta(days=1), tz)
+        )
+        report = await stats.get_stats(project, period, tz)
+        # The problems are the owner's to act on.
+        problems = (
+            [
+                p
+                for _, p in (
+                    await find_attention(stats, user, [project], is_staff=False)
+                ).problems
+            ]
+            if owner
+            else []
+        )
+        subject, text = report_text(
+            project,
+            subscription.frequency,
+            (first, last),
+            report,
+            problems,
+            sender.link(project).strip(),
+        )
+        try:
+            await send_mail(
+                sender.settings,
+                mail_message(sender.settings, user.email, subject, text),
+            )
+        except OSError as e:  # smtplib's errors, and the relay unreachable
+            print(f"error: report to {user.email} failed: {e}", file=sys.stderr)
+            continue
+        subscription.last_sent_on = day

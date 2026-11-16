@@ -84,8 +84,15 @@
           <div class="ads-field">
             <label class="ads-label" for="webhook">Webhook</label>
             <input class="ads-input" id="webhook" name="webhook_url" type="url" value="{{ form.webhook_url }}" placeholder="https://hooks.slack.com/services/…" aria-describedby="webhook-help">
-            <span class="ads-help" id="webhook-help">A Slack or Mattermost incoming webhook, or any address taking JSON. Each problem the bell shows is posted once, when it appears: no traffic for two days, traffic down by half, a surge of left-out visits. Leave empty for none.</span>
+            <span class="ads-help" id="webhook-help">A Slack or Mattermost incoming webhook, or any address taking JSON. Each problem the bell shows is posted once, when it appears: no traffic for two days, traffic down by half, a surge of left-out visits, a watched site down, and back up. Leave empty for none.</span>
           </div>
+          {% if request.app.state.settings.sends_mail %}
+          <label class="ads-switch">
+            <input type="checkbox" name="email_alerts"{{ " checked" if form.email_alerts }}>
+            <span class="ads-switch__track"></span>
+            Email them to me too, at {{ user.email }}
+          </label>
+          {% endif %}
         </div>
       </div>
     </form>
@@ -94,12 +101,33 @@
     <div class="ads-card" id="sites">
       <div class="ads-card__head"><h2 class="ads-card__title">Sites</h2></div>
       <div class="ads-card__body ads-stack ads-gap-sm">
-        <p class="ads-muted">The hostnames these patterns have caught. Archive one to stop recording its hits, as for a test or retired site: its history stays in the reports. Each shows the last page seen with the opt-out switch.</p>
+        <p class="ads-muted">The hostnames these patterns have caught. Archive one to stop recording its hits, as for a test or retired site: its history stays in the reports. Each shows the last page seen with the opt-out switch, and can be checked every 5 minutes to know that it answers.</p>
         {% for site in sites %}
         <div class="ads-spread">
           <div>
             <div>{{ site.hostname }} <span class="ads-muted">first visit {{ when(site.created_at, user.timezone) }}{% if site.archived_at %}, archived {{ when(site.archived_at, user.timezone) }}{% endif %}</span></div>
             <div class="ads-muted">{% if site.optout_seen_at %}Opt-out switch on <a href="https://{{ site.hostname }}{{ site.optout_path }}">{{ site.optout_path }}</a>, seen {{ when(site.optout_seen_at, user.timezone) }}{% else %}Opt-out switch not seen yet{% endif %}</div>
+            {# Liveness: whether the site answers, checked by the worker (app.liveness). #}
+            {% if not site.archived_at %}
+            {% set up = uptimes.get(site.id) %}
+            {% if up %}
+            <div class="ads-cluster ads-gap-sm">
+              <span class="ads-muted">Checked at {{ site.liveness_url }}:</span>
+              {% if up.down_since %}<span class="ads-status ads-tone-danger"><span class="ads-status__dot"></span>down since {{ when(up.down_since, user.timezone) }}</span>
+              {% elif up.last and up.last.ok %}<span class="ads-status ads-tone-success"><span class="ads-status__dot"></span>up, {{ up.last.response_ms }} ms</span>
+              {% elif up.last %}<span class="ads-status ads-tone-warning"><span class="ads-status__dot"></span>{{ up.last.reason }}</span>
+              {% else %}<span class="ads-muted">not checked yet</span>{% endif %}
+              <form method="post" action="/projects/{{ project.id }}/sites/{{ site.id }}/unwatch/">
+                <button class="ads-btn ads-btn--ghost ads-btn--sm" aria-label="Stop checking {{ site.hostname }}">Stop checking</button>
+              </form>
+            </div>
+            {% else %}
+            <form class="ads-cluster ads-gap-sm aa-notes__form" method="post" action="/projects/{{ project.id }}/sites/{{ site.id }}/watch/">
+              <input class="ads-input" name="url" type="url" value="https://{{ site.hostname }}/" required aria-label="Address to check on {{ site.hostname }}">
+              <button class="ads-btn ads-btn--ghost ads-btn--sm">Check it answers</button>
+            </form>
+            {% endif %}
+            {% endif %}
           </div>
           <form method="post" action="/projects/{{ project.id }}/sites/{{ site.id }}/{{ 'restore' if site.archived_at else 'archive' }}/">
             <button class="ads-btn ads-btn--ghost ads-btn--sm" aria-label="{{ 'Restore' if site.archived_at else 'Archive' }} {{ site.hostname }}">{{ "Restore" if site.archived_at else "Archive" }}</button>
