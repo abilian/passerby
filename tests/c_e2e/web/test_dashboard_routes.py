@@ -79,7 +79,9 @@ async def test_a_silent_project_is_marked(
     async with AsyncTestClient(app=litestar_app, cookies=owner_cookies) as client:
         response = await client.get("/dashboard/")
 
-    assert "No traffic for 3 days" in response.text
+    # An icon, which says it in its tip and leads to the report.
+    assert 'aria-label="No traffic for 3 days"' in response.text
+    assert "<strong>No traffic" not in response.text
 
 
 def order(html: str, *names: str) -> list[str]:

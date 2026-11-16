@@ -301,3 +301,6 @@
   line-height: 1.1rem;
   border-radius: 999px;
 }
+
+/* The overview's alert: one icon per project, in its worst alert's tone. */
+.aa-alert-icon { display: inline-flex; color: var(--ads-tone); }

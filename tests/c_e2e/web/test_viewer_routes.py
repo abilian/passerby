@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 import pytest
 from litestar.testing import AsyncTestClient
 from sqlalchemy import func, select
@@ -140,3 +142,23 @@ async def test_a_viewer_sees_the_projects_icon(
 
     assert response.status_code == 200
     assert response.content == image()
+
+
+async def test_alerts_are_the_owners(
+    litestar_app, db_session, owner, owner_cookies, client_user, client_cookies
+) -> None:
+    """The report shows a project's alerts to its owner; a viewer has no
+    alert to act on."""
+    project = make_project(db_session, owner, "quiet.example.com", name="Quiet")
+    add_visit(db_session, project, "quiet.example.com", "/", ago=timedelta(days=3))
+    db_session.add(ProjectViewer(project_id=project.id, user_id=client_user.id))
+    db_session.commit()
+
+    async with AsyncTestClient(app=litestar_app) as client:
+        as_device(client, owner_cookies)
+        mine = await client.get(f"/projects/{project.id}/?range=30d")
+        as_device(client, client_cookies)
+        theirs = await client.get(f"/projects/{project.id}/?range=30d")
+
+    assert "<strong>No traffic for 3 days</strong>" in mine.text
+    assert "No traffic for 3 days" not in theirs.text

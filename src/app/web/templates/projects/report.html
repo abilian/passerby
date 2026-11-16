@@ -18,5 +18,13 @@
 {% endblock %}
 
 {% block body %}
+{# What needs the owner's look, over the last 7 days (reporting.attention), whatever the range. #}
+{% for problem in alerts %}
+<div class="ads-alert {{ tones[problem.tone] }}" role="status"><div class="ads-alert__desc">
+  <strong>{{ problem.title }}</strong> {{ problem.detail }}.
+  {% if problem.kind == "surge" %}<a href="/projects/{{ project.id }}/filtering/">See what was filtered</a>.{% endif %}
+  <a href="/attention/">Over the last 7 days, with the other alerts</a>.
+</div></div>
+{% endfor %}
 {% include "projects/_report.html" %}
 {% endblock %}

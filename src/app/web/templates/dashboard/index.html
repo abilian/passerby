@@ -100,7 +100,9 @@
           <td class="ads-end ads-col--secondary">{{ "%.1f" | format(s.pageviews_per_visit) if s.pageviews_per_visit else "–" }}</td>
           <td class="ads-end ads-col--secondary">{{ pct(s.bounce_rate_pct) }}</td>
           <td class="ads-end ads-col--secondary">{{ duration(s.avg_visit_duration) }}</td>
-          <td>{% for problem in row.problems %}<span class="ads-status {{ tones[problem.tone] }} ads-tip" data-tip="{{ problem.detail }}"><span class="ads-status__dot"></span>{{ problem.title }}</span>{% endfor %}</td>
+          {# One icon, in the worst alert's tone; the alerts in its tip, and on the report. #}
+          {% set problems = row.problems %}
+          <td>{% if problems %}{% set said = problems | map(attribute="title") | join(". ") %}<a class="ads-tip {{ tones[problems[0].tone] }} aa-alert-icon" href="/projects/{{ p.id }}/" data-tip="{{ said }}" aria-label="{{ said }}">{{ icon("alert-triangle") }}</a>{% endif %}</td>
         </tr>
         {% if s.sites | length > 1 %}
         {% for site in s.sites %}

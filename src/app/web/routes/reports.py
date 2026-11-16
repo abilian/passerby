@@ -16,6 +16,7 @@ from app.accounts.models import User  # noqa: TC001 - Dishka
 from app.projects.models import (
     ProjectStar,
 )
+from app.reporting.attention import find_attention
 from app.reporting.stats import AsyncStatsService  # noqa: TC001 - Dishka
 from app.web.auth.guards import (
     auth_guard,
@@ -64,10 +65,20 @@ class ReportsController(Controller):
         )
         if isinstance(page, Redirect):
             return page
+        read_only = project.owner_id != user.id
         context = {
             "user": user,
             "sidebar": sidebar,
-            "read_only": project.owner_id != user.id,
+            "read_only": read_only,
+            # Its owner's to act on, as the bell's page lists them.
+            "alerts": []
+            if read_only
+            else [
+                problem
+                for _, problem in (
+                    await find_attention(stats_service, user, [project], is_staff=False)
+                ).problems
+            ],
             "starred": await project_repo.session.scalar(
                 select(ProjectStar.id).where(
                     ProjectStar.user_id == user.id,
