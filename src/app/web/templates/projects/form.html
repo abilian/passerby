@@ -12,84 +12,99 @@
 {% block body %}
 {% if error %}<div class="ads-alert ads-tone-danger" role="alert"><div class="ads-alert__desc">{{ error }}</div></div>{% endif %}
 <div class="ads-with-aside">
-  <form id="settings" class="ads-stack" method="post" action="{{ ('/projects/' ~ project.id ~ '/settings/') if project else '/projects/create/' }}">
-    <div class="ads-card">
-      <div class="ads-card__head"><h2 class="ads-card__title">Project</h2></div>
-      <div class="ads-card__body ads-stack">
-        <div class="ads-field">
-          <label class="ads-label ads-label--required" for="name">Name</label>
-          <input class="ads-input" id="name" name="name" value="{{ form.name }}" required>
-        </div>
-        <div class="ads-field">
-          <label class="ads-label ads-label--required" for="patterns">Hostnames</label>
-          <textarea class="ads-textarea" id="patterns" name="patterns" rows="3" placeholder="example.com&#10;*.example.com" aria-describedby="patterns-help" required>{{ form.patterns }}</textarea>
-          <span class="ads-help" id="patterns-help">One per line. <code>example.com</code> also covers <code>www.example.com</code>; <code>*.example.com</code> covers every subdomain. A matching hostname becomes a site of this project on its first visit.</span>
+  {# The main column: the settings form, then cards with forms of their own. #}
+  <div class="ads-stack">
+    <form id="settings" class="ads-stack" method="post" action="{{ ('/projects/' ~ project.id ~ '/settings/') if project else '/projects/create/' }}">
+      <div class="ads-card">
+        <div class="ads-card__head"><h2 class="ads-card__title">Project</h2></div>
+        <div class="ads-card__body ads-stack">
+          <div class="ads-field">
+            <label class="ads-label ads-label--required" for="name">Name</label>
+            <input class="ads-input" id="name" name="name" value="{{ form.name }}" required>
+          </div>
+          <div class="ads-field">
+            <label class="ads-label ads-label--required" for="patterns">Hostnames</label>
+            <textarea class="ads-textarea" id="patterns" name="patterns" rows="3" placeholder="example.com&#10;*.example.com" aria-describedby="patterns-help" required>{{ form.patterns }}</textarea>
+            <span class="ads-help" id="patterns-help">One per line. <code>example.com</code> also covers <code>www.example.com</code>; <code>*.example.com</code> covers every subdomain. A matching hostname becomes a site of this project on its first visit.</span>
+          </div>
         </div>
       </div>
-    </div>
 
-    <div class="ads-card">
-      <div class="ads-card__head"><h2 class="ads-card__title">Privacy</h2></div>
-      <div class="ads-card__body ads-stack">
-        <label class="ads-switch">
-          <input type="checkbox" name="respect_dnt"{{ " checked" if form.respect_dnt }}>
-          <span class="ads-switch__track"></span>
-          Ignore visitors who send Do Not Track or Global Privacy Control
-        </label>
-        <div class="ads-field">
-          <label class="ads-label" for="ignored">Ignored networks</label>
-          <input class="ads-input" id="ignored" name="ignored_ips" value="{{ form.ignored_ips }}" placeholder="203.0.113.0/24, 2001:db8::/32" aria-describedby="ignored-help">
-          <span class="ads-help" id="ignored-help">Comma-separated. Visits from these networks (your office) are not recorded at all.</span>
+      <div class="ads-card">
+        <div class="ads-card__head"><h2 class="ads-card__title">Privacy</h2></div>
+        <div class="ads-card__body ads-stack">
+          <label class="ads-switch">
+            <input type="checkbox" name="respect_dnt"{{ " checked" if form.respect_dnt }}>
+            <span class="ads-switch__track"></span>
+            Ignore visitors who send Do Not Track or Global Privacy Control
+          </label>
+          <div class="ads-field">
+            <label class="ads-label" for="ignored">Ignored networks</label>
+            <input class="ads-input" id="ignored" name="ignored_ips" value="{{ form.ignored_ips }}" placeholder="203.0.113.0/24, 2001:db8::/32" aria-describedby="ignored-help">
+            <span class="ads-help" id="ignored-help">Comma-separated. Visits from these networks (your office) are not recorded at all.</span>
+          </div>
         </div>
       </div>
-    </div>
 
-    <div class="ads-card">
-      <div class="ads-card__head"><div>
-        <h2 class="ads-card__title">Filtering and retention</h2>
-        <p class="ads-card__subtitle">Bots, automated browsers, hosting networks and referrer spam are always left out of the reports.</p>
-      </div></div>
-      <div class="ads-card__body ads-stack">
-        <div class="ads-field">
-          <label class="ads-label" for="countries">Blocked countries</label>
-          <input class="ads-input" id="countries" name="blocked_countries" value="{{ form.blocked_countries }}" placeholder="CN, RU" aria-describedby="countries-help">
-          <span class="ads-help" id="countries-help">Comma-separated ISO codes. Their visits are recorded but left out of the reports, and listed under Filtering.</span>
-        </div>
-        <div class="ads-field">
-          <label class="ads-label" for="networks">Hosting networks to leave out</label>
-          <input class="ads-input" id="networks" name="excluded_asns" value="{{ form.excluded_asns }}" placeholder="AS200651, AS56655" aria-describedby="networks-help">
-          <span class="ads-help" id="networks-help">Network numbers, comma-separated, of hosting providers the shipped list misses. The Filtering page shows which networks visits came from.</span>
-        </div>
-        <div class="ads-field">
-          <label class="ads-label" for="retention">Keep visits for (days)</label>
-          <input class="ads-input" id="retention" name="retention_days" type="number" min="1" value="{{ form.retention_days }}" placeholder="Forever" aria-describedby="retention-help">
-          <span class="ads-help" id="retention-help">Older visits are deleted every day; leave empty to keep everything. Visits left out of the reports are deleted sooner, after a delay set for the whole server.</span>
+      <div class="ads-card">
+        <div class="ads-card__head"><div>
+          <h2 class="ads-card__title">Filtering and retention</h2>
+          <p class="ads-card__subtitle">Bots, automated browsers, hosting networks and referrer spam are always left out of the reports.</p>
+        </div></div>
+        <div class="ads-card__body ads-stack">
+          <div class="ads-field">
+            <label class="ads-label" for="countries">Blocked countries</label>
+            <input class="ads-input" id="countries" name="blocked_countries" value="{{ form.blocked_countries }}" placeholder="CN, RU" aria-describedby="countries-help">
+            <span class="ads-help" id="countries-help">Comma-separated ISO codes. Their visits are recorded but left out of the reports, and listed under Filtering.</span>
+          </div>
+          <div class="ads-field">
+            <label class="ads-label" for="networks">Hosting networks to leave out</label>
+            <input class="ads-input" id="networks" name="excluded_asns" value="{{ form.excluded_asns }}" placeholder="AS200651, AS56655" aria-describedby="networks-help">
+            <span class="ads-help" id="networks-help">Network numbers, comma-separated, of hosting providers the shipped list misses. The Filtering page shows which networks visits came from.</span>
+          </div>
+          <div class="ads-field">
+            <label class="ads-label" for="retention">Keep visits for (days)</label>
+            <input class="ads-input" id="retention" name="retention_days" type="number" min="1" value="{{ form.retention_days }}" placeholder="Forever" aria-describedby="retention-help">
+            <span class="ads-help" id="retention-help">Older visits are deleted every day; leave empty to keep everything. Visits left out of the reports are deleted sooner, after a delay set for the whole server.</span>
+          </div>
         </div>
       </div>
-    </div>
-  </form>
-  {% if project %}
-  {# Sites: the hostnames the patterns caught; an archived one records no more hits. #}
-  <div class="ads-card" id="sites">
-    <div class="ads-card__head"><h2 class="ads-card__title">Sites</h2></div>
-    <div class="ads-card__body ads-stack ads-gap-sm">
-      <p class="ads-muted">The hostnames these patterns have caught. Archive one to stop recording its hits, as for a test or retired site: its history stays in the reports. Each shows the last page seen with the opt-out switch.</p>
-      {% for site in sites %}
-      <div class="ads-spread">
-        <div>
-          <div>{{ site.hostname }} <span class="ads-muted">first visit {{ when(site.created_at, user.timezone) }}{% if site.archived_at %}, archived {{ when(site.archived_at, user.timezone) }}{% endif %}</span></div>
-          <div class="ads-muted">{% if site.optout_seen_at %}Opt-out switch on <a href="https://{{ site.hostname }}{{ site.optout_path }}">{{ site.optout_path }}</a>, seen {{ when(site.optout_seen_at, user.timezone) }}{% else %}Opt-out switch not seen yet{% endif %}</div>
+    </form>
+    {% if project %}
+    {# Sites: the hostnames the patterns caught; an archived one records no more hits. #}
+    <div class="ads-card" id="sites">
+      <div class="ads-card__head"><h2 class="ads-card__title">Sites</h2></div>
+      <div class="ads-card__body ads-stack ads-gap-sm">
+        <p class="ads-muted">The hostnames these patterns have caught. Archive one to stop recording its hits, as for a test or retired site: its history stays in the reports. Each shows the last page seen with the opt-out switch.</p>
+        {% for site in sites %}
+        <div class="ads-spread">
+          <div>
+            <div>{{ site.hostname }} <span class="ads-muted">first visit {{ when(site.created_at, user.timezone) }}{% if site.archived_at %}, archived {{ when(site.archived_at, user.timezone) }}{% endif %}</span></div>
+            <div class="ads-muted">{% if site.optout_seen_at %}Opt-out switch on <a href="https://{{ site.hostname }}{{ site.optout_path }}">{{ site.optout_path }}</a>, seen {{ when(site.optout_seen_at, user.timezone) }}{% else %}Opt-out switch not seen yet{% endif %}</div>
+          </div>
+          <form method="post" action="/projects/{{ project.id }}/sites/{{ site.id }}/{{ 'restore' if site.archived_at else 'archive' }}/">
+            <button class="ads-btn ads-btn--ghost ads-btn--sm" aria-label="{{ 'Restore' if site.archived_at else 'Archive' }} {{ site.hostname }}">{{ "Restore" if site.archived_at else "Archive" }}</button>
+          </form>
         </div>
-        <form method="post" action="/projects/{{ project.id }}/sites/{{ site.id }}/{{ 'restore' if site.archived_at else 'archive' }}/">
-          <button class="ads-btn ads-btn--ghost ads-btn--sm" aria-label="{{ 'Restore' if site.archived_at else 'Archive' }} {{ site.hostname }}">{{ "Restore" if site.archived_at else "Archive" }}</button>
-        </form>
+        {% else %}
+        <p class="ads-muted">None yet: no hit has matched these hostnames.</p>
+        {% endfor %}
       </div>
-      {% else %}
-      <p class="ads-muted">None yet: no hit has matched these hostnames.</p>
-      {% endfor %}
     </div>
+    {# The privacy notice: from the saved settings, not the form's. #}
+    {% from "projects/_privacy_notice.html" import notice_en, notice_fr %}
+    <div class="ads-card" id="privacy-notice">
+      <div class="ads-card__head"><h2 class="ads-card__title">Privacy notice</h2></div>
+      <div class="ads-card__body ads-stack ads-gap-sm">
+        <p class="ads-muted">To paste into each site's privacy page, as HTML, with the opt-out switch. It follows the saved settings. Replace the publisher's name in brackets with yours.</p>
+        <label class="ads-label" for="notice-en">English</label>
+        <textarea class="ads-textarea" id="notice-en" rows="8" readonly onfocus="this.select()">{{ notice_en(project)|forceescape }}</textarea>
+        <label class="ads-label" for="notice-fr">French</label>
+        <textarea class="ads-textarea" id="notice-fr" rows="8" readonly onfocus="this.select()">{{ notice_fr(project)|forceescape }}</textarea>
+      </div>
+    </div>
+    {% endif %}
   </div>
-  {% endif %}
 
   <aside class="ads-stack">
     {% if project %}

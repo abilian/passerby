@@ -851,6 +851,34 @@ async def test_settings_show_the_opt_out_switch(
     assert page.text.count("Opt-out switch not seen yet") == 1  # the shop
 
 
+@pytest.mark.parametrize(
+    ("retention_days", "respect_dnt", "kept", "conservees", "dnt"),
+    [
+        (395, True, "kept for 395 days, then deleted", "conservées 395 jours", True),
+        (None, False, "kept until [publisher] deletes them", "jusqu", False),
+    ],
+)
+async def test_the_privacy_notice_follows_the_settings(
+    litestar_app, db_session, owner, owner_cookies,
+    retention_days, respect_dnt, kept, conservees, dnt,
+) -> None:  # fmt: skip
+    project = make_project(db_session, owner, "*.example.com")
+    project.retention_days, project.respect_dnt = retention_days, respect_dnt
+    db_session.commit()
+
+    async with AsyncTestClient(app=litestar_app, cookies=owner_cookies) as client:
+        page = await client.get(f"/projects/{project.id}/settings/")
+
+    english = page.text.split('id="notice-en"')[1].split("</textarea>")[0]
+    french = page.text.split('id="notice-fr"')[1].split("</textarea>")[0]
+    assert kept in english
+    assert conservees in french
+    assert ("Global Privacy Control" in english) is dnt
+    assert ("Global Privacy Control" in french) is dnt
+    # Shown as HTML to copy, the switch included.
+    assert "&lt;div data-aa-optout&gt;&lt;/div&gt;" in english
+
+
 async def test_archive_only_ones_own_project(
     litestar_app, db_session, owner_cookies
 ) -> None:

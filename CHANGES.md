@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **Opting out:** `<div data-aa-optout></div>` on a site's privacy page shows a checkbox; a visitor who unticks it is no longer counted in this browser. The objection is the only thing the snippet stores, in the site's local storage. A site's consent interface can call `abilianAnalytics.optOut()`, `optIn()` and `isOptedOut()`. The project's settings give the element to paste, and show on which page of each site the switch was last seen.
+- **A privacy notice** in each project's settings, in English and French, to paste into the sites' privacy page: what is measured, how long visits are kept and how to object, filled from the project's settings, with the opt-out switch.
 - **Import** of Matomo's history from a `mysqldump` file, after Umami's: on each site, it stops where Umami's history, or our tracker's, starts. Imported visits are judged on their browser's name too: the headless browsers Matomo counted are left out.
 - **All time**, next to "90 days": from the day of the first visit, imported ones included.
 - **A map of countries** above the countries table, each shaded by its visits; click one to filter the report. Drawn from Natural Earth's public-domain data and served by the app: no third-party tiles or scripts.
