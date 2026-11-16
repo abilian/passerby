@@ -54,14 +54,15 @@
 /* --- 2. App layer -------------------------------------------------------------------- */
 
 /* Without capitals, the sidebar's section labels need size and weight to hold their place
-   as headings: the text size, bold, in the strong ink. */
+   as headings: the text size, bold, in the strong ink. A local choice (ADS request 1). */
 .ads-nav__section {
   font-size: var(--ads-text);
   font-weight: var(--ads-weight-bold);
   color: var(--ads-ink-strong);
 }
 
-/* The flat page puts ADS's page colour on the surface: the sidebar keeps a grey of its own. */
+/* The flat page puts ADS's page colour on the surface: the sidebar keeps a grey of its own.
+   A local choice (ADS request 31). */
 .ads-sidebar { background: var(--ads-sunken); }
 
 /* A figure: the one typographic flourish of the app. */
@@ -179,7 +180,7 @@
 
 /* In the menu, ADS shows an entry's initial only in the folded rail; among projects with
    favicons, a project without one then has its name out of line with the others. It
-   shows open too, drawn as ADS draws it folded. */
+   shows open too, drawn as ADS draws it folded (ADS request 27). */
 .ads-nav__initial {
   display: grid;
   place-items: center;
