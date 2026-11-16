@@ -77,6 +77,8 @@
       loadTime: withLoadTime ? loadTime() : null,
       webdriver: !!navigator.webdriver,
       eventId: eventId,
+      // The page shows the opt-out switch: the project's settings say so.
+      optOutShown: !!document.querySelector("[data-aa-optout]"),
     });
   }
 

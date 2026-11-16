@@ -830,6 +830,27 @@ async def test_archive_then_restore_a_site(
     assert site.archived_at is None
 
 
+async def test_settings_show_the_opt_out_switch(
+    litestar_app, db_session, owner, owner_cookies
+) -> None:
+    project = make_project(db_session, owner, "*.example.com")
+    add_visit(db_session, project, "www.example.com", "/")
+    add_visit(db_session, project, "shop.example.com", "/")
+    site = db_session.scalar(select(Site).where(Site.hostname == "www.example.com"))
+    site.optout_path, site.optout_seen_at = "/privacy", site.created_at
+    db_session.commit()
+
+    async with AsyncTestClient(app=litestar_app, cookies=owner_cookies) as client:
+        page = await client.get(f"/projects/{project.id}/settings/")
+
+    assert "value='<div data-aa-optout></div>'" in page.text
+    assert (
+        'Opt-out switch on <a href="https://www.example.com/privacy">/privacy</a>'
+        in page.text
+    )
+    assert page.text.count("Opt-out switch not seen yet") == 1  # the shop
+
+
 async def test_archive_only_ones_own_project(
     litestar_app, db_session, owner_cookies
 ) -> None:

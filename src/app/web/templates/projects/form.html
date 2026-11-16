@@ -73,10 +73,13 @@
   <div class="ads-card" id="sites">
     <div class="ads-card__head"><h2 class="ads-card__title">Sites</h2></div>
     <div class="ads-card__body ads-stack ads-gap-sm">
-      <p class="ads-muted">The hostnames these patterns have caught. Archive one to stop recording its hits, as for a test or retired site: its history stays in the reports.</p>
+      <p class="ads-muted">The hostnames these patterns have caught. Archive one to stop recording its hits, as for a test or retired site: its history stays in the reports. Each shows the last page seen with the opt-out switch.</p>
       {% for site in sites %}
       <div class="ads-spread">
-        <span>{{ site.hostname }} <span class="ads-muted">first visit {{ when(site.created_at, user.timezone) }}{% if site.archived_at %}, archived {{ when(site.archived_at, user.timezone) }}{% endif %}</span></span>
+        <div>
+          <div>{{ site.hostname }} <span class="ads-muted">first visit {{ when(site.created_at, user.timezone) }}{% if site.archived_at %}, archived {{ when(site.archived_at, user.timezone) }}{% endif %}</span></div>
+          <div class="ads-muted">{% if site.optout_seen_at %}Opt-out switch on <a href="https://{{ site.hostname }}{{ site.optout_path }}">{{ site.optout_path }}</a>, seen {{ when(site.optout_seen_at, user.timezone) }}{% else %}Opt-out switch not seen yet{% endif %}</div>
+        </div>
         <form method="post" action="/projects/{{ project.id }}/sites/{{ site.id }}/{{ 'restore' if site.archived_at else 'archive' }}/">
           <button class="ads-btn ads-btn--ghost ads-btn--sm" aria-label="{{ 'Restore' if site.archived_at else 'Archive' }} {{ site.hostname }}">{{ "Restore" if site.archived_at else "Archive" }}</button>
         </form>
@@ -115,6 +118,8 @@
       <div class="ads-card__body ads-stack ads-gap-sm">
         <p class="ads-muted">The same snippet for every site of every project. Hits count for a project when the page's hostname matches one of its hostnames.</p>
         <input class="ads-input" readonly aria-label="Tracking code" onfocus="this.select()" value='<script defer src="{{ request.base_url }}t.js"></script>'>
+        <p class="ads-muted">On each site's privacy page, this element shows a checkbox with which visitors stop being counted:</p>
+        <input class="ads-input" readonly aria-label="Opt-out switch" onfocus="this.select()" value='<div data-aa-optout></div>'>
       </div>
     </div>
     {% if project %}

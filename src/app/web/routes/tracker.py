@@ -113,6 +113,7 @@ def build_hit(request: Request, body: dict[str, Any], origin: str | None) -> Hit
         accept_language=request.headers.get("accept-language", ""),
         origin=origin,
         dnt=is_dnt_enabled(request.headers),
+        optout_shown=body.get("optOutShown") is True,
         event_name=event_name,
         properties=event_properties(body.get("props")) if event_name else {},
     )

@@ -8,7 +8,7 @@ import pytest
 from litestar.testing import AsyncTestClient
 from sqlalchemy import func, select
 
-from app.projects.models import UnclaimedHost
+from app.projects.models import Site, UnclaimedHost
 from app.tracking.models import Event, Visit
 from app.web.routes.tracker import HIT_RATE_LIMIT, MAX_BODY_BYTES
 from tests.c_e2e.conftest import as_device, make_project
@@ -66,6 +66,22 @@ async def test_a_hit_is_recorded(litestar_app, db_session, owner) -> None:
     assert count(db_session, Visit) == 1
     event = db_session.scalar(select(Event))
     assert event.path == "/page"
+
+
+async def test_the_opt_out_switch_is_seen(litestar_app, db_session, owner) -> None:
+    """A page showing the switch marks its site; pages without it don't
+    erase the mark."""
+    make_project(db_session, owner, "*.lab.example.com")
+    privacy = payload(url="https://a.lab.example.com/privacy", optOutShown=True)
+
+    async with AsyncTestClient(app=litestar_app) as client:
+        await client.post("/t", content=privacy, headers=BROWSER_HEADERS)
+        await client.post("/t", content=payload(eventId="e2"), headers=BROWSER_HEADERS)
+
+    db_session.expire_all()
+    site = db_session.scalar(select(Site))
+    assert site.optout_path == "/privacy"
+    assert site.optout_seen_at is not None
 
 
 async def test_heartbeat_then_route_change(litestar_app, db_session, owner) -> None:

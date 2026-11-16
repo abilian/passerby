@@ -177,6 +177,9 @@ class Site(UUIDAuditBase):
     project_id: Mapped[UUID] = mapped_column(ForeignKey("project.id"), index=True)
     hostname: Mapped[str] = mapped_column(String(255), unique=True)
     archived_at: Mapped[datetime | None] = mapped_column(default=None)
+    # The last page seen showing the opt-out switch, and when.
+    optout_path: Mapped[str | None] = mapped_column(default=None)
+    optout_seen_at: Mapped[datetime | None] = mapped_column(default=None)
 
 
 class UnclaimedHost(UUIDAuditBase):

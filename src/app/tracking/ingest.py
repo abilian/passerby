@@ -104,6 +104,8 @@ class Hit:
     # browsers load without one; the URL then comes from the Referer.
     origin: str | None = None
     dnt: bool = False
+    # The page shows the opt-out switch.
+    optout_shown: bool = False
     # A custom event (the tracker's `track()` or a `data-event` click), with
     # its properties; empty for a page view or a heartbeat.
     event_name: str = ""
@@ -195,6 +197,8 @@ class Ingestor:
         site = await get_site(self.db, admitted, hostname)
         if site.archived_at is not None:
             return Outcome.INACTIVE
+        if hit.optout_shown:
+            site.optout_path, site.optout_seen_at = url.path or "/", now
         await self._store(admitted, site, hit, url, now)
         return Outcome.RECORDED
 
