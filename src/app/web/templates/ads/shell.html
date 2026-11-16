@@ -90,7 +90,7 @@
     <div class="ads-page-header"><div class="ads-container {{ container_class | default('') }} ads-spread">
       <div>
         <div class="ads-pretitle">{% block pretitle %}{% endblock %}</div>
-        {% set page_heading = self.heading() %}
+        {% set page_heading %}{% block heading %}{% endblock %}{% endset %}
         {% if page_heading | trim %}<h1 class="ads-page-title">{{ page_heading }}</h1>{% endif %}
       </div>
       <div class="ads-cluster ads-gap-sm">{% block actions %}{% endblock %}</div>

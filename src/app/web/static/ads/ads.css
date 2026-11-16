@@ -133,7 +133,6 @@
   --ads-label-case: uppercase;
   --ads-label-tracking: .04em;
 }
-
 /* Everything computed from knobs.css. Nothing here is meant to be overridden — move a
  * knob instead, and these stay in proportion. */
 
@@ -380,7 +379,6 @@
 .ads-tone-danger  { --ads-tone: var(--ads-danger-ink); --ads-tone-solid: var(--ads-danger);  --ads-tone-tint: var(--ads-danger-tint);  --ads-tone-fill: var(--ads-danger-fill);  --ads-tone-line: var(--ads-danger-line); }
 .ads-tone-info    { --ads-tone: var(--ads-info-ink); --ads-tone-solid: var(--ads-info);    --ads-tone-tint: var(--ads-info-tint);    --ads-tone-fill: var(--ads-info-fill);    --ads-tone-line: var(--ads-info-line); }
 .ads-tone-neutral { --ads-tone: var(--ads-neutral-ink); --ads-tone-solid: var(--ads-neutral); --ads-tone-tint: var(--ads-neutral-tint); --ads-tone-fill: var(--ads-neutral-fill); --ads-tone-line: var(--ads-neutral-line); }
-
 /* Reset and document defaults. Depends only on tokens. */
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -499,7 +497,6 @@ a { color: var(--ads-brand-ink); }
   margin-block: max(calc((var(--ads-line-control) - var(--ads-own, var(--ads-line-control))) / 2),
                     calc(-1 * var(--ads-row-pad)));
 }
-
 
 /* The application shell: sidebar, main column, page header, page body.
  *
@@ -922,7 +919,6 @@ a { color: var(--ads-brand-ink); }
  * opens the panel above. A bar has no sidebar to fold. */
 .ads-topbar__menu { flex: none; }
 .ads-app--horizontal .ads-topbar__menu { display: none; }
-
 /* Alert — an opaque wash over the surface, with the intent colour carrying the text.
  * A translucent tint would show whatever sits behind it; these sit on cards and pages
  * alike, so the mix resolves against the surface instead.
@@ -948,7 +944,6 @@ a { color: var(--ads-brand-ink); }
   color: inherit;
 }
 .ads-alert__desc { color: var(--ads-ink-muted); font-size: var(--ads-text); }
-
 /* Button. Tokens only — no literal colour, radius, space or size below. */
 
 .ads-btn {
@@ -1053,7 +1048,6 @@ a { color: var(--ads-brand-ink); }
 .ads-btn--mark:hover { background: var(--ads-tone-tint); color: var(--ads-tone); }
 .ads-btn--mark[aria-pressed="true"] { background: transparent; color: var(--ads-tone); }
 .ads-btn--mark[aria-pressed="true"] svg { fill: currentColor; }
-
 /* Card, and the surfaces that sit on it. */
 
 .ads-card {
@@ -1177,7 +1171,6 @@ a { color: var(--ads-brand-ink); }
   border-inline-end-color: transparent;
   border-block-start-color: transparent;
 }
-
 /* Blocks that hold content rather than take input: empty state, definition grid,
  * timeline, list group, and the two separators that keep turning up. */
 
@@ -1715,7 +1708,6 @@ a { color: var(--ads-brand-ink); }
 .ads-tree__node:has(> a.ads-tree__label) { padding-block: 0; }
 a.ads-tree__label { display: block; padding-block: var(--ads-row-pad); text-decoration: none; }
 .ads-tree__node .ads-tree__node .ads-tree__label { color: var(--ads-ink-muted); }
-
 /* Form controls. The wrapper owns the label/help/error relationship. */
 
 /* Spacing is per element, not a uniform gap: the spec puts more room under a label
@@ -2071,7 +2063,6 @@ input[type="checkbox"]:disabled, input[type="radio"]:disabled { opacity: .5; cur
 /* There is deliberately no `.ads-editor__toolbar` or `__body`: the vendor generates both
  * and names them itself, so classes here for them would be classes no markup ever writes.
  * `.ads-editor` is the whole contract — the adapter maps the widget's own parts into it. */
-
 /* The small things that say what state something is in: badge, avatar, status, progress. */
 
 .ads-badge {
@@ -2467,7 +2458,6 @@ input[type="checkbox"]:disabled, input[type="radio"]:disabled { opacity: .5; cur
   border-radius: var(--ads-radius-xs);
   overflow: hidden;
 }
-
 /* Pagination, breadcrumbs, tabs.
  *
  * Every "this is the one" in this file is keyed on `[aria-current]` and not on a class.
@@ -2735,7 +2725,6 @@ input[type="checkbox"]:disabled, input[type="radio"]:disabled { opacity: .5; cur
   border-inline-start-color: var(--ads-brand);
   font-weight: var(--ads-weight-medium);
 }
-
 /* Things that sit above the page: dropdown, modal, toast.
  *
  * None of them needs JavaScript from us. A dropdown is a <details>, a modal is shown by a
@@ -3095,7 +3084,6 @@ input[type="checkbox"]:disabled, input[type="radio"]:disabled { opacity: .5; cur
   border-radius: var(--ads-radius);
   box-shadow: 0 0 0 3px var(--ads-brand), 0 0 0 9999px color-mix(in srgb, var(--ads-n-950) 45%, transparent);
 }
-
 /* Table. */
 .ads-table {
   width: 100%;
@@ -3217,7 +3205,7 @@ input[type="checkbox"]:disabled, input[type="radio"]:disabled { opacity: .5; cur
  *
  * So the bar is visible by default and the author hides it with `hidden`, which is the
  * platform's answer and what base.css already forces to win. Inside a datatable the
- * checkboxes still decide and the author writes no state at all. */
+ * selection cells' checkboxes still decide and the author writes no state at all. */
 .ads-bulkbar {
   display: flex;
   align-items: center;
@@ -3227,11 +3215,10 @@ input[type="checkbox"]:disabled, input[type="radio"]:disabled { opacity: .5; cur
   border-bottom: var(--ads-border-width) solid var(--ads-line-soft);
 }
 .ads-datatable .ads-bulkbar { display: none; }
-.ads-datatable:has(tbody input[type="checkbox"]:checked) .ads-bulkbar { display: flex; }
-.ads-datatable:has(tbody input[type="checkbox"]:checked) .ads-datatable__idle { display: none; }
-.ads-table tbody tr:has(input[type="checkbox"]:checked) { background: var(--ads-brand-wash); }
+.ads-datatable:has(.ads-table__select input:checked) .ads-bulkbar { display: flex; }
+.ads-datatable:has(.ads-table__select input:checked) .ads-datatable__idle { display: none; }
+.ads-table tbody tr:has(.ads-table__select input:checked) { background: var(--ads-brand-wash); }
 .ads-table__select { width: 1%; }
-
 
 /* Layout primitives.
  *
@@ -3554,7 +3541,6 @@ body.is-dragging { cursor: grabbing; user-select: none; }
 .ads-gap-sm { gap: var(--ads-space-2); }
 .ads-gap-lg { gap: var(--ads-space-6); }
 
-
 /* Last, and that is the point: it restores meaning that the parts expressed with colour,
  * so every rule it overrides has to have been read already. Written at the end of the
  * reset instead, it lost to `parts/button.css` and the primary button stayed unmarked. */
@@ -3620,4 +3606,3 @@ body.is-dragging { cursor: grabbing; user-select: none; }
   /* A skeleton and a placeholder are texture, and texture is noise here. */
   .ads-skeleton { background: GrayText; }
 }
-
