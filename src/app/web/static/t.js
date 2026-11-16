@@ -4,7 +4,8 @@
 // for each page view it sends the page URL, the referrer, the page load
 // time and whether the browser is automated, then a heartbeat every 15
 // seconds while the page is visible (to measure time on page).
-// It sets no cookies and uses no local or session storage.
+// It sets no cookies. It stores one thing, and only if the visitor asks:
+// their objection, in the site's local storage (see opting out below).
 //
 // Usage: <script defer src="https://<server>/t.js"></script>
 // Add data-auto-track="false" to send page views yourself with
@@ -21,6 +22,12 @@
 // documents, media) are counted without markup, as "Outbound link" and
 // "File download" events, with the address, less its query string, as their
 // `url`. Add data-outbound="off" to the script tag to count neither.
+//
+// Opting out: put <div data-aa-optout></div> on the privacy page. The
+// tracker fills it with a checkbox; unticking it stores the visitor's
+// objection, and this browser then sends nothing to the server. A site's
+// own consent interface can call window.abilianAnalytics.optOut(),
+// .optIn() and .isOptedOut() instead.
 (function () {
   "use strict";
 
@@ -32,6 +39,21 @@
   var OUTBOUND = script.getAttribute("data-outbound") !== "off";
   var FILE = /\.(pdf|zip|docx?|xlsx?|pptx?|od[tsp]|csv|mp3|mp4|dmg|exe)$/i;
   var MAX_PROPERTY = 128; // the server keeps no more of a property
+  var OPT_OUT = "abilian-analytics:opt-out"; // the local storage key
+  var TEXTS = {
+    en: {
+      label: "My visits are counted in this site's audience measurement (visit statistics, no cookie).",
+      counted: "Untick to stop: your choice is kept in this browser.",
+      stopped: "This browser's visits are not counted any more.",
+      unavailable: "This browser doesn't let the site keep your choice. To object, turn on Global Privacy Control in its settings.",
+    },
+    fr: {
+      label: "Mes visites sont comptées dans la mesure d'audience de ce site (statistiques de fréquentation, sans cookie).",
+      counted: "Décochez pour arrêter\u00a0: votre choix est conservé dans ce navigateur.",
+      stopped: "Les visites de ce navigateur ne sont plus comptées.",
+      unavailable: "Ce navigateur ne permet pas au site de conserver votre choix. Pour vous opposer, activez Global Privacy Control dans ses réglages.",
+    },
+  };
 
   var eventId = null;
   var lastPage = null;
@@ -58,7 +80,31 @@
     });
   }
 
+  // Whether the visitor objected; null when the browser refuses storage
+  // (some private modes), which then can't keep an objection.
+  function optedOut() {
+    try {
+      return localStorage.getItem(OPT_OUT) !== null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  // Store or remove the objection; false when the browser refuses.
+  function setOptedOut(objects) {
+    try {
+      if (objects) localStorage.setItem(OPT_OUT, "1");
+      else localStorage.removeItem(OPT_OUT);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  // Every request goes through here: checked each time, so opting out
+  // stops even the heartbeats of the page already open.
   function post(body) {
+    if (optedOut()) return;
     fetch(ENDPOINT, {
       method: "POST",
       // text/plain keeps this a "simple" request: no CORS preflight.
@@ -158,6 +204,59 @@
     }
   }
 
+  // The opt-out switch, in the page's language unless its data-aa-optout-*
+  // attributes give the texts. What the element held shows without
+  // JavaScript.
+  function optOutSwitch(element) {
+    var lang = /^fr\b/i.test(document.documentElement.lang) ? "fr" : "en";
+    function text(key) {
+      return element.getAttribute("data-aa-optout-" + key) || TEXTS[lang][key];
+    }
+    var label = document.createElement("label");
+    var box = document.createElement("input");
+    var status = document.createElement("p");
+    box.type = "checkbox";
+    label.append(box, " ", text("label"));
+    status.className = "aa-optout__status";
+    status.setAttribute("aria-live", "polite");
+    element.classList.add("aa-optout");
+    element.replaceChildren(label, status);
+
+    // objects: as optedOut() returns it.
+    function show(objects) {
+      box.checked = !objects;
+      box.disabled = objects === null;
+      status.textContent = text(
+        objects === null ? "unavailable" : objects ? "stopped" : "counted"
+      );
+    }
+    box.addEventListener("change", function () {
+      show(setOptedOut(!box.checked) ? optedOut() : null);
+    });
+    show(optedOut());
+  }
+
+  function fillSwitches() {
+    document.querySelectorAll("[data-aa-optout]").forEach(optOutSwitch);
+  }
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", fillSwitches);
+  } else {
+    fillSwitches();
+  }
+
   setInterval(heartbeat, HEARTBEAT_MS);
-  window.abilianAnalytics = { pageview: pageview, track: track };
+  window.abilianAnalytics = {
+    pageview: pageview,
+    track: track,
+    optOut: function () {
+      return setOptedOut(true);
+    },
+    optIn: function () {
+      return setOptedOut(false);
+    },
+    isOptedOut: function () {
+      return optedOut() === true;
+    },
+  };
 })();

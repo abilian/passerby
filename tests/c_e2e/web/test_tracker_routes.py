@@ -48,7 +48,10 @@ async def test_script_is_served(litestar_app) -> None:
     assert response.headers["content-type"].startswith("application/javascript")
     assert "max-age" in response.headers["cache-control"]
     assert "window.abilianAnalytics" in response.text
-    assert "localStorage" not in response.text
+    # It stores one thing, the visitor's objection, and sets no cookie.
+    assert response.text.count("localStorage.setItem(OPT_OUT,") == 1
+    assert response.text.count("setItem(") == 1
+    assert "sessionStorage" not in response.text
     assert "document.cookie" not in response.text
 
 
