@@ -128,6 +128,13 @@ class Project(UUIDAuditBase):
     excluded_asns: Mapped[str] = mapped_column(default="", server_default="")
     # Visits older than this many days are deleted; None keeps everything.
     retention_days: Mapped[int | None] = mapped_column(default=None)
+    # Where alerts are posted (Slack, Mattermost, any URL taking JSON); none
+    # without. The last failure to post, kept until a post succeeds.
+    webhook_url: Mapped[str] = mapped_column(String(500), default="", server_default="")
+    webhook_error: Mapped[str] = mapped_column(
+        String(300), default="", server_default=""
+    )
+    webhook_failed_at: Mapped[datetime | None] = mapped_column(default=None)
 
     # The project's icon in menus and lists: its site's favicon, fetched by the
     # server, or an image the owner uploaded (which a fetch doesn't replace).

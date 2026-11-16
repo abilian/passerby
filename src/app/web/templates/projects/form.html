@@ -75,6 +75,19 @@
           </div>
         </div>
       </div>
+
+      {# Alerts: the bell's problems, posted to a chat as they appear (app.alerts). #}
+      <div class="ads-card" id="alerts">
+        <div class="ads-card__head"><h2 class="ads-card__title">Alerts</h2></div>
+        <div class="ads-card__body ads-stack">
+          {% if project and project.webhook_error %}<div class="ads-alert ads-tone-danger" role="status"><div class="ads-alert__desc">The last post failed, {{ when(project.webhook_failed_at, user.timezone) }}: {{ project.webhook_error }}. It is tried again within minutes.</div></div>{% endif %}
+          <div class="ads-field">
+            <label class="ads-label" for="webhook">Webhook</label>
+            <input class="ads-input" id="webhook" name="webhook_url" type="url" value="{{ form.webhook_url }}" placeholder="https://hooks.slack.com/services/…" aria-describedby="webhook-help">
+            <span class="ads-help" id="webhook-help">A Slack or Mattermost incoming webhook, or any address taking JSON. Each problem the bell shows is posted once, when it appears: no traffic for two days, traffic down by half, a surge of left-out visits. Leave empty for none.</span>
+          </div>
+        </div>
+      </div>
     </form>
     {% if project %}
     {# Sites: the hostnames the patterns caught; an archived one records no more hits. #}

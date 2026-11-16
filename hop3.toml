@@ -31,6 +31,8 @@ type = "postgres"
 
 [env]
 SECRET_KEY = { generate = "urlsafe", length = 64 }
+# The links in alerts point here.
+PUBLIC_URL = "https://stats.hop3.abilian.com"
 
 [healthcheck]
 path = "/health"

@@ -13,6 +13,7 @@ from litestar.testing import AsyncTestClient
 from sqlalchemy import select
 
 from app.accounts.models import User
+from app.db import utcnow
 from app.filtering.models import ExcludedReason, HostingNetwork, SpamReferrer
 from app.projects.models import HostPattern, Project, Site, UnclaimedHost
 from app.reporting import stats
@@ -176,6 +177,46 @@ async def test_failed_update_changes_nothing(
     assert response.status_code == 400
     db_session.expire_all()
     assert db_session.get(Project, project.id).name == "Lab"
+
+
+async def test_a_webhook_for_alerts(
+    litestar_app, db_session, owner, owner_cookies
+) -> None:
+    """Saved from the settings, checked; its last failure shown until a new
+    address replaces it."""
+    project = make_project(db_session, owner, "example.com")
+    settings = f"/projects/{project.id}/settings/"
+    hook = "https://hooks.slack.com/services/T0/B0/x"
+
+    async with AsyncTestClient(app=litestar_app, cookies=owner_cookies) as client:
+        refused = await client.post(
+            settings,
+            data={"name": "Lab", "patterns": "example.com", "webhook_url": "ftp://x"},
+        )
+        await client.post(
+            settings,
+            data={"name": "Lab", "patterns": "example.com", "webhook_url": hook},
+        )
+        db_session.expire_all()
+        project = db_session.get(Project, project.id)
+        project.webhook_error, project.webhook_failed_at = (
+            "503 Service Unavailable",
+            utcnow(),
+        )
+        db_session.commit()
+        failing = await client.get(settings)
+        await client.post(
+            settings,
+            data={"name": "Lab", "patterns": "example.com", "webhook_url": hook + "y"},
+        )
+
+    assert refused.status_code == 400
+    assert "A webhook is an http or https address" in refused.text
+    assert f'value="{hook}"' in failing.text
+    assert "The last post failed" in failing.text
+    db_session.expire_all()
+    project = db_session.get(Project, project.id)
+    assert (project.webhook_url, project.webhook_error) == (hook + "y", "")
 
 
 async def test_report(litestar_app, db_session, owner, owner_cookies) -> None:

@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 from typing import Annotated, Any
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 
 import pycountry
 from litestar.enums import RequestEncodingType
@@ -102,6 +102,30 @@ def parse_retention(text: str) -> int | None:
         msg = "Retention must be a number of days, or empty to keep everything."
         raise FormError(msg)
     return days
+
+
+# Project.webhook_url's length.
+MAX_WEBHOOK_URL = 500
+
+
+def parse_webhook(text: str) -> str:
+    """A webhook's address, http or https; empty for none."""
+    msg = "A webhook is an http or https address, such as Slack or Mattermost give."
+    url = text.strip()
+    if not url:
+        return ""
+    try:
+        parts = urlsplit(url)
+        hostname = parts.hostname
+    except ValueError as e:  # a bracketed host that isn't an address
+        raise FormError(msg) from e
+    if (
+        parts.scheme not in {"http", "https"}
+        or not hostname
+        or len(url) > MAX_WEBHOOK_URL
+    ):
+        raise FormError(msg)
+    return url
 
 
 def parse_networks(text: str) -> str:

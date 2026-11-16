@@ -24,6 +24,7 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession  # noqa: TC002 - Dishka
 
 from app.accounts.models import User
+from app.alerts.models import PostedAlert
 from app.db import utcnow
 from app.housekeeping.health import exemption_checks
 from app.projects.icons import (
@@ -59,6 +60,7 @@ from app.web.forms import (
     parse_networks,
     parse_patterns,
     parse_retention,
+    parse_webhook,
 )
 from app.web.repositories import (
     AsyncProjectRepository,  # noqa: TC001 - Dishka
@@ -79,6 +81,7 @@ class ProjectForm:
     blocked_countries: str = ""
     excluded_asns: str = ""
     retention_days: str = ""
+    webhook_url: str = ""
 
 
 @dataclass
@@ -121,6 +124,7 @@ async def apply_form(db: AsyncSession, project: Project, form: ProjectForm) -> N
     blocked_countries = parse_countries(form.blocked_countries)
     excluded_asns = parse_asns(form.excluded_asns)
     retention_days = parse_retention(form.retention_days)
+    webhook_url = parse_webhook(form.webhook_url)
 
     project.name = name
     project.respect_dnt = bool(form.respect_dnt)
@@ -129,6 +133,8 @@ async def apply_form(db: AsyncSession, project: Project, form: ProjectForm) -> N
     project.blocked_countries = blocked_countries
     project.excluded_asns = excluded_asns
     project.retention_days = retention_days
+    if webhook_url != project.webhook_url:  # a new address: its old error is moot
+        project.webhook_url, project.webhook_error = webhook_url, ""
     existing = {p.pattern: p for p in project.host_patterns}
     project.host_patterns = [
         existing.get(pattern) or HostPattern(pattern=pattern) for pattern in patterns
@@ -146,6 +152,7 @@ def project_form(project: Project) -> ProjectForm:
         blocked_countries=project.blocked_countries,
         excluded_asns=project.excluded_asns,
         retention_days=str(project.retention_days or ""),
+        webhook_url=project.webhook_url,
     )
 
 
@@ -245,6 +252,7 @@ async def delete_project(db: AsyncSession, project: Project) -> None:
         ProjectStar,
         Goal,
         Annotation,
+        PostedAlert,
     ):
         await db.execute(delete(model).where(model.project_id == project.id))
     await db.delete(project)

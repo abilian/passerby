@@ -41,6 +41,10 @@ class Settings(BaseSettings):
     # app reads them: country.mmdb and asn.mmdb.
     geoip_dir: str = Field(default="data/geoip", alias="GEOIP_DIR")
 
+    # The app's address as its users reach it (https://stats.example.com), for
+    # the links in what it sends: alerts, emails. Without it, they have none.
+    public_url: str = Field(default="", alias="PUBLIC_URL")
+
     # Server settings
     debug: bool = Field(default=False, alias="DEBUG")
 

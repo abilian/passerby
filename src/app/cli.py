@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from app.accounts.models import User, normalize_email
 from app.accounts.users import UserError, create_user, generated_password
+from app.alerts.webhooks import send_alerts
 from app.config import get_settings
 from app.db import load_models, schema_is_current, utcnow
 from app.housekeeping.reapply import reapply_rules
@@ -26,6 +27,7 @@ from app.imports.matomo import MatomoImporter
 from app.imports.umami import UmamiImporter
 from app.projects.icons import IconFetcher, icon_client
 from app.projects.models import Project
+from app.reporting.stats import AsyncStatsService
 from app.tracking.geoip import (
     KINDS,
     GeoIPUpdateError,
@@ -371,8 +373,29 @@ async def keep_geoip_updated() -> None:
 # A failed download (db-ip.com down) is retried the next day; the databases
 # in place keep serving meanwhile.
 GEOIP_JOB = Job("geoip", KEEP_UPDATED_CHECK, keep_geoip_updated)
+# The bell's rules are checked this often; a problem is posted when it appears.
+ALERTS_EVERY = timedelta(minutes=5)
+# What a webhook gets to answer.
+WEBHOOK_TIMEOUT = 10
+
+
+async def post_alerts() -> None:
+    settings = get_settings()
+    engine = create_async_engine(settings.async_database_url)
+    try:
+        async with (
+            AsyncSession(engine) as session,
+            session.begin(),
+            httpx.AsyncClient(timeout=WEBHOOK_TIMEOUT) as client,
+        ):
+            stats = AsyncStatsService(session, utcnow())
+            await send_alerts(stats, client, settings.public_url)
+    finally:
+        await engine.dispose()
+
+
 # What `abilian-analytics worker` runs.
-JOBS = [GEOIP_JOB]
+JOBS = [GEOIP_JOB, Job("alerts", ALERTS_EVERY, post_alerts)]
 
 
 async def geoip_keep_updated(args: argparse.Namespace) -> None:

@@ -53,6 +53,7 @@ MODEL_MODULES = (
     "app.filtering.models",
     "app.tracking.models",
     "app.reporting.models",
+    "app.alerts.models",
 )
 
 
