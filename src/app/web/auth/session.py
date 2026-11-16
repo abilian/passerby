@@ -121,5 +121,5 @@ class SessionManager:
         try:
             payload = self._cipher.decrypt(cookie_value.encode())
             return SessionData.from_dict(json.loads(payload))
-        except (ValueError, KeyError, json.JSONDecodeError, InvalidToken):
+        except (ValueError, KeyError, InvalidToken):  # JSONDecodeError is a ValueError
             return None

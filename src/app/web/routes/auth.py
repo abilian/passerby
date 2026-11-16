@@ -10,7 +10,7 @@ from dishka.integrations.litestar import FromDishka, inject
 from litestar import Controller, Response, get, post
 from litestar.enums import RequestEncodingType
 from litestar.exceptions import ClientException
-from litestar.params import Body
+from litestar.params import Body, JSONBody
 from litestar.response import Redirect, Template
 
 from app.accounts.models import User, check_password_of_no_account, normalize_email
@@ -103,7 +103,7 @@ class AuthController(Controller):
     async def set_timezone(
         self,
         user: FromDishka[User],
-        data: TimezoneUpdate,
+        data: JSONBody[TimezoneUpdate],
     ) -> None:
         """Remember the browser's timezone (sent by app.js)."""
         if data.timezone not in available_timezones():
