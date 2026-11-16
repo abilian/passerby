@@ -80,6 +80,21 @@ def test_user_create_superuser(db: Session, monkeypatch) -> None:
     assert user(db, "root@example.com").is_superuser
 
 
+def test_user_list(db: Session, monkeypatch, capsys) -> None:
+    run(monkeypatch, "pw\n", "user", "create", "root@example.com", "--superuser")
+    run(monkeypatch, "pw\n", "user", "create", "ann@example.com")
+    capsys.readouterr()
+
+    assert run(monkeypatch, "", "user", "list") == 0
+
+    lines = capsys.readouterr().out.splitlines()
+    assert [line.split()[:4] for line in lines[:2]] == [
+        ["ann@example.com", "ann", "user", "active"],
+        ["root@example.com", "root", "superuser", "active"],
+    ]
+    assert lines[2] == "2 users"
+
+
 def test_duplicate_user_is_an_error(db: Session, monkeypatch, capsys) -> None:
     run(monkeypatch, "pw\n", "user", "create", "a@example.com")
     assert run(monkeypatch, "pw\n", "user", "create", "a@example.com") == 1

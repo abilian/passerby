@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`user list`**, on the command line: every account, with its username, role, whether it is active, and when it was created.
 - **Opting out:** `<div data-aa-optout></div>` on a site's privacy page shows a checkbox; a visitor who unticks it is no longer counted in this browser. The objection is the only thing the snippet stores, in the site's local storage. A site's consent interface can call `abilianAnalytics.optOut()`, `optIn()` and `isOptedOut()`. The project's settings give the element to paste, and show on which page of each site the switch was last seen.
 - **Consent-exempt mode**, a project setting, on for new projects: it collects and shows only what the CNIL's exemption from consent allows. No campaign parameters, referrers reduced to their site, no visit log, and no figure about 1 to 9 visits (table rows, goals, comparisons, filtered reports). A guide, **Without a consent banner**, goes through the CNIL's criteria one by one, and a card of the same name in each project's settings checks those its settings decide: the mode, the opt-out switch seen on each site, retention within 25 months, Do Not Track respected. Instance health counts the projects that meet them.
 - **A privacy notice** in each project's settings, in English and French, to paste into the sites' privacy page: what is measured, how long visits are kept and how to object, filled from the project's settings, with the opt-out switch.

@@ -95,6 +95,33 @@ async def user_create(session: AsyncSession, args: argparse.Namespace) -> None:
     print_generated(args, password)
 
 
+def user_role(user: User) -> str:
+    if user.is_superuser:
+        return "superuser"
+    return "staff" if user.is_staff else "user"
+
+
+async def user_list(session: AsyncSession, args: argparse.Namespace) -> None:
+    """Every account, by email: its username, role, whether it can sign in,
+    and when it was created (UTC)."""
+    users = list(await session.scalars(select(User).order_by(User.email)))
+    rows = [
+        (
+            user.email,
+            user.username,
+            user_role(user),
+            "active" if user.is_active else "inactive",
+            f"{user.created_at:%Y-%m-%d}",
+        )
+        for user in users
+    ]
+    widths = [max(len(cell) for cell in column) for column in zip(*rows, strict=True)]
+    for row in rows:
+        cells = (cell.ljust(width) for cell, width in zip(row, widths, strict=True))
+        print("  ".join(cells).rstrip())
+    print(f"{len(rows)} user{'s' if len(rows) != 1 else ''}")
+
+
 async def user_set_password(session: AsyncSession, args: argparse.Namespace) -> None:
     user = await _get_user(session, args.email)
     password = new_password(args)
@@ -211,6 +238,9 @@ def build_parser() -> argparse.ArgumentParser:
     create.add_argument("--username", help="defaults to the email's local part")
     create.add_argument("--superuser", action="store_true")
     create.set_defaults(handler=user_create)
+
+    listing = user_commands.add_parser("list", help="list the users")
+    listing.set_defaults(handler=user_list)
 
     set_password = user_commands.add_parser("set-password", help="reset a password")
     set_password.add_argument("email")
