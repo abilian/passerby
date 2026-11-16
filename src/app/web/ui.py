@@ -21,10 +21,13 @@ import pycountry
 from markupsafe import Markup
 
 from app.filtering.models import ExcludedReason
+from app.reporting.models import MAX_NOTE
 from app.reporting.stats import MIN_VISITS
 from app.text import num, when
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from app.projects.models import Project
 
 STATIC_DIR = Path(__file__).parent / "static"
@@ -232,6 +235,7 @@ def chart(
     unit: str = "day",
     what: str = "visits",
     partial_last: bool = False,
+    marks: Sequence[tuple[float, str]] = (),
 ) -> Markup:
     """The main chart, drawn on the server: no chart library, no third-party
     request.
@@ -240,6 +244,8 @@ def chart(
     When the period runs to now, its last bucket is still filling up: that
     segment is dashed, so a half day doesn't read as a drop. Colours come
     from `currentColor` inside ADS tone classes, so dark mode follows.
+    `marks` are notes: where each falls, from 0 to 1, and its text, shown on
+    a marker above the chart and as a line across it.
     """
     width, height = 1000, 240
     # A scale of four steps, each a round number, the highest value under the top.
@@ -286,7 +292,8 @@ def chart(
         '<g class="ads-muted">{grid}{ghost}</g>'
         '<g class="ads-toned ads-tone-info">'
         '<path d="{area}" fill="currentColor" fill-opacity=".12"/>'
-        "{solid}{tail}</g></svg>"
+        "{solid}{tail}</g>"
+        '<g class="ads-toned ads-tone-warning">{lines}</g></svg>'
     ).format(
         w=width,
         h=height,
@@ -297,15 +304,38 @@ def chart(
         area=area,
         solid=line.format(d=path(solid), w=2, dash="none"),
         tail=tail_path,
+        lines=Markup("").join(
+            Markup(
+                '<line x1="{x:.1f}" x2="{x:.1f}" y1="0" y2="{h}" stroke="currentColor" '
+                'stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>'
+            ).format(x=x * width, h=height)
+            for x, _ in marks
+        ),
     )
     labels = Markup("").join(Markup("<span>{}</span>").format(t) for t in ticks)
     article = "an" if unit == "hour" else "a"
+    # Outside the SVG, as the axis is: the markers keep their shape.
+    markers = (
+        Markup(
+            '<div class="aa-chart__marks ads-tone-warning" aria-hidden="true">{}</div>'
+        ).format(
+            Markup("").join(
+                Markup(
+                    '<span class="ads-tip" style="--x: {:.2f}%" data-tip="{}">▼</span>'
+                ).format(x * 100, text)
+                for x, text in marks
+            )
+        )
+        if marks
+        else ""
+    )
     return Markup(
-        '<div class="aa-chart"><div class="aa-chart__axis" aria-hidden="true">'
+        '<div class="aa-chart">{markers}<div class="aa-chart__axis" aria-hidden="true">'
         "{axis}</div>{svg}"
         '<div class="ads-spread ads-muted aa-chart__ticks">{labels}</div></div>'
         '<div class="ads-muted">Peak {peak} {what} {article} {unit}</div>'
     ).format(
+        markers=markers,
         axis=axis,
         svg=svg,
         labels=labels,
@@ -425,6 +455,7 @@ GLOBALS = {
     # The world map's, as scripts/build_world_map.py drew it.
     "world_viewbox": _viewbox(STATIC_DIR / "world.svg"),
     "min_visits": MIN_VISITS,
+    "max_note": MAX_NOTE,
     "stylesheet": Asset("ads/ads.css"),
     "shell_script": Asset("ads/shell.js"),
     "num": num,

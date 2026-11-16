@@ -16,6 +16,7 @@ from litestar.response import Redirect
 
 from app.reporting.filters import FILTER_NAMES, Filters
 from app.reporting.periods import choose_range
+from app.text import when
 from app.web.forms import (
     RangeKey,
     range_context,
@@ -114,10 +115,17 @@ async def report_page(
         query.start,
         query.end,
     )
+    stats = await stats_service.get_stats(project, choice.period, tz, filters)
     return {
         "project": project,
         "filters": filters,
-        "stats": await stats_service.get_stats(project, choice.period, tz, filters),
+        "stats": stats,
+        "tz": tz.key,  # the viewer's, or the share link owner's
+        # The notes, as the chart marks them: where, and what.
+        "marks": [
+            (note["x"], f"{when(note['at'], tz.key)}: {note['text']}")
+            for note in stats.annotations
+        ],
         "metric": query.metric,
         "pages": query.pages,
         "sources": query.sources,

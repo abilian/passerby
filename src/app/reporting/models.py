@@ -1,9 +1,10 @@
-"""What the reports remember: the goals projects count, and the problems
-readers dismissed."""
+"""What the reports remember: the goals projects count, the notes on their
+charts, and the problems readers dismissed."""
 
 from __future__ import annotations
 
 import enum
+from datetime import datetime
 from uuid import UUID
 
 from advanced_alchemy.base import UUIDAuditBase
@@ -36,6 +37,19 @@ class Goal(UUIDAuditBase):
     def filter(self) -> dict[str, str]:
         """The report's filter to the visits that reached it."""
         return {"page" if self.kind is GoalKind.PAGE else "event": self.value}
+
+
+# The longest note on a chart.
+MAX_NOTE = 200
+
+
+class Annotation(UUIDAuditBase):
+    """A dated note on a project's chart: a release, a campaign, an outage.
+    About the site, not its visitors."""
+
+    project_id: Mapped[UUID] = mapped_column(ForeignKey("project.id"), index=True)
+    at: Mapped[datetime]
+    text: Mapped[str] = mapped_column(String(MAX_NOTE))
 
 
 class Dismissal(UUIDAuditBase):

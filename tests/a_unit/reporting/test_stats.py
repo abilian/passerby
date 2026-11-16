@@ -7,7 +7,13 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from app.reporting.periods import Period, regroup, resolve_range, time_buckets
+from app.reporting.periods import (
+    Period,
+    chart_position,
+    regroup,
+    resolve_range,
+    time_buckets,
+)
 from app.reporting.stats import campaign_name
 
 PARIS = ZoneInfo("Europe/Paris")
@@ -207,3 +213,36 @@ class TestCustomRange:
     ) -> None:
         choice = resolve_range("custom", PARIS, self.NOW, start, end)
         assert (choice.key, choice.error) == ("30d", error)
+
+
+class TestChartPosition:
+    """Where a note falls on the chart: 0 at the first point, 1 at the last."""
+
+    def test_on_a_daily_chart(self) -> None:
+        # Three Paris days, from their midnights (23:00 UTC in winter).
+        period = Period(utc(2026, 11, 9, 23), utc(2026, 11, 12, 23))
+        buckets = time_buckets(period, PARIS)
+        assert len(buckets) == 3
+        assert chart_position(utc(2026, 11, 9, 23), buckets, PARIS) == 0
+        # Noon on the second day, in Paris: half way into its bucket.
+        assert chart_position(utc(2026, 11, 11, 11), buckets, PARIS) == pytest.approx(
+            0.75
+        )
+        # The last day runs past the last point: at most 1.
+        assert chart_position(utc(2026, 11, 12, 22), buckets, PARIS) == 1
+
+    def test_on_an_hourly_chart(self) -> None:
+        period = Period(utc(2026, 11, 10), utc(2026, 11, 10, 4))
+        buckets = time_buckets(period, PARIS)
+        assert chart_position(
+            utc(2026, 11, 10, 1, 30), buckets, PARIS
+        ) == pytest.approx(1.5 / 3)
+
+    def test_on_a_monthly_chart(self) -> None:
+        period = Period(utc(2023, 12, 31, 23), utc(2026, 11, 30, 23))
+        buckets = time_buckets(period, PARIS)
+        middle = chart_position(utc(2025, 6, 1), buckets, PARIS)
+        assert 0 < middle < 1
+
+    def test_on_a_single_point(self) -> None:
+        assert chart_position(utc(2026, 11, 10, 3), [utc(2026, 11, 10)], PARIS) == 0

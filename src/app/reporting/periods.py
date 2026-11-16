@@ -231,3 +231,21 @@ def time_buckets(period: Period, tz: ZoneInfo) -> list[datetime | date]:
         buckets[_bucket(day, period.unit)] = None
         day += timedelta(days=1)
     return list(buckets)
+
+
+def chart_position(
+    moment: datetime, buckets: list[datetime | date], tz: ZoneInfo
+) -> float:
+    """Where a moment falls on a chart whose points are `buckets` (from
+    time_buckets): 0 at the first point, 1 at the last, in between in
+    proportion to the time elapsed in its bucket."""
+    starts = [b if isinstance(b, datetime) else local_midnight(b, tz) for b in buckets]
+    if len(starts) == 1:  # a single point has no width
+        return 0.0
+    # The last bucket ends as long after its start as the one before it.
+    ends = [*starts[1:], starts[-1] + (starts[-1] - starts[-2])]
+    for i, (start, end) in enumerate(zip(starts, ends, strict=True)):
+        if moment < end:
+            elapsed = max(moment - start, timedelta(0)) / (end - start)
+            return min((i + elapsed) / (len(starts) - 1), 1.0)
+    return 1.0

@@ -42,7 +42,7 @@ from app.projects.models import (
     UnclaimedHost,
     candidate_patterns,
 )
-from app.reporting.models import Goal
+from app.reporting.models import Annotation, Goal
 from app.sharing.models import ProjectViewer, ShareLink
 from app.tracking.models import Event, Visit
 from app.web.auth.guards import (
@@ -236,7 +236,16 @@ async def project_viewers(db: AsyncSession, project: Project) -> list[Any]:
 
 async def delete_project(db: AsyncSession, project: Project) -> None:
     """Delete a project and all its data, children first."""
-    for model in (Event, Visit, Site, ShareLink, ProjectViewer, ProjectStar, Goal):
+    for model in (
+        Event,
+        Visit,
+        Site,
+        ShareLink,
+        ProjectViewer,
+        ProjectStar,
+        Goal,
+        Annotation,
+    ):
         await db.execute(delete(model).where(model.project_id == project.id))
     await db.delete(project)
 

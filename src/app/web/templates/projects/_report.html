@@ -88,7 +88,31 @@
       <li><span class="ads-legend__swatch ads-tone-info"></span>{{ what | capitalize }} per {{ unit }}, {{ range.label | lower }}</li>
       <li><span class="ads-legend__swatch ads-tone-neutral"></span>The period before</li>
     </ul>
-    {{ chart(stats.chart[metric], stats.chart_previous[metric], chart_ticks(stats.chart.labels, unit, live=live), unit=unit, what=what, partial_last=live) }}
+    {{ chart(stats.chart[metric], stats.chart_previous[metric], chart_ticks(stats.chart.labels, unit, live=live), unit=unit, what=what, partial_last=live, marks=marks) }}
+  </div>
+  {% endif %}
+  {# Notes: what explains a change (a release, a campaign, an outage); the owner's to add. #}
+  {% if stats.annotations or not read_only %}
+  <div class="ads-card__body ads-stack ads-gap-sm aa-notes" id="notes">
+    {% for note in stats.annotations %}
+    <div class="ads-spread">
+      <span><span class="ads-muted">{{ when(note.at, tz) }}</span> {{ note.text }}</span>
+      {% if not read_only %}
+      <form method="post" action="/projects/{{ project.id }}/annotations/{{ note.id }}/delete">
+        <input type="hidden" name="next" value="/projects/{{ project.id }}/{{ url_with() }}">
+        <button class="ads-btn ads-btn--ghost ads-btn--sm ads-tip" data-tip="Delete" aria-label="Delete the note of {{ when(note.at, tz) }}">{{ icon("x") }}</button>
+      </form>
+      {% endif %}
+    </div>
+    {% endfor %}
+    {% if not read_only %}
+    <form class="ads-cluster ads-gap-sm aa-notes__form" method="post" action="/projects/{{ project.id }}/annotations/">
+      <input type="hidden" name="next" value="/projects/{{ project.id }}/{{ url_with() }}">
+      <input class="ads-input" type="datetime-local" name="at" required aria-label="When, in your time zone">
+      <input class="ads-input" name="text" required maxlength="{{ max_note }}" placeholder="A note on the chart: a release, a campaign…" aria-label="Note">
+      <button class="ads-btn ads-btn--sm">{{ icon("plus") }} Add note</button>
+    </form>
+    {% endif %}
   </div>
   {% endif %}
 </div>

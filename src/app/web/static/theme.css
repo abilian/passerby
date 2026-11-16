@@ -128,6 +128,16 @@
 }
 .aa-chart__axis > span { position: absolute; inset-inline-end: 0; top: var(--at); translate: 0 -50%; }
 .aa-chart__ticks { grid-column: 2; }
+/* Notes: a marker above the chart, its text as a tip; a dashed line across it. */
+.aa-chart__marks { grid-column: 2; position: relative; height: 1rem; }
+.aa-chart__marks > span {
+  position: absolute;
+  left: var(--x);
+  translate: -50% 0;
+  font-size: .7rem;
+  line-height: 1rem;
+  color: var(--ads-tone-solid);
+}
 
 /* Breakdowns: each row's share as a pale fill behind its label (ADS's `ads-share`). */
 /* The fill needs room around the label, but the label lines up with the card's title:
@@ -304,3 +314,9 @@
 
 /* The overview's alert: one icon per project, in its worst alert's tone. */
 .aa-alert-icon { display: inline-flex; color: var(--ads-tone); }
+
+/* Notes under the chart: a rule above them, and the form on one line. */
+.aa-notes { border-top: var(--ads-border-width) solid var(--ads-line-soft); }
+.aa-notes__form { flex-wrap: nowrap; }
+.aa-notes__form .ads-input { width: auto; }
+.aa-notes__form .ads-input[name="text"] { flex: 1; min-width: 0; }

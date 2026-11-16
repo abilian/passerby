@@ -29,9 +29,10 @@ from sqlalchemy import (
 
 from app.projects.models import Site
 from app.reporting.filters import NO_FILTERS, Filters, page_matches
-from app.reporting.models import Goal, GoalKind
+from app.reporting.models import Annotation, Goal, GoalKind
 from app.reporting.periods import (
     Period,
+    chart_position,
     local_midnight,
     regroup,
     time_buckets,
@@ -158,6 +159,9 @@ class Report(Headline):
     goals: list[dict[str, Any]] = field(default_factory=list)
     # One {"key", "rows"} per property of the event filtered on.
     event_properties: list[dict[str, Any]] = field(default_factory=list)
+    # The period's notes, oldest first: {"id", "at", "text", "x"}, x being
+    # where the chart marks it, from 0 to 1.
+    annotations: list[dict[str, Any]] = field(default_factory=list)
     chart: dict[str, Any] = field(default_factory=dict)
     chart_previous: dict[str, Any] = field(default_factory=dict)
 
@@ -293,6 +297,7 @@ class AsyncStatsService:
             event_properties=await self._event_properties(project, period, filters)
             if filters.event
             else [],
+            annotations=await self._annotations(project, period, tz),
             chart=await self._chart(project, period, tz, filters) if charted else {},
             # The previous period's, drawn under this period's as a ghost line.
             chart_previous=await self._chart(project, period.previous, tz, filters)
@@ -998,6 +1003,30 @@ class AsyncStatsService:
         # Tie-break on the value so the order is stable.
         stmt = stmt.order_by(func.count().desc(), "value").limit(RESULTS_LIMIT)
         return [dict(row._mapping) for row in await self.session.execute(stmt)]
+
+    async def _annotations(
+        self, project: Project, period: Period, tz: ZoneInfo
+    ) -> list[dict[str, Any]]:
+        """The project's notes in the period, and where the chart marks them."""
+        found = await self.session.scalars(
+            select(Annotation)
+            .where(
+                Annotation.project_id == project.id,
+                Annotation.at >= period.start,
+                Annotation.at < period.end,
+            )
+            .order_by(Annotation.at)
+        )
+        buckets = time_buckets(period, tz)
+        return [
+            {
+                "id": note.id,
+                "at": note.at,
+                "text": note.text,
+                "x": chart_position(note.at, buckets, tz),
+            }
+            for note in found
+        ]
 
     async def _chart(
         self, project: Project, period: Period, tz: ZoneInfo, filters: Filters
