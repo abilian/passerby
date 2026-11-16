@@ -5,6 +5,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`abilian-analytics worker`** runs the background jobs, each at its interval; a failing job is retried at its next turn without stopping the others. On Hop3, the `geoip` worker becomes `worker`.
+- **Notes on the chart**: a dated text, added from a project's report, marked on its chart with a dashed line. Share links and viewers see them.
+
 ## [0.4.0] - 2026-11-16
 
 ### Added
