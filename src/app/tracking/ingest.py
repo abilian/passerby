@@ -232,6 +232,9 @@ class Ingestor:
         visit = await self._find_visit(project, visitor_hash, now)
         is_new_visit = visit is None
         referrer, external = kept_referrer(hit.referrer, site.hostname)
+        query = campaign_query(url.query)
+        if project.consent_exempt:  # the referrer's host alone, no campaign
+            referrer, query = "", ""
         if visit is None:
             rules = await instance_rules(self.db)
             visit = self._new_visit(project, visitor_hash, hit, external, now, rules)
@@ -251,7 +254,9 @@ class Ingestor:
         else:
             # Any event after the first, a custom one too, makes the visit
             # more than a bounce.
-            event = self._new_event(visit, site, hit, url, referrer, external, now)
+            event = self._new_event(
+                visit, site, hit, url.path, query, referrer, external, now
+            )
             self.db.add(event)
             if event.type is EventType.PAGEVIEW:
                 visit.exit_path = event.path
@@ -352,7 +357,8 @@ class Ingestor:
         visit: Visit,
         site: Site,
         hit: Hit,
-        url: SplitResult,
+        path: str,
+        query: str,
         referrer: str,
         external_referrer: str,
         now: datetime,
@@ -365,8 +371,8 @@ class Ingestor:
             excluded=visit.excluded_reason is not None,
             occurred_at=now,
             last_seen_at=now,
-            path=url.path or "/",
-            query=campaign_query(url.query),
+            path=path or "/",
+            query=query,
             referrer=referrer,
             referrer_host=external_referrer,
             load_time=hit.load_time,  # checked by the tracker's route

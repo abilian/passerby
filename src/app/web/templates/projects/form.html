@@ -38,6 +38,12 @@
             <span class="ads-switch__track"></span>
             Ignore visitors who send Do Not Track or Global Privacy Control
           </label>
+          <label class="ads-switch">
+            <input type="checkbox" name="consent_exempt"{{ " checked" if form.consent_exempt }} aria-describedby="exempt-help">
+            <span class="ads-switch__track"></span>
+            Consent-exempt mode
+          </label>
+          <span class="ads-help" id="exempt-help">Collects and shows only what the CNIL's exemption from consent allows, so the sites need no consent banner for this measurement: no campaign parameters, referrers reduced to their site, no visit log, and no figure under {{ min_visits }} visits. Visits already recorded keep their details.</span>
           <div class="ads-field">
             <label class="ads-label" for="ignored">Ignored networks</label>
             <input class="ads-input" id="ignored" name="ignored_ips" value="{{ form.ignored_ips }}" placeholder="203.0.113.0/24, 2001:db8::/32" aria-describedby="ignored-help">

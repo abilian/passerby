@@ -830,6 +830,25 @@ async def test_archive_then_restore_a_site(
     assert site.archived_at is None
 
 
+async def test_a_consent_exempt_project_has_no_visit_log(
+    litestar_app, db_session, owner, owner_cookies
+) -> None:
+    project = make_project(db_session, owner, "*.example.com")
+    project.consent_exempt = True
+    db_session.commit()
+
+    async with AsyncTestClient(app=litestar_app, cookies=owner_cookies) as client:
+        report = await client.get(f"/projects/{project.id}/")
+        log = await client.get(f"/projects/{project.id}/visits/")
+        csv_file = await client.get(f"/projects/{project.id}/visits.csv")
+        new = await client.get("/projects/create/")
+
+    assert f'href="/projects/{project.id}/visits/"' not in report.text
+    assert (log.status_code, csv_file.status_code) == (404, 404)
+    # New projects start in this mode.
+    assert '<input type="checkbox" name="consent_exempt" checked' in new.text
+
+
 async def test_settings_show_the_opt_out_switch(
     litestar_app, db_session, owner, owner_cookies
 ) -> None:

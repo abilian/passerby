@@ -73,6 +73,7 @@ class ProjectForm:
     name: str
     patterns: str = ""
     respect_dnt: str = ""
+    consent_exempt: str = ""
     ignored_ips: str = ""
     blocked_countries: str = ""
     excluded_asns: str = ""
@@ -122,6 +123,7 @@ async def apply_form(db: AsyncSession, project: Project, form: ProjectForm) -> N
 
     project.name = name
     project.respect_dnt = bool(form.respect_dnt)
+    project.consent_exempt = bool(form.consent_exempt)
     project.ignored_ips = ignored_ips
     project.blocked_countries = blocked_countries
     project.excluded_asns = excluded_asns
@@ -138,6 +140,7 @@ def project_form(project: Project) -> ProjectForm:
         name=project.name,
         patterns="\n".join(p.pattern for p in project.host_patterns),
         respect_dnt="on" if project.respect_dnt else "",
+        consent_exempt="on" if project.consent_exempt else "",
         ignored_ips=project.ignored_ips,
         blocked_countries=project.blocked_countries,
         excluded_asns=project.excluded_asns,
@@ -300,7 +303,7 @@ class ProjectsController(Controller):
     async def create_form(
         self, user: FromDishka[User], sidebar: FromDishka[Sidebar]
     ) -> Template:
-        form = ProjectForm(name="", respect_dnt="on")
+        form = ProjectForm(name="", respect_dnt="on", consent_exempt="on")
         return Template(
             "projects/form.html",
             context={"user": user, "sidebar": sidebar, "form": form},

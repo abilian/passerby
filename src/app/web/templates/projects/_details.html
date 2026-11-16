@@ -49,7 +49,7 @@
           </td>
           <td class="ads-end"><strong>{{ num(row.count) }}</strong></td>
           <td class="ads-end">{{ "%.1f%%" | format(row.count * 100 / breakdown.total) }}</td>
-          <td class="ads-end ads-col--secondary">{{ num(row.previous) }}</td>
+          <td class="ads-end ads-col--secondary">{{ num(row.previous) if row.previous is not none else "< " ~ min_visits }}</td>
           <td class="ads-end">{{ change(row.count, row.previous) }}</td>
         </tr>
         {% endfor %}

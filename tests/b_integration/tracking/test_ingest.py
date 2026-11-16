@@ -243,6 +243,20 @@ async def test_archived_site(db_session, ingestor) -> None:
     assert await count(db_session, Visit) == 1
 
 
+async def test_a_consent_exempt_project_keeps_less(db_session, ingestor) -> None:
+    """No campaign parameters, and the referrer's host alone."""
+    await make_project(db_session, "*.lab.example.com", consent_exempt=True)
+
+    await ingestor.record(
+        hit("https://a.lab.example.com/page?utm_source=news&utm_campaign=x"), NOW
+    )
+
+    event = await db_session.scalar(select(Event))
+    visit = await db_session.scalar(select(Visit))
+    assert (event.query, visit.entry_query) == ("", "")
+    assert (event.referrer, event.referrer_host) == ("", "search.example.org")
+
+
 async def test_archived_project(db_session, ingestor) -> None:
     await make_project(db_session, "*.lab.example.com", status=StatusEnum.ARCHIVED)
 

@@ -73,6 +73,10 @@ MAX_VISIT_LENGTH = timedelta(days=1)
 # Counts are made per slot of this length, in UTC: every timezone's offset
 # is a whole number of them, so local days are exact.
 SLOT_MINUTES = 15
+# A consent-exempt project shows no figure about fewer visits than this: no
+# table row, no filtered report, no goal, no comparison. No combination of
+# criteria then singles out a visitor, as the CNIL's exemption asks.
+MIN_VISITS = 10
 
 
 @dataclass(frozen=True)
@@ -130,6 +134,10 @@ class Report(Headline):
     otherwise."""
 
     compare: Headline = Headline()
+    # A consent-exempt project's filtered report, under MIN_VISITS visits in
+    # the period or the one before: nothing else is filled in. Its other
+    # filtered reports have no chart.
+    held_back: bool = False
     currently_online: int = 0
     excluded: int = 0
     pages: Table = field(default_factory=list)
@@ -223,6 +231,15 @@ class AsyncStatsService:
         """Every figure of a project's report, plus the previous period's
         headline figures for comparison."""
         current, previous = await self._headlines(project, period, filters)
+        if (
+            project.consent_exempt
+            and filters.active()
+            and (
+                current.visits < MIN_VISITS
+                or self._shown(project, previous.visits) is None
+            )
+        ):
+            return Report(held_back=True)
         online = (await self._online([project.id])).get(project.id, 0)
         # Left out of every figure above, under the same filters.
         excluded = await self._scalar(
@@ -230,8 +247,9 @@ class AsyncStatsService:
                 select(func.count(Visit.id)), period, project, filters, excluded=True
             )
         )
-        # The previous period's visits, drawn under this period's as a ghost line.
-        previous_chart = await self._chart(project, period.previous, tz, filters)
+        # A consent-exempt project's filtered report has no chart: an hour of
+        # it could hold a single visit.
+        charted = not (project.consent_exempt and filters.active())
 
         async def top(table: BreakdownTable) -> list[dict[str, Any]]:
             return await self._top(self._counts(table, project, period, filters))
@@ -262,7 +280,7 @@ class AsyncStatsService:
             referrer_urls=await self._top(
                 self._event_counts(Event.referrer, project, period, filters)
             )
-            if filters.referrer
+            if filters.referrer and not project.consent_exempt
             else [],
             hostnames=await top("sites"),
             countries=countries[:RESULTS_LIMIT],
@@ -275,11 +293,11 @@ class AsyncStatsService:
             event_properties=await self._event_properties(project, period, filters)
             if filters.event
             else [],
-            chart=await self._chart(project, period, tz, filters),
-            chart_previous={
-                "visits": previous_chart["visits"],
-                "pageviews": previous_chart["pageviews"],
-            },
+            chart=await self._chart(project, period, tz, filters) if charted else {},
+            # The previous period's, drawn under this period's as a ghost line.
+            chart_previous=await self._chart(project, period.previous, tz, filters)
+            if charted
+            else {},
         )
 
     async def get_filtering(
@@ -738,8 +756,11 @@ class AsyncStatsService:
                 len(matching) > skipped + BREAKDOWN_PAGE,
             )
 
+        every = self._counts(table, project, period, filters, held_back=False)
+        total = await self._scalar(
+            select(func.coalesce(func.sum(every.subquery().c.count), 0))
+        )
         grouped = self._counts(table, project, period, filters).subquery()
-        total = await self._scalar(select(func.coalesce(func.sum(grouped.c.count), 0)))
         stmt = select(grouped.c.value, grouped.c.count)
         if search:
             stmt = stmt.where(grouped.c.value.icontains(search, autoescape=True))
@@ -752,7 +773,7 @@ class AsyncStatsService:
         more = len(rows) > BREAKDOWN_PAGE
         rows = rows[:BREAKDOWN_PAGE]
         grouped_before = self._counts(
-            table, project, period.previous, filters
+            table, project, period.previous, filters, held_back=False
         ).subquery()
         previous = dict(
             (
@@ -766,19 +787,43 @@ class AsyncStatsService:
             .all()
         )
         for row in rows:
-            row["previous"] = previous.get(row["value"], 0)
+            row["previous"] = self._shown(project, previous.get(row["value"], 0))
         return Breakdown(rows, total, more)
 
     def _counts(
-        self, table: BreakdownTable, project: Project, period: Period, filters: Filters
+        self,
+        table: BreakdownTable,
+        project: Project,
+        period: Period,
+        filters: Filters,
+        *,
+        held_back: bool = True,
     ) -> Select[Any]:
-        """A report table's counts per value, unsorted. Campaigns are named
-        in Python (_campaign_counts)."""
+        """A report table's counts per value, unsorted, less the rows held
+        back (`_held_back`). Campaigns are named in Python (_campaign_counts)."""
         if table in EVENT_COLUMNS:
-            return self._event_counts(EVENT_COLUMNS[table], project, period, filters)
-        if table in VISIT_COLUMNS:
-            return self._visit_counts(VISIT_COLUMNS[table], project, period, filters)
-        raise ValueError(table)
+            stmt = self._event_counts(EVENT_COLUMNS[table], project, period, filters)
+            visits = func.count(distinct(Event.visit_id))
+        elif table in VISIT_COLUMNS:
+            stmt = self._visit_counts(VISIT_COLUMNS[table], project, period, filters)
+            visits = func.count(Visit.id)
+        else:
+            raise ValueError(table)
+        return self._held_back(stmt, project, visits) if held_back else stmt
+
+    @staticmethod
+    def _held_back(stmt: Select[Any], project: Project, visits: Any) -> Select[Any]:
+        """In a consent-exempt project, the rows of fewer than MIN_VISITS
+        `visits` left out."""
+        if not project.consent_exempt:
+            return stmt
+        return stmt.having(visits >= MIN_VISITS)
+
+    @staticmethod
+    def _shown(project: Project, count: int) -> int | None:
+        """A count as a consent-exempt project shows it: None from 1 to
+        MIN_VISITS - 1 (zero is about nobody)."""
+        return None if project.consent_exempt and 0 < count < MIN_VISITS else count
 
     def _event_counts(
         self, column: Any, project: Project, period: Period, filters: Filters
@@ -799,7 +844,10 @@ class AsyncStatsService:
         self, project: Project, period: Period, filters: Filters
     ) -> Counter[str]:
         """Visits by the campaign their first page's UTM parameters name:
-        the campaign, with its source; or the source alone."""
+        the campaign, with its source; or the source alone. None in a
+        consent-exempt project, which keeps no campaign parameters."""
+        if project.consent_exempt:
+            return Counter()
         rows = await self.session.execute(
             self._visits(
                 select(Visit.entry_query, func.count(Visit.id)),
@@ -862,12 +910,15 @@ class AsyncStatsService:
                 )
                 for p in (period, period.previous)
             ]
+            visits, before = (self._shown(project, n) for n in reached)
             rows.append({
                 "goal": goal,
-                "visits": reached[0],
-                "previous": reached[1],
-                "rate": _pct(reached[0], current.visits),
-                "previous_rate": _pct(reached[1], previous.visits),
+                "visits": visits,
+                "previous": before,
+                "rate": _pct(visits, current.visits) if visits is not None else None,
+                "previous_rate": _pct(before, previous.visits)
+                if before is not None
+                else None,
             })  # fmt: skip
         return rows
 
@@ -885,7 +936,10 @@ class AsyncStatsService:
             period,
             filters,
         )
-        return await self._top(stmt.group_by(Event.name))
+        visits = func.count(distinct(Event.visit_id))
+        return await self._top(
+            self._held_back(stmt.group_by(Event.name), project, visits)
+        )
 
     async def _event_properties(
         self, project: Project, period: Period, filters: Filters
@@ -894,15 +948,22 @@ class AsyncStatsService:
         and how often each was sent, the most frequent first."""
         # ponytail: counted in Python, as JSON is queried differently by
         # each dialect; fine for thousands of events, an SQL path past that.
-        rows = await self.session.scalars(
+        rows = await self.session.execute(
             self._custom_events_of_visits(
-                select(Event.properties), project, period, filters
+                select(Event.properties, Event.visit_id), project, period, filters
             ).where(Event.name == filters.event)
         )
         by_key: dict[str, Counter[str]] = {}
-        for properties in rows:
+        visits: dict[tuple[str, str], set[UUID]] = {}
+        for properties, visit_id in rows.tuples():
             for key, value in properties.items():
                 by_key.setdefault(key, Counter())[str(value)] += 1
+                visits.setdefault((key, str(value)), set()).add(visit_id)
+        if project.consent_exempt:
+            for key, counts in by_key.items():
+                for value in list(counts):
+                    if len(visits[key, value]) < MIN_VISITS:
+                        del counts[value]
         return [
             {
                 "key": key,
@@ -914,6 +975,7 @@ class AsyncStatsService:
                 ],
             }
             for key, counts in sorted(by_key.items())
+            if counts
         ]
 
     def _visit_counts(

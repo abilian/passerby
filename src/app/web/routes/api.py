@@ -25,6 +25,7 @@ from app.web.repositories import (
     AsyncProjectRepository,
     AsyncVisitRepository,
 )
+from app.web.routes.visits import check_visit_log
 
 from .dto import (
     EventListResponse,
@@ -133,7 +134,9 @@ class ApiController(Controller):
         limit: PageLimit = DEFAULT_PAGE_SIZE,
         offset: PageOffset = 0,
     ) -> VisitListResponse:
-        """Visits, most recent first, excluded ones included."""
+        """Visits, most recent first, excluded ones included. None for a
+        consent-exempt project (404)."""
+        check_visit_log(project)
         # Ordering is required: LIMIT/OFFSET over an unordered query can
         # repeat or skip rows between pages.
         visits, total = await visit_repo.get_many_and_count(
@@ -156,7 +159,9 @@ class ApiController(Controller):
         limit: PageLimit = DEFAULT_PAGE_SIZE,
         offset: PageOffset = 0,
     ) -> EventListResponse:
-        """Events, most recent first."""
+        """Events, most recent first. None for a consent-exempt project
+        (404)."""
+        check_visit_log(project)
         events, total = await event_repo.get_many_and_count(
             LimitOffset(limit=limit, offset=offset),
             *NEWEST_EVENTS_FIRST,

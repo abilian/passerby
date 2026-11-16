@@ -185,6 +185,22 @@ class TestApiOwnershipEnforcement:
 
             assert response.status_code == 404
 
+    @pytest.mark.parametrize("suffix", ["/visits", "/events"])
+    async def test_a_consent_exempt_project_lists_no_visits(
+        self, litestar_app, db_session, api_user_token, api_project, suffix: str
+    ) -> None:
+        api_project.consent_exempt = True
+        db_session.commit()
+
+        async with AsyncTestClient(app=litestar_app) as client:
+            response = await client.get(
+                f"/api/v1/projects/{api_project.id}{suffix}",
+                headers={"Authorization": f"Bearer {api_user_token}"},
+            )
+
+        assert response.status_code == 404
+        assert "consent-exempt" in response.json()["detail"]
+
     @pytest.mark.parametrize("suffix", ["/stats", "/visits", "/events"])
     async def test_unknown_project_is_not_found(
         self, litestar_app, api_user_token, api_project, suffix: str

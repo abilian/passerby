@@ -58,8 +58,12 @@ def test_small_changes_stay_neutral() -> None:
 
 def test_change_without_a_previous_value() -> None:
     assert ">new<" in change(12, 0)
-    assert ">new<" in change(12, None)
     assert change(0, 0) == ""
+
+
+def test_no_change_for_a_held_back_figure() -> None:
+    assert change(12, None) == ""
+    assert change(None, 12) == ""
 
 
 def test_points_change() -> None:

@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 from uuid import UUID
 
 from advanced_alchemy.base import UUIDAuditBase
-from sqlalchemy import ForeignKey, LargeBinary, String, UniqueConstraint
+from sqlalchemy import ForeignKey, LargeBinary, String, UniqueConstraint, false
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 # Imported at runtime: the owner relationship needs User mapped.
@@ -114,6 +114,11 @@ class Project(UUIDAuditBase):
     )
 
     respect_dnt: Mapped[bool] = mapped_column(default=True)
+    # Collect and show only what the CNIL's consent exemption allows: no
+    # campaign parameters or referrer paths, no visit log, no figure under
+    # MIN_VISITS visits. Ticked on the creation form; off for projects made
+    # before it existed, which keep what they had.
+    consent_exempt: Mapped[bool] = mapped_column(default=False, server_default=false())
     # Comma-separated CIDR networks whose traffic is dropped (our own offices).
     ignored_ips: Mapped[str] = mapped_column(default="")
     # Comma-separated ISO 3166-1 alpha-2 codes whose traffic is tagged.

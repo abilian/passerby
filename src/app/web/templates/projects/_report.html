@@ -48,6 +48,12 @@
   </details>
 </div>
 
+{% if stats.held_back %}
+{# A consent-exempt project: too few visits to show (stats.MIN_VISITS). #}
+<div class="ads-alert ads-tone-info" role="status"><div class="ads-alert__desc">
+  Fewer than {{ min_visits }} visits match these filters, in this period or the one before. This project is in consent-exempt mode: it shows no figure about so few visits, so that none can be traced to a visitor.
+</div></div>
+{% else %}
 {# The figures, then the chart: one panel. #}
 <div class="ads-card">
   <div class="ads-band">
@@ -72,6 +78,9 @@
     {% endif %}
     {% endfor %}
   </div>
+  {% if not stats.chart %}
+  <div class="ads-card__body"><p class="ads-muted">No chart for a filtered report in consent-exempt mode: an hour or a day of it could hold a single visit.</p></div>
+  {% else %}
   {% set unit = stats.chart.granularity %}
   {% set what = "page views" if metric == "pageviews" else "visits" %}
   <div class="ads-card__body ads-stack ads-gap-sm">
@@ -81,6 +90,7 @@
     </ul>
     {{ chart(stats.chart[metric], stats.chart_previous[metric], chart_ticks(stats.chart.labels, unit, live=live), unit=unit, what=what, partial_last=live) }}
   </div>
+  {% endif %}
 </div>
 
 {% macro card(title, rows, key="", empty="Unknown", countries=false, details="") %}
@@ -130,7 +140,7 @@
         {% set goal = row.goal %}
         <tr>
           <td><span class="ads-muted">{{ "Page" if goal.kind == "page" else "Event" }}</span> {% if active.get(goal.filter.keys() | first) == goal.value %}<strong>{{ goal.value }}</strong>{% else %}<a href="{{ url_with(**goal.filter) }}">{{ goal.value }}</a>{% endif %}</td>
-          <td class="ads-end">{{ num(row.visits) }}</td>
+          <td class="ads-end">{{ num(row.visits) if row.visits is not none else "< " ~ min_visits }}</td>
           <td class="ads-end">{{ change(row.visits, row.previous) }}</td>
           <td class="ads-end">{{ ("%.1f%%" | format(row.rate)) if row.rate is not none else "–" }}</td>
           <td class="ads-end">{{ points_change(row.rate, row.previous_rate, up_is_good=true) }}</td>
@@ -203,7 +213,8 @@
       {{ all_rows(stats.exit_pages, "exit-pages", "Exit pages") }}
     </div>
   </div>
-  {% if filters.referrer %}{{ card("Links from " ~ filters.referrer, stats.referrer_urls) }}
+  {% if project.consent_exempt %}{{ card("Referrers", stats.referrers, "referrer", details="referrers") }}
+  {% elif filters.referrer %}{{ card("Links from " ~ filters.referrer, stats.referrer_urls) }}
   {% else %}
   <div class="ads-card">
     <div class="ads-card__head">
@@ -238,5 +249,6 @@
   {{ card("Operating systems", stats.operating_systems, "os", details="systems") }}
   {{ card("Devices", stats.device_types, "device", details="devices") }}
 </div>
+{% endif %}
 
 <p class="ads-muted">{{ icon("info-circle") }} {{ num(stats.excluded) }} visit{{ "s" if stats.excluded != 1 }} from bots, hosting networks and spam {{ "are" if stats.excluded != 1 else "is" }} left out of these figures. {% if not read_only %}<a href="/projects/{{ project.id }}/filtering/{{ url_with(**dict.fromkeys(active)) }}">See what was filtered</a>.{% endif %}</p>

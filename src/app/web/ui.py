@@ -21,6 +21,7 @@ import pycountry
 from markupsafe import Markup
 
 from app.filtering.models import ExcludedReason
+from app.reporting.stats import MIN_VISITS
 from app.text import num, when
 
 if TYPE_CHECKING:
@@ -145,9 +146,12 @@ def _change_span(tone: str, title: str, text: str) -> Markup:
 
 
 def change(
-    current: float, previous: float | None, *, up_is_good: bool = True
+    current: float | None, previous: float | None, *, up_is_good: bool = True
 ) -> Markup:
-    """A change, coloured by good or bad rather than by direction."""
+    """A change, coloured by good or bad rather than by direction; none
+    when either figure is held back (None)."""
+    if current is None or previous is None:
+        return Markup("")
     if not previous:
         if not current:
             return Markup("")  # nothing either way: nothing to say
@@ -418,6 +422,7 @@ GLOBALS = {
     "asset": asset,
     # The world map's, as scripts/build_world_map.py drew it.
     "world_viewbox": _viewbox(STATIC_DIR / "world.svg"),
+    "min_visits": MIN_VISITS,
     "stylesheet": Asset("ads/ads.css"),
     "shell_script": Asset("ads/shell.js"),
     "num": num,

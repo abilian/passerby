@@ -13,6 +13,7 @@ from typing import Annotated, Any, Literal
 from advanced_alchemy.filters import LimitOffset
 from dishka.integrations.litestar import FromDishka, inject
 from litestar import Controller, get
+from litestar.exceptions import NotFoundException
 from litestar.params import FromQuery, Parameter
 from litestar.response import Stream, Template
 from sqlalchemy import select
@@ -20,9 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession  # noqa: TC002 - Dishka
 
 from app.accounts.models import User  # noqa: TC001 - Dishka
 from app.config import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE
-from app.projects.models import (
-    Project,  # noqa: TC001 - Dishka
-)
+from app.projects.models import Project  # noqa: TC001 - Dishka
 from app.reporting.stats import AsyncStatsService  # noqa: TC001 - Dishka
 from app.tracking.models import Visit
 from app.web.auth.guards import (
@@ -39,6 +38,14 @@ from app.web.ui import Sidebar  # noqa: TC001 - Dishka
 Show = Literal["all", "counted", "left-out"]
 
 CSV_BATCH = 1000
+
+
+def check_visit_log(project: Project) -> None:
+    """A consent-exempt project has no visit log: the CNIL's exemption
+    rules out following a visitor's navigation."""
+    if project.consent_exempt:
+        msg = "This project is in consent-exempt mode: it keeps no visit log."
+        raise NotFoundException(msg)
 
 
 def shown(show: Show) -> list[Any]:
@@ -115,6 +122,7 @@ class VisitsController(Controller):
     ) -> Template:
         """Recent visits: the counted ones, as the reports count them; or,
         when asked (?show=…), those left out, or all, the left out marked."""
+        check_visit_log(project)
         # Ordering is required: LIMIT/OFFSET over an unordered query can
         # repeat or skip rows between pages.
         visits, total = await visit_repo.get_many_and_count(
@@ -150,6 +158,7 @@ class VisitsController(Controller):
         show: FromQuery[Show] = "counted",
     ) -> Stream:
         """The visit log as CSV, most recent first, streamed in batches."""
+        check_visit_log(project)
         query = (
             select(Visit)
             .where(Visit.project_id == project.id, *shown(show))

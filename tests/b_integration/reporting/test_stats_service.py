@@ -13,7 +13,13 @@ from app.filtering.models import ExcludedReason
 from app.reporting.filters import Filters
 from app.reporting.models import Goal, GoalKind
 from app.reporting.periods import Period, choose_range
-from app.reporting.stats import SPARK_DAYS, AsyncStatsService, SiteShare, Summary
+from app.reporting.stats import (
+    MIN_VISITS,
+    SPARK_DAYS,
+    AsyncStatsService,
+    SiteShare,
+    Summary,
+)
 from app.web.repositories import NEWEST_VISITS_FIRST, AsyncVisitRepository
 from tests.b_integration.conftest import NOW
 
@@ -610,3 +616,40 @@ async def test_goals(world, stats, db_session) -> None:
     # A page prefix filters the report too.
     assert from_docs.visits == 1
     assert {r["goal"].value: r["visits"] for r in from_docs.goals}["/pricing"] == 0
+
+
+async def test_a_consent_exempt_report_holds_back_small_figures(
+    world, stats, db_session
+) -> None:
+    """No row, filtered report, goal or comparison about fewer than
+    MIN_VISITS visits; the project's totals stay whole."""
+    project = await world.project(consent_exempt=True)
+    site = await world.site(project, "a.example.com")
+    day, week_before = NOW - timedelta(days=1), NOW - timedelta(days=8)
+    for _ in range(MIN_VISITS):
+        await world.visit(site, day, "/", query="utm_source=news")
+    rare = await world.visit(site, day, "/rare", country="LU")
+    await world.event(rare, "Signup", day)
+    for _ in range(3):
+        await world.visit(site, week_before, "/", country="DE")
+    db_session.add(Goal(project_id=project.id, kind=GoalKind.PAGE, value="/rare"))
+    await db_session.flush()
+
+    report = await stats.get_stats(project, WEEK)
+    luxembourg = await stats.get_stats(project, WEEK, filters=Filters(country="LU"))
+    france = await stats.get_stats(project, WEEK, filters=Filters(country="FR"))
+    pages = await stats.get_breakdown(project, WEEK, Filters(), "pages")
+
+    assert (report.visits, report.compare.visits) == (MIN_VISITS + 1, 3)
+    assert report.pages == [{"value": "/", "count": MIN_VISITS}]
+    assert report.country_visits == {"FR": MIN_VISITS}
+    assert report.campaigns == []
+    assert report.events == []
+    assert (report.goals[0]["visits"], report.goals[0]["rate"]) == (None, None)
+    assert luxembourg.held_back
+    assert luxembourg.visits == 0
+    # 10 visits from France, none the week before: shown, without a chart.
+    assert (france.held_back, france.visits, france.chart) == (False, MIN_VISITS, {})
+    # The share of each row is of every page view; 3 the week before: held back.
+    assert pages.total == MIN_VISITS + 1
+    assert pages.rows == [{"value": "/", "count": MIN_VISITS, "previous": None}]
