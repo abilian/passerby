@@ -13,6 +13,7 @@
 
 {% block body %}
 {% call m.period_bar() %}
+<a class="ads-btn ads-btn--ghost" href="/projects/{{ project.id }}/live/">{{ icon("heartbeat") }} Live</a>
 {% if not read_only %}
 {% if not project.consent_exempt %}<a class="ads-btn ads-btn--ghost" href="/projects/{{ project.id }}/visits/">{{ icon("list-check") }} Visits</a>{% endif %}
 <a class="ads-btn ads-btn--ghost" href="/projects/{{ project.id }}/filtering/{{ url_with(**dict.fromkeys(active)) }}">{{ icon("filter") }} Excluded traffic</a>

@@ -86,6 +86,10 @@ BreakdownTable = Literal[
 ]
 SECONDS_PER_DAY = 86400.0
 ONLINE_WINDOW = timedelta(minutes=5)
+# What the live page counts: the visits and page views of this long ago.
+LIVE_WINDOW = timedelta(minutes=30)
+# The visits the live page lists, the most recent first.
+LIVE_VISITS = 20
 # The overview's sparklines: visits per day over this many days.
 SPARK_DAYS = 30
 # A visit's page views happen within this long of its start (the daily salt
@@ -268,6 +272,23 @@ class Flow:
 
 
 @dataclass(frozen=True)
+class Live:
+    """A project's last LIVE_WINDOW (get_live): who is online now, the
+    visits and page views, the top pages, referrers and countries; and,
+    when asked, the latest visits with their paths. Counts are None when
+    a consent-exempt project holds them back (fewer than MIN_VISITS)."""
+
+    online: int | None
+    visits: int | None
+    pageviews: int | None
+    pages: Table
+    referrers: Table
+    countries: Table
+    recent: list[Visit] = field(default_factory=list)
+    paths: dict[UUID, dict[str, Any]] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
 class SiteShare:
     """A site's part of its project's traffic: the visits with a page view
     on it, in the period and the one before, and its page views."""
@@ -446,6 +467,46 @@ class AsyncStatsService:
             chart_previous=await self._chart(project, before, tz, filters)
             if charted and before
             else {},
+        )
+
+    async def get_live(self, project: Project, *, with_visits: bool) -> Live:
+        """The project's last LIVE_WINDOW (see Live): its latest visits
+        only `with_visits`, which a consent-exempt project never lists."""
+        period = Period(self.now - LIVE_WINDOW, self.now)
+        visits = await self._scalar(
+            self._visits(select(func.count(Visit.id)), period, project)
+        )
+        pageviews = await self._scalar(
+            self._events(select(func.count(Event.id)), period, project)
+        )
+        online = (await self._online([project.id])).get(project.id, 0)
+        recent: list[Visit] = []
+        if with_visits and not project.consent_exempt:
+            recent = list(
+                await self.session.scalars(
+                    self._visits(select(Visit), period, project)
+                    .order_by(Visit.started_at.desc())
+                    .limit(LIVE_VISITS)
+                )
+            )
+
+        async def top(table: BreakdownTable) -> Table:
+            return await self._top(self._counts(table, project, period, NO_FILTERS))
+
+        # Few visits are about few people: held back under MIN_VISITS, as a
+        # table row is (a zero is about nobody).
+        def shown(count: int) -> int | None:
+            return self._shown(project, count)
+
+        return Live(
+            online=shown(online),
+            visits=shown(visits),
+            pageviews=pageviews if shown(visits) is not None else None,
+            pages=await top("pages"),
+            referrers=await top("referrers"),
+            countries=await top("countries"),
+            recent=recent,
+            paths=await self.get_visit_paths([visit.id for visit in recent]),
         )
 
     async def get_filtering(

@@ -136,3 +136,28 @@ class ReportsController(Controller):
         )
         context = {"user": user, "sidebar": sidebar, **page}
         return Template("projects/flow.html", context=context)
+
+    @get("/{project_id:uuid}/live/")
+    @inject
+    async def live(
+        self,
+        project_id: FromPath[UUID],
+        sidebar: FromDishka[Sidebar],
+        user: FromDishka[User],
+        project_repo: FromDishka[AsyncProjectRepository],
+        stats_service: FromDishka[AsyncStatsService],
+    ) -> Template:
+        """The project's last 30 minutes, refreshed by the page every 15
+        seconds; the latest visits for its owner, outside consent-exempt
+        mode, as the visit log has them."""
+        project = await get_readable_project(project_repo, project_id, user)
+        owner = project.owner_id == user.id
+        context = {
+            "user": user,
+            "sidebar": sidebar,
+            "project": project,
+            "read_only": not owner,
+            "now": stats_service.now,
+            "live": await stats_service.get_live(project, with_visits=owner),
+        }
+        return Template("projects/live.html", context=context)

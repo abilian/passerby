@@ -205,12 +205,14 @@ def test_the_menu_lists_the_pages_of_ones_own_project() -> None:
 
     assert pages(f"/projects/{lab.id}/settings/alerts/") == [
         "Report",
+        "Live",
         "Visits",
         "Excluded traffic",
         "Settings",
     ]
     assert pages(f"/projects/{exempt.id}/") == [
         "Report",
+        "Live",
         "Excluded traffic",
         "Settings",
     ]

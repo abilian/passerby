@@ -1,9 +1,9 @@
 {#- Pieces shared by the pages. -#}
 
 {# A breakdown: each row's share as a pale bar behind its label. Rows are the stats
-   service's {value, count}; with `key`, a row's label adds it as a filter. `empty` names
+   service's {value, count}; with `key`, a row's label adds it as a filter (unless not `link`). `empty` names
    a row without a value (an unknown country). #}
-{% macro breakdown(rows, key="", empty="Unknown") %}
+{% macro breakdown(rows, key="", empty="Unknown", link=true) %}
 {% if rows %}
 {% set top = rows | map(attribute="count") | max %}
 <ul class="aa-bars ads-tone-info">
@@ -11,7 +11,7 @@
   {% set label = value_label(key, row.value) if row.value else empty %}
   <li class="ads-share" style="--share: {{ (row.count * 100 / top) | round(1) }}%">
     <span class="ads-truncate" title="{{ row.value or empty }}">
-      {%- if key and row.value %}<a href="{{ url_with(**{key: row.value}) }}">{{ label }}</a>{% else %}{{ label }}{% endif -%}
+      {%- if link and key and row.value %}<a href="{{ url_with(**{key: row.value}) }}">{{ label }}</a>{% else %}{{ label }}{% endif -%}
     </span>
     <span class="aa-bars__value">{{ num(row.count) }}</span>
   </li>

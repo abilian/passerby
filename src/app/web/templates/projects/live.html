@@ -1,0 +1,52 @@
+{#- A project's last 30 minutes, which the page asks for again every 15 seconds
+    (app.js, data-aa-refresh): what is inside data-aa-live is replaced. -#}
+{% extends "base.html" %}
+{% block page_title %}Live · {{ project.name }}{% endblock %}
+{% block pretitle %}<a href="/dashboard/">Projects</a> › <a href="/projects/{{ project.id }}/">{{ project.name }}</a>{% endblock %}
+{% block heading %}Live{% endblock %}
+
+{% macro count(value) %}{{ num(value) if value is not none else "< " ~ min_visits }}{% endmacro %}
+
+{% block body %}
+<div class="ads-stack" id="live" data-aa-live data-aa-refresh="15">
+  <p class="ads-muted">The last 30 minutes, as of {{ when(now, user.timezone) }}; refreshed every 15 seconds.{% if project.consent_exempt %} In consent-exempt mode, figures about fewer than {{ min_visits }} visits are held back.{% endif %}</p>
+  <div class="ads-card">
+    <div class="ads-band">
+      {% for label, value in [("Online now", live.online), ("Visits", live.visits), ("Page views", live.pageviews)] %}
+      <div><span class="ads-subheader">{{ label }}</span><span class="aa-figure">{{ count(value) }}</span></div>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="ads-grid ads-col-lg">
+    {% for title, rows, key in [("Pages", live.pages, "page"), ("Referrers", live.referrers, "referrer"), ("Countries", live.countries, "country")] %}
+    <div class="ads-card">
+      <div class="ads-card__head"><h2 class="ads-card__title">{{ title }}</h2></div>
+      <div class="ads-card__body">{{ m.breakdown(rows, key, link=false) }}</div>
+    </div>
+    {% endfor %}
+  </div>
+  {% if live.recent %}
+  <div class="ads-card">
+    <div class="ads-card__head"><h2 class="ads-card__title">Latest visits</h2></div>
+    <div class="ads-table-scroll">
+      <table class="ads-table ads-table--nowrap ads-table--vcenter">
+        <thead><tr><th>Started</th><th class="ads-end">Pages</th><th>Entry page</th><th>Referrer</th><th>Country</th><th>Browser</th></tr></thead>
+        <tbody>
+          {% for visit in live.recent %}
+          {% set path = live.paths.get(visit.id, {"pages": 0, "entry": "", "referrer": ""}) %}
+          <tr>
+            <td>{{ when(visit.started_at, user.timezone) }}</td>
+            <td class="ads-end">{{ path.pages }}</td>
+            <td class="ads-truncate" title="{{ path.entry }}">{{ path.entry or "–" }}</td>
+            <td>{{ path.referrer or "–" }}</td>
+            <td>{% if visit.country %}{{ value_label("country", visit.country) }}{% else %}<span class="ads-muted">–</span>{% endif %}</td>
+            <td>{{ visit.browser or "–" }}{% if visit.os %} · {{ visit.os }}{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

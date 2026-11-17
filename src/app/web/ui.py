@@ -134,6 +134,7 @@ def project_pages(project: Project) -> list[dict[str, str]]:
     base = f"/projects/{project.id}/"
     pages = [
         ("", "Report", "chart-bar"),
+        ("live/", "Live", "heartbeat"),
         *([] if project.consent_exempt else [("visits/", "Visits", "list-check")]),
         ("filtering/", "Excluded traffic", "filter"),
         ("settings/", "Settings", "settings"),

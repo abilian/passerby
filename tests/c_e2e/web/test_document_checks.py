@@ -35,6 +35,7 @@ async def test_every_page_passes_the_document_checks(
         f"{p}/details/engagement/",
         f"{p}/details/languages/",
         f"{p}/flow/?page=%2Fpricing",
+        f"{p}/live/",
         f"{p}/filtering/",
         f"{p}/settings/",
         f"{p}/settings/tracking/",

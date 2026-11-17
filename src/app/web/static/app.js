@@ -74,3 +74,24 @@ document.addEventListener("click", function (event) {
     setTimeout(function () { button.lastChild.textContent = " Copy"; }, 2000);
   });
 });
+
+// A page that refreshes itself (`data-aa-refresh`, in seconds) asks for
+// itself again and replaces what is inside `data-aa-live`: no reload, no
+// lost scroll. Not while the tab is hidden; at once when it shows again.
+(function () {
+  var live = document.querySelector("[data-aa-live][data-aa-refresh]");
+  if (!live) return;
+  function refresh() {
+    if (document.hidden) return;
+    fetch(location.href, { credentials: "same-origin" })
+      .then(function (response) { return response.ok ? response.text() : null; })
+      .then(function (html) {
+        if (!html) return;
+        var fresh = new DOMParser().parseFromString(html, "text/html").getElementById(live.id);
+        if (fresh) live.innerHTML = fresh.innerHTML;
+      })
+      .catch(function () {}); // offline for a moment: the next turn tries again
+  }
+  setInterval(refresh, Number(live.dataset.aaRefresh) * 1000);
+  document.addEventListener("visibilitychange", refresh);
+})();
