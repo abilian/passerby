@@ -30,7 +30,6 @@ dependencies = [
     # Runtime
     "python-dotenv<2.0.0,>=1.0.1",
     "sentry-sdk<3,>=2",
-    "loguru<1.0.0,>=0.7.2",
     # Misc
     "beartype<1.0,>=0.18",
     "pyyaml<7,>=6",

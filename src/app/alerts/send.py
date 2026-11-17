@@ -4,7 +4,7 @@ email. Run by the background jobs (app.worker)."""
 
 from __future__ import annotations
 
-import sys
+import logging
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -28,6 +28,8 @@ if TYPE_CHECKING:
     from app.config import Settings
     from app.liveness.checks import Change
     from app.reporting.stats import AsyncStatsService
+
+log = logging.getLogger(__name__)
 
 # The longest error kept from a failed post (Project.webhook_error).
 MAX_ERROR = 300
@@ -64,8 +66,7 @@ class Sender:
         self, channel: Channel, project: Project, owner: User, alert: Alert
     ) -> bool:
         """Send an alert on one channel; whether it went. A webhook's failure
-        is kept in the project's settings; a mail's, the instance's, in the
-        worker's log."""
+        is kept in the project's settings; both go to the log."""
         try:
             if channel is Channel.WEBHOOK:
                 await post(self.client, project.webhook_url, alert.text)
@@ -75,14 +76,16 @@ class Sender:
                 )
                 await send_mail(self.settings, mail)
         except httpx.HTTPError as e:
+            log.warning("webhook of %s failed: %s", project.name, e)
             project.webhook_error = (str(e) or type(e).__name__)[:MAX_ERROR]
             project.webhook_failed_at = self.now
             return False
         except OSError as e:  # smtplib's errors, and the relay unreachable
-            print(f"error: mail to {owner.email} failed: {e}", file=sys.stderr)
+            log.warning("mail to %s failed: %s", owner.email, e)
             return False
         if channel is Channel.WEBHOOK:
             project.webhook_error = ""
+        log.info("alert by %s: %s", channel.value, alert.subject)
         return True
 
 

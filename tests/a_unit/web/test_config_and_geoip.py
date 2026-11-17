@@ -6,7 +6,6 @@ import secrets
 from ipaddress import ip_address
 
 import pytest
-from loguru import logger
 
 from app.config import MIN_SECRET_KEY_LENGTH, Settings
 from app.tracking.geoip import GeoInfo, GeoIP
@@ -59,7 +58,7 @@ class TestGeoIPDegradation:
 
         assert geoip.lookup(ip_address("8.8.8.8")) == GeoInfo()
 
-    def test_missing_database_warns_once_not_per_lookup(self) -> None:
+    def test_missing_database_warns_once_not_per_lookup(self, caplog) -> None:
         """Retrying per lookup would log twice on every analytics hit."""
         geoip = GeoIP(
             settings_with(
@@ -68,14 +67,8 @@ class TestGeoIPDegradation:
                 GEOIP_DIR="/nonexistent",
             )
         )
-        warnings: list[str] = []
-        sink_id = logger.add(warnings.append, level="WARNING")
-
-        try:
-            for _ in range(5):
-                geoip.lookup(ip_address("8.8.8.8"))
-        finally:
-            logger.remove(sink_id)
+        for _ in range(5):
+            geoip.lookup(ip_address("8.8.8.8"))
 
         # One warning per database, however many lookups are attempted.
-        assert len(warnings) == 2
+        assert [r.levelname for r in caplog.records] == ["WARNING", "WARNING"]

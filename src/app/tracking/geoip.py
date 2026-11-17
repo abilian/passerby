@@ -9,6 +9,7 @@ changes, so an update needs no restart.
 from __future__ import annotations
 
 import gzip
+import logging
 from contextlib import suppress
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
@@ -17,7 +18,6 @@ from typing import TYPE_CHECKING, Literal
 
 import geoip2.database
 from geoip2.errors import AddressNotFoundError
-from loguru import logger
 from maxminddb.errors import InvalidDatabaseError
 
 from app.db import utcnow
@@ -28,6 +28,8 @@ if TYPE_CHECKING:
     import httpx
 
     from app.config import Settings
+
+log = logging.getLogger(__name__)
 
 Kind = Literal["country", "asn"]
 KINDS: tuple[Kind, ...] = ("country", "asn")
@@ -96,17 +98,18 @@ class GeoIP:
             old.close()
         reader = None
         if modified is None:
-            logger.warning(
-                "No GeoIP {kind} database at {path}: visits get no {kind} until "
+            log.warning(
+                "No GeoIP %s database at %s: visits get no %s until "
                 "`abilian-analytics geoip update` downloads it.",
-                kind=kind,
-                path=path,
+                kind,
+                path,
+                kind,
             )
         else:
             try:
                 reader = geoip2.database.Reader(str(path))
             except (OSError, ValueError, InvalidDatabaseError) as e:
-                logger.warning("Can't open {path}: {error}", path=path, error=e)
+                log.warning("Can't open %s: %s", path, e)
         self._readers[kind] = (modified, reader)
         return reader
 

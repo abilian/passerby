@@ -10,15 +10,13 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from advanced_alchemy.base import UUIDAuditBase
-from alembic.config import Config
-from alembic.runtime.migration import MigrationContext
-from alembic.script import ScriptDirectory
 from sqlalchemy import Enum, LargeBinary, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 if TYPE_CHECKING:
     import enum
 
+    from alembic.config import Config
     from sqlalchemy.engine import Connection
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -78,13 +76,22 @@ class StoreEntry(UUIDAuditBase):
     expires_at: Mapped[datetime | None] = mapped_column(default=None, index=True)
 
 
+# Alembic is imported where it's used, not when the app starts: on import, it
+# logs a line per plugin, which would open every process's log.
+
+
 def alembic_config() -> Config:
     """The project's Alembic configuration, wherever we're run from."""
+    from alembic.config import Config  # noqa: PLC0415 - see above
+
     return Config(PROJECT_ROOT / "alembic.ini")
 
 
 def schema_is_current(connection: Connection) -> bool:
     """True when the database has every migration applied (and no other)."""
+    from alembic.runtime.migration import MigrationContext  # noqa: PLC0415 - above
+    from alembic.script import ScriptDirectory  # noqa: PLC0415 - as above
+
     heads = set(ScriptDirectory.from_config(alembic_config()).get_heads())
     applied = set(MigrationContext.configure(connection).get_current_heads())
     return applied == heads

@@ -16,6 +16,7 @@ import base64
 import binascii
 import io
 import ipaddress
+import logging
 import socket
 from dataclasses import dataclass
 from hashlib import sha256
@@ -24,13 +25,14 @@ from typing import TYPE_CHECKING
 from urllib.parse import urljoin, urlsplit
 
 import httpx
-from loguru import logger
 from PIL import Image
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
 
     from app.projects.models import Project
+
+log = logging.getLogger(__name__)
 
 # Enough for any home page's <head>; more is not read.
 MAX_PAGE_BYTES = 512 * 1024
@@ -314,7 +316,7 @@ async def fetch_icon(
         page, home = await _get(client, home, MAX_PAGE_BYTES, resolver)
         hrefs = icon_links(page.decode("utf-8", errors="replace"))
     except (httpx.HTTPError, IconError) as e:
-        logger.info("No home page for {}'s favicon: {}", hostname, e)
+        log.info("No home page for %s's favicon: %s", hostname, e)
         hrefs = []
 
     for href in [*hrefs, "/favicon.ico"]:
@@ -340,7 +342,7 @@ async def _icon_at(
             content, _ = await _get(client, url, MAX_ICON_BYTES + 1, resolver)
         return as_icon(content)
     except (httpx.HTTPError, IconError) as e:
-        logger.info("No usable favicon at {}: {}", url[:80], e)
+        log.info("No usable favicon at %s: %s", url[:80], e)
         return None
 
 
@@ -371,7 +373,7 @@ class IconFetcher:
                 fetch_icon(hostname, self.client, self.resolver), TOTAL_TIMEOUT
             )
         except TimeoutError:
-            logger.info("Gave up on {}'s favicon after {}s", hostname, TOTAL_TIMEOUT)
+            log.info("Gave up on %s's favicon after %ss", hostname, TOTAL_TIMEOUT)
             return None
 
     async def refresh(self, project: Project) -> None:

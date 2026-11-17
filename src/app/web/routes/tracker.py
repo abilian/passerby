@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import json
+import logging
 import math
 from typing import TYPE_CHECKING, Any
 
@@ -11,7 +12,6 @@ from dishka.integrations.litestar import FromDishka, inject
 from litestar import Controller, Request, Response, get, post
 from litestar.datastructures import ResponseHeader
 from litestar.middleware.rate_limit import RateLimitConfig
-from loguru import logger
 from sqlalchemy.ext.asyncio import AsyncSession  # noqa: TC002 - Dishka
 
 from app.config import Settings  # noqa: TC001 - Dishka
@@ -24,6 +24,8 @@ from app.web.static_files import StaticFile
 
 if TYPE_CHECKING:
     from datetime import datetime
+
+log = logging.getLogger(__name__)
 
 # An hour of caching: tracker updates reach browsers within the hour.
 TRACKER_JS = StaticFile.load("t.js", "application/javascript", max_age=3600)
@@ -165,7 +167,7 @@ class TrackerController(Controller):
             return
         hit = build_hit(request, body, request.headers.get("origin", ""))
         outcome = await record(Ingestor(db, settings, geoip), hit, utcnow())
-        logger.debug("Hit {outcome}", outcome=outcome.value)
+        log.debug("Hit %s", outcome.value)
 
     @get("/t.gif", middleware=[HIT_RATE_LIMIT.middleware])
     @inject

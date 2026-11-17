@@ -20,7 +20,7 @@ from myxo.schedule import scheduled
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from app.alerts.reports import send_reports
-from app.alerts.send import Sender, send_alerts, send_incidents
+from app.alerts.send import Sender, incident_alert, send_alerts, send_incidents
 from app.config import get_settings
 from app.db import utcnow
 from app.liveness.checks import TIMEOUT as LIVENESS_TIMEOUT, check_sites
@@ -34,9 +34,16 @@ from app.tracking.geoip import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncGenerator
+    from collections.abc import AsyncGenerator, Callable
 
 log = logging.getLogger(__name__)
+
+
+def quiet_libraries() -> None:
+    """Leave out of the log what goes well in the libraries: httpx logs every
+    request it makes (each site check, each redirect) at INFO."""
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+
 
 # GeoIP: checked daily, and a file downloaded again after a week, so that a
 # new monthly release from DB-IP arrives within a week. A failed download
@@ -51,6 +58,7 @@ LIVENESS_EVERY = timedelta(minutes=5)
 REPORTS_EVERY = timedelta(minutes=15)
 # What a webhook gets to answer.
 WEBHOOK_TIMEOUT = 10
+UP_TO_DATE = "up to date"
 
 
 async def update_geoip(max_age: timedelta | None) -> list[tuple[Kind, str]]:
@@ -63,7 +71,7 @@ async def update_geoip(max_age: timedelta | None) -> list[tuple[Kind, str]]:
     ) as client:
         for kind in KINDS:
             if max_age is not None and not needs_update(directory, kind, max_age):
-                done.append((kind, "up to date"))
+                done.append((kind, UP_TO_DATE))
                 continue
             try:
                 url = await update_database(client, directory, kind, utcnow().date())
@@ -90,10 +98,15 @@ class Worker(Service):
 
     name = "jobs"
 
+    async def run(self, ready: Callable[[], None]) -> None:
+        quiet_libraries()
+        await super().run(ready)
+
     @scheduled(every=GEOIP_EVERY)
     async def geoip(self) -> None:
         for kind, source in await update_geoip(GEOIP_MAX_AGE):
-            log.info("geoip %s: %s", kind, source)
+            level = logging.DEBUG if source == UP_TO_DATE else logging.INFO
+            log.log(level, "geoip %s: %s", kind, source)
 
     @scheduled(every=ALERTS_EVERY)
     async def alerts(self) -> None:
@@ -118,6 +131,9 @@ class Worker(Service):
             httpx.AsyncClient(timeout=WEBHOOK_TIMEOUT) as hooks,
         ):
             changes = await check_sites(session, sites, now)
+            for change in changes:
+                text = incident_alert(change, "UTC", "").text
+                log.log(logging.WARNING if change.opened else logging.INFO, text)
             await send_incidents(session, Sender(hooks, get_settings(), now), changes)
 
     @scheduled(every=REPORTS_EVERY)

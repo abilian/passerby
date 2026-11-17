@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import enum
 import ipaddress
+import logging
 import secrets
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
@@ -15,7 +16,6 @@ from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
 import user_agents
-from loguru import logger
 from sqlalchemy import delete, func, select
 
 from app.filtering.rules import (
@@ -56,6 +56,8 @@ if TYPE_CHECKING:
 
     from app.config import Settings
     from app.tracking.geoip import GeoIP
+
+log = logging.getLogger(__name__)
 
 MAX_URL_LENGTH = 2048
 # Anyone can send hits naming any hostname: past this many listed, new
@@ -274,7 +276,7 @@ class Ingestor:
             count = select(func.count(UnclaimedHost.id))
             listed = (await self.db.execute(count)).scalar_one()
             if listed >= MAX_UNCLAIMED_HOSTS:
-                logger.debug("Unclaimed hostname list full; ignoring {h}", h=hostname)
+                log.debug("Unclaimed hostname list full; ignoring %s", hostname)
                 return
             self.db.add(
                 UnclaimedHost(

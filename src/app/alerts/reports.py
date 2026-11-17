@@ -3,7 +3,7 @@ users who asked for it on their account page. Sent by the worker."""
 
 from __future__ import annotations
 
-import sys
+import logging
 from datetime import date, datetime, timedelta
 from typing import TYPE_CHECKING
 from zoneinfo import ZoneInfo
@@ -23,6 +23,8 @@ if TYPE_CHECKING:
     from app.alerts.send import Sender
     from app.reporting.attention import Problem
     from app.reporting.stats import AsyncStatsService, Report
+
+log = logging.getLogger(__name__)
 
 # Reports go out from this hour, in each user's timezone: read with the
 # morning's mail.
@@ -172,6 +174,7 @@ async def send_reports(stats: AsyncStatsService, sender: Sender) -> None:
                 mail_message(sender.settings, user.email, subject, text),
             )
         except OSError as e:  # smtplib's errors, and the relay unreachable
-            print(f"error: report to {user.email} failed: {e}", file=sys.stderr)
+            log.warning("report to %s failed: %s", user.email, e)
             continue
+        log.info("report sent to %s: %s", user.email, subject)
         subscription.last_sent_on = day

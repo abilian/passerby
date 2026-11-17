@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-import sys
+import logging
+import time
 import traceback
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -23,7 +24,6 @@ from litestar.response import Redirect, Template
 from litestar.static_files import create_static_files_router
 from litestar.status_codes import HTTP_400_BAD_REQUEST, HTTP_500_INTERNAL_SERVER_ERROR
 from litestar.template import TemplateConfig
-from loguru import logger
 from pagebar import PagebarMiddleware, pagebar_html
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -44,7 +44,16 @@ from .ui import GLOBALS as UI_GLOBALS, STATIC_DIR, STATIC_URL
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, Sequence
 
-    from litestar.types import ExceptionHandlersMap, Scope
+    from litestar.types import (
+        ASGIApp,
+        ExceptionHandlersMap,
+        Message,
+        Receive,
+        Scope,
+        Send,
+    )
+
+log = logging.getLogger(__name__)
 
 
 @asynccontextmanager
@@ -126,11 +135,7 @@ def server_error_handler(request: Request, exc: Exception) -> Response:
 
     These are unexpected errors and should be logged with full tracebacks.
     """
-    logger.opt(exception=exc).error(
-        "Unhandled exception on {method} {url}",
-        method=request.method,
-        url=str(request.url),
-    )
+    log.error("Unhandled exception on %s %s", request.method, request.url, exc_info=exc)
 
     debug = request.app.state.settings.debug
     details = "".join(traceback.format_exception(exc)) if debug else ""
@@ -146,14 +151,6 @@ def server_error_handler(request: Request, exc: Exception) -> Response:
     return Response(content=content, status_code=HTTP_500_INTERNAL_SERVER_ERROR)
 
 
-def configure_logging() -> None:
-    """Plain tracebacks: loguru's defaults print every frame's variables
-    (`diagnose`), which can put secrets in the logs, and the frames above
-    the handler (`backtrace`), which are uvicorn's plumbing."""
-    logger.remove()
-    logger.add(sys.stderr, backtrace=False, diagnose=False)
-
-
 def _pagebar_wanted(scope: Scope, *, debug: bool) -> bool:
     """Pages only, not the tracker, the API or static files; in production,
     for administrators only."""
@@ -163,6 +160,35 @@ def _pagebar_wanted(scope: Scope, *, debug: bool) -> bool:
         return False
     user = scope.get("user")
     return debug or (user is not None and user.is_superuser)
+
+
+def access_log(app: ASGIApp) -> ASGIApp:
+    """In development, a line per request: method, path, status and time.
+    No address and no query string, and not the static files. Never in
+    production: there, the lines would be the visitors' hits, which the app
+    keeps no record of (and the server's proxy logs requests already)."""
+
+    async def logged(scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or scope["path"].startswith(f"{STATIC_URL}/"):
+            await app(scope, receive, send)
+            return
+        method = scope.get("method", "")  # every HTTP scope has one
+        start = time.perf_counter()
+        status = HTTP_500_INTERNAL_SERVER_ERROR  # unless a response starts
+
+        async def sending(message: Message) -> None:
+            nonlocal status
+            if message["type"] == "http.response.start":
+                status = message["status"]
+            await send(message)
+
+        try:
+            await app(scope, receive, sending)
+        finally:
+            ms = (time.perf_counter() - start) * 1000
+            log.info("%s %s %s %.0f ms", method, scope["path"], status, ms)
+
+    return logged
 
 
 def pagebar_middleware(*, debug: bool) -> type:
@@ -220,7 +246,6 @@ def create_app(
     settings and the providers of di.py, unless given others (the tests)."""
     settings = settings or get_settings()
     load_models()
-    configure_logging()
 
     # OpenAPI configuration
     openapi_config = OpenAPIConfig(
@@ -249,6 +274,8 @@ def create_app(
         route_handlers=[*ROUTE_HANDLERS, static_files_router()],
         before_send=[add_security_headers],
         debug=False,
+        # Logging is the process's to set up (Myxo's format), not Litestar's.
+        logging_config=None,
         lifespan=[lifespan],
         middleware=[
             CrossSiteMiddleware,

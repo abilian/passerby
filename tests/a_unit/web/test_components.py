@@ -8,6 +8,7 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 from ipaddress import ip_address
 from types import SimpleNamespace
+from typing import TYPE_CHECKING, cast
 from uuid import uuid4
 
 import pytest
@@ -33,6 +34,9 @@ from app.web.repositories import (
 )
 from app.web.routes.tracker import PIXEL_GIF, parse_body, parse_load_time
 from app.web.security import get_client_ip
+
+if TYPE_CHECKING:
+    from litestar import Request
 
 
 class TestTrackerHelpers:
@@ -370,24 +374,65 @@ class TestGetClientIp:
         assert get_client_ip(_request([], None)) is None
 
 
-def test_logged_tracebacks_are_plain(capsys) -> None:
-    """Regression: loguru printed each frame's variables, secrets included."""
-    from loguru import logger
+def test_a_server_error_is_logged_with_its_traceback(caplog) -> None:
+    """A 500 is a bug: its traceback goes to the log, the client gets none
+    outside development."""
+    from app.web.main import server_error_handler
 
-    from app.web.main import configure_logging
+    def fail() -> None:
+        msg = "boom"
+        raise ValueError(msg)
 
-    def fail(password: str) -> None:
-        raise ValueError(password[:2])
-
-    configure_logging()
-    secret = "s3cr3t-value"
     try:
-        fail(secret)
-    except ValueError:
-        logger.exception("boom")
+        fail()
+    except ValueError as e:
+        error = e
+    request = SimpleNamespace(
+        method="GET",
+        url="http://testserver/projects/",
+        headers={"accept": "application/json"},
+        app=SimpleNamespace(
+            state=SimpleNamespace(settings=SimpleNamespace(debug=False))
+        ),
+    )
 
-    err = capsys.readouterr().err
-    assert "Traceback" in err
-    assert "ValueError: s3" in err
-    assert secret not in err
-    assert "│" not in err
+    response = server_error_handler(cast("Request", request), error)
+
+    [record] = caplog.records
+    assert (
+        record.getMessage() == "Unhandled exception on GET http://testserver/projects/"
+    )
+    assert record.exc_info is not None
+    assert record.exc_info[1] is error
+    assert response.status_code == 500
+    assert "boom" not in str(response.content)
+
+
+@pytest.mark.anyio
+async def test_the_access_log_in_development(caplog) -> None:
+    """A line per request, without address or query string; none for the
+    static files."""
+    import logging
+
+    from app.web.main import access_log
+
+    async def page(scope, receive, send) -> None:
+        await send({"type": "http.response.start", "status": 404, "headers": []})
+        await send({"type": "http.response.body", "body": b""})
+
+    async def sent(message) -> None:
+        pass
+
+    logged = access_log(page)
+    caplog.set_level(logging.INFO, "app.web.main")
+    for path in ("/nope/", "/static/theme.css"):
+        scope = {
+            "type": "http", "method": "GET", "path": path,
+            "query_string": b"utm_source=x", "client": ("203.0.113.9", 1234),
+        }  # fmt: skip
+        await logged(scope, None, sent)
+
+    [line] = [r.getMessage() for r in caplog.records]
+    assert line.startswith("GET /nope/ 404 ")
+    assert line.endswith(" ms")
+    assert "203.0.113.9" not in line
