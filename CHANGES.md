@@ -5,9 +5,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Fixed
+### Changed
 
-- **Reports over short ranges** failed on Python 3.12 when a top page had a single measured view: the engagement figures asked Python's `quantiles` for one value, which it refuses before 3.13. The weekly and monthly email reports failed the same way. `make test-oldest` runs the tests on Python 3.12.
+- **`/health`** checks the database: it fails when the database doesn't answer, and answers `Migrations to apply` (a 503) when the schema is behind the code, so that a deploy whose migrations didn't run fails its health check.
 
 ## [0.5.1] - 2026-11-17
 
@@ -18,6 +18,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Funnels**, in a project's Tracking settings: 2 to 6 steps, each a page, a prefix or an event. For each step, the report counts the visits that took it after the steps before, with the share kept.
 - **Segments**: filters saved under a name by a project's owner, from the report's Add filter menu, which then offers them to all who read the report, viewers and share links included.
 - **Live**: a project's last 30 minutes, refreshed every 15 seconds: online now, visits, page views, top pages, referrers and countries, and for the owner, the latest visits.
+
+### Fixed
+
+- **Reports over short ranges** failed on Python 3.12 when a top page had a single measured view: the engagement figures asked Python's `quantiles` for one value, which it refuses before 3.13. The weekly and monthly email reports failed the same way. `make test-oldest` runs the tests on Python 3.12.
 
 ## [0.5.0] - 2026-11-17
 

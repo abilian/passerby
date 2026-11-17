@@ -43,7 +43,8 @@ test-postgres:
 	TEST_DATABASE_URL=postgresql:///abilian_analytics_test uv run --active pytest
 
 ## Run the tests on the oldest Python the app supports (requires-python),
-## in an environment of its own: what works on ours may not work there
+## in an environment of its own: what works on ours may not work there.
+## CI does the same through nox (noxfile.py), on each Python it lists
 test-oldest:
 	UV_PROJECT_ENVIRONMENT=.venv-oldest uv run --python 3.12 pytest
 

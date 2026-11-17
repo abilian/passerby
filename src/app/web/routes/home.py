@@ -6,8 +6,10 @@ from dishka.integrations.litestar import FromDishka, inject
 from litestar import Controller, Request, Response, get
 from litestar.exceptions import NotFoundException
 from litestar.response import Redirect, Template
+from sqlalchemy.ext.asyncio import AsyncSession  # noqa: TC002 - Dishka
 
 from app.config import Settings  # noqa: TC001 - Dishka
+from app.db import schema_is_current
 from app.web.static_files import StaticFile
 
 FAVICON = StaticFile.load("favicon.png", "image/png", max_age=7 * 86400)
@@ -46,5 +48,15 @@ class HomeController(Controller):
         return FAVICON.response(request)
 
     @get("/health")
-    async def health(self) -> dict[str, str]:
-        return {"status": "ok"}
+    @inject
+    async def health(self, db: FromDishka[AsyncSession]) -> Response[dict[str, str]]:
+        """For the platform's health check (hop3.toml): ok when the database
+        answers and has every migration applied. A schema behind the code
+        is a 503 that says so: the reports would fail on it. A database
+        that doesn't answer is a 500, as any page would be."""
+        connection = await db.connection()
+        if not await connection.run_sync(schema_is_current):
+            return Response(
+                {"status": "error", "detail": "Migrations to apply"}, status_code=503
+            )
+        return Response({"status": "ok"})

@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import importlib
 from datetime import UTC, datetime
+from functools import cache
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -87,11 +88,18 @@ def alembic_config() -> Config:
     return Config(PROJECT_ROOT / "alembic.ini")
 
 
+@cache
+def migration_heads() -> frozenset[str]:
+    """The latest migrations, as the migration files name them: read once,
+    as the files don't change while the app runs (/health asks often)."""
+    from alembic.script import ScriptDirectory  # noqa: PLC0415 - above
+
+    return frozenset(ScriptDirectory.from_config(alembic_config()).get_heads())
+
+
 def schema_is_current(connection: Connection) -> bool:
     """True when the database has every migration applied (and no other)."""
     from alembic.runtime.migration import MigrationContext  # noqa: PLC0415 - above
-    from alembic.script import ScriptDirectory  # noqa: PLC0415 - as above
 
-    heads = set(ScriptDirectory.from_config(alembic_config()).get_heads())
     applied = set(MigrationContext.configure(connection).get_current_heads())
-    return applied == heads
+    return applied == migration_heads()
