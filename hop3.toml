@@ -7,7 +7,7 @@ license = "Apache-2.0"
 [run]
 # Bring the schema up to date before each start: the app's tables, then
 # Myxo's (myxo_*), where the schedules record their runs.
-before-run = "alembic upgrade head && myxo migrate layout.toml"
+before-run = ["alembic upgrade head", "myxo migrate layout.toml"]
 # One process (layout.toml): the web app, served by Myxo on HOST:PORT, and
 # the background jobs on their schedules (app.worker). Among the jobs,
 # DB-IP's country and network databases: downloaded at the first start,
