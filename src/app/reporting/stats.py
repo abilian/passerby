@@ -36,7 +36,7 @@ from app.reporting.filters import (
     Filters,
     page_matches,
 )
-from app.reporting.models import Annotation, Goal, GoalKind
+from app.reporting.models import Annotation, Funnel, Goal, GoalKind
 from app.reporting.periods import (
     Compare,
     Period,
@@ -171,6 +171,7 @@ class Report(Headline):
     # How the views of `pages` went, by page.
     engagement: dict[str, Engagement] = field(default_factory=dict)
     not_found: list[NotFound] = field(default_factory=list)
+    funnels: list[FunnelReport] = field(default_factory=list)
     entry_pages: Table = field(default_factory=list)
     exit_pages: Table = field(default_factory=list)
     campaigns: Table = field(default_factory=list)
@@ -234,6 +235,16 @@ class NotFound:
     path: str
     views: int
     sources: list[tuple[str, int]]
+
+
+@dataclass(frozen=True)
+class FunnelReport:
+    """How far the period's visits went through a funnel: for each step,
+    the visits that took it and every step before, in order; None from
+    the first held back (fewer than MIN_VISITS, consent-exempt)."""
+
+    funnel: Funnel
+    visits: list[int | None]
 
 
 @dataclass(frozen=True)
@@ -395,6 +406,7 @@ class AsyncStatsService:
                 project, period, filters, [row["value"] for row in pages]
             ),
             not_found=await self.get_not_found(project, period, filters),
+            funnels=await self.get_funnels(project, period, filters),
             entry_pages=await top("entry-pages"),
             exit_pages=await top("exit-pages"),
             campaigns=[
@@ -1082,6 +1094,51 @@ class AsyncStatsService:
             for row in top
         ]
 
+    async def get_funnels(
+        self, project: Project, period: Period, filters: Filters
+    ) -> list[FunnelReport]:
+        """Each of the project's funnels, over the period's visits (see
+        FunnelReport). The moments each visit reached each step are read,
+        then each visit's steps are walked in order in Python.
+
+        ponytail: reads every reaching event of the period; ADR 001's
+        rollups would serve a busy site.
+        """
+        funnels = await self.session.scalars(
+            select(Funnel).where(Funnel.project_id == project.id).order_by(Funnel.name)
+        )
+        visits = self._visits(select(Visit.id), period, project, filters)
+        reports = []
+        for funnel in funnels:
+            # For each visit, the moments it reached each step.
+            moments: dict[UUID, list[list[datetime]]] = {}
+            for index, goal in enumerate(funnel.goals):
+                rows = await self.session.execute(
+                    select(Event.visit_id, Event.occurred_at).where(
+                        Event.project_id == project.id,
+                        Event.occurred_at >= period.start,
+                        Event.occurred_at < period.end + MAX_VISIT_LENGTH,
+                        Event.visit_id.in_(visits),
+                        reaches(goal),
+                    )
+                )
+                for visit, moment in rows.tuples():
+                    steps = moments.setdefault(visit, [[] for _ in funnel.steps])
+                    steps[index].append(moment)
+            taken = Counter(took_in_order(reached) for reached in moments.values())
+            counts: list[int | None] = [
+                sum(n for steps, n in taken.items() if steps > index)
+                for index in range(len(funnel.steps))
+            ]
+            if project.consent_exempt:
+                first_held = next(
+                    (i for i, n in enumerate(counts) if n and n < MIN_VISITS), None
+                )
+                if first_held is not None:
+                    counts[first_held:] = [None] * (len(counts) - first_held)
+            reports.append(FunnelReport(funnel, counts))
+        return reports
+
     async def get_flow(
         self, project: Project, period: Period, filters: Filters
     ) -> Flow:
@@ -1482,15 +1539,30 @@ CAMPAIGN_TABLES: dict[str, Callable[[str], str]] = {
 }
 
 
-def goal_reached(goal: Goal) -> Any:
-    """Whether a visit reached the goal: one of its page views is the page
-    (or under the prefix), or one of its custom events has the name."""
+def reaches(goal: Goal) -> Any:
+    """Whether an event reaches the goal: a page view of the page (or under
+    the prefix), or a custom event of the name."""
     if goal.kind is GoalKind.PAGE:
-        condition = and_(Event.type == EventType.PAGEVIEW, page_matches(goal.value))
-    else:
-        condition = and_(Event.type == EventType.CUSTOM, Event.name == goal.value)
+        return and_(Event.type == EventType.PAGEVIEW, page_matches(goal.value))
+    return and_(Event.type == EventType.CUSTOM, Event.name == goal.value)
+
+
+def goal_reached(goal: Goal) -> Any:
+    """Whether a visit reached the goal: one of its events reaches it."""
     # Correlated, so the visit's own events are looked up by its id.
-    return exists().where(Event.visit_id == Visit.id, condition)
+    return exists().where(Event.visit_id == Visit.id, reaches(goal))
+
+
+def took_in_order(moments: list[list[datetime]]) -> int:
+    """How many steps a visit took in order, from the moments it reached
+    each: step n counts if reached after the moment step n - 1 was."""
+    after: datetime | None = None
+    for taken, reached in enumerate(moments):
+        later = [moment for moment in reached if after is None or moment > after]
+        if not later:
+            return taken
+        after = min(later)
+    return len(moments)
 
 
 def _pct(part: int, whole: int) -> float | None:

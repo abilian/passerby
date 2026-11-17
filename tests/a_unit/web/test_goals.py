@@ -1,4 +1,4 @@
-"""What a goal may be, as the settings check it."""
+"""What a goal or a funnel may be, as the settings check them."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import pytest
 
 from app.reporting.models import GoalKind
 from app.web.forms import FormError
-from app.web.routes.goals import GoalForm, parse_goal
+from app.web.routes.goals import FunnelForm, GoalForm, parse_funnel, parse_goal
 
 
 @pytest.mark.parametrize(
@@ -35,3 +35,27 @@ def test_goals_accepted(kind: str, value: str, parsed: tuple[GoalKind, str]) -> 
 def test_goals_refused(kind: str, value: str) -> None:
     with pytest.raises(FormError):
         parse_goal(GoalForm(kind, value))
+
+
+def test_a_funnel_accepted() -> None:
+    form = FunnelForm(" Sign-up ", "/pricing\n\n /docs/* \r\nSignup\n")
+
+    assert parse_funnel(form) == (
+        "Sign-up",
+        [["page", "/pricing"], ["page", "/docs/*"], ["event", "Signup"]],
+    )
+
+
+@pytest.mark.parametrize(
+    ("name", "steps"),
+    [
+        ("", "/a\n/b"),  # no name
+        ("x" * 101, "/a\n/b"),
+        ("One step", "/a"),
+        ("Seven steps", "\n".join(f"/{i}" for i in range(7))),
+        ("A bad page", "/a\n/do*cs/"),
+    ],
+)
+def test_funnels_refused(name: str, steps: str) -> None:
+    with pytest.raises(FormError):
+        parse_funnel(FunnelForm(name, steps))

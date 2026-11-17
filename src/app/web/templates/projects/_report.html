@@ -227,6 +227,35 @@
 </div>
 {% endif %}
 
+{# Funnels: how far the visits went through each funnel's steps, in order. A step's
+   page or event filters the report to the visits that reached it, in order or not. #}
+{% for report in stats.funnels %}
+{% set first = report.visits[0] %}
+<div class="ads-card">
+  <div class="ads-card__head"><div>
+    <h2 class="ads-card__title">{{ report.funnel.name }}</h2>
+    <p class="ads-card__subtitle">A funnel: the visits counted above that took each step, after the steps before it.</p>
+  </div></div>
+  <div class="ads-table-scroll">
+    <table class="ads-table ads-table--nowrap ads-table--vcenter">
+      <thead><tr><th>Step</th><th class="ads-end">Visits</th><th class="ads-end">Kept</th><th class="ads-end">Of the first step</th></tr></thead>
+      <tbody>
+        {% for goal in report.funnel.goals %}
+        {% set visits = report.visits[loop.index0] %}
+        {% set before = report.visits[loop.index0 - 1] if not loop.first else none %}
+        <tr>
+          <td><span class="ads-muted">{{ loop.index }}. {{ "Page" if goal.kind == "page" else "Event" }}</span> <a href="{{ url_with(**goal.filter) }}">{{ goal.value }}</a></td>
+          <td class="ads-end">{{ num(visits) if visits is not none else "< " ~ min_visits }}</td>
+          <td class="ads-end">{{ ("%.0f%%" | format(visits * 100 / before)) if visits is not none and before else "–" }}</td>
+          <td class="ads-end">{{ ("%.0f%%" | format(visits * 100 / first)) if visits is not none and first and not loop.first else "–" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endfor %}
+
 {# Custom events: what visitors did, beyond viewing pages. A row filters the report to the
    visits that sent the event, and shows its properties. #}
 <div class="ads-card">

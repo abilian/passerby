@@ -27,5 +27,33 @@
       </form>
     </div>
   </div>
+  {# Funnels: steps the report follows visits through, in order. #}
+  <div class="ads-card" id="funnels">
+    <div class="ads-card__head"><h2 class="ads-card__title">Funnels</h2></div>
+    <div class="ads-card__body ads-stack ads-gap-sm">
+      <p class="ads-muted">The report counts the visits that took each step of a funnel in order, and those lost between steps. A step is a page, a prefix such as <code>/docs/*</code>, or an event, as a goal is.</p>
+      {% if funnel_error %}<div class="ads-alert ads-tone-danger" role="alert"><div class="ads-alert__desc">{{ funnel_error }}</div></div>{% endif %}
+      {% for funnel in funnels %}
+      <div class="ads-spread">
+        <span><strong>{{ funnel.name }}</strong> {% for kind, value in funnel.steps %}<code>{{ value }}</code>{% if not loop.last %} → {% endif %}{% endfor %}</span>
+        <form method="post" action="/projects/{{ project.id }}/funnels/{{ funnel.id }}/delete">
+          <button class="ads-btn ads-btn--ghost ads-btn--sm" aria-label="Remove the funnel {{ funnel.name }}">Remove</button>
+        </form>
+      </div>
+      {% endfor %}
+      <form class="ads-stack ads-gap-sm" method="post" action="/projects/{{ project.id }}/funnels/">
+        <div class="ads-field">
+          <label class="ads-label" for="funnel-name">Name</label>
+          <input class="ads-input" id="funnel-name" name="name" required maxlength="100" value="{{ funnel_name | default('') }}" placeholder="Sign-up">
+        </div>
+        <div class="ads-field">
+          <label class="ads-label" for="funnel-steps">Steps, one a line</label>
+          <textarea class="ads-textarea" id="funnel-steps" name="steps" rows="4" required placeholder="/pricing&#10;/signup&#10;Signup">{{ funnel_steps | default('') }}</textarea>
+          <p class="ads-help">2 to 6 steps. A line starting with <code>/</code> is a page; any other is an event's name.</p>
+        </div>
+        <div><button class="ads-btn ads-btn--sm">{{ icon("plus") }} Add funnel</button></div>
+      </form>
+    </div>
+  </div>
 </div>
 {% endblock %}

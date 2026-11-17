@@ -1,5 +1,5 @@
-"""What the reports remember: the goals projects count, the notes on their
-charts, and the problems readers dismissed."""
+"""What the reports remember: the goals and funnels projects count, the
+notes on their charts, and the problems readers dismissed."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from datetime import datetime
 from uuid import UUID
 
 from advanced_alchemy.base import UUIDAuditBase
-from sqlalchemy import ForeignKey, String, UniqueConstraint
+from sqlalchemy import JSON, ForeignKey, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import string_enum
@@ -37,6 +37,22 @@ class Goal(UUIDAuditBase):
     def filter(self) -> dict[str, str]:
         """The report's filter to the visits that reached it."""
         return {"page" if self.kind is GoalKind.PAGE else "event": self.value}
+
+
+class Funnel(UUIDAuditBase):
+    """Steps a project wants visits to take in order: each a page (or a
+    prefix) or an event, as a goal is. A definition, as a goal is: changing
+    it changes past reports too."""
+
+    project_id: Mapped[UUID] = mapped_column(ForeignKey("project.id"), index=True)
+    name: Mapped[str] = mapped_column(String(100))
+    # [[kind, value], …]: GoalKind values, 2 to 6 of them.
+    steps: Mapped[list[list[str]]] = mapped_column(JSON)
+
+    @property
+    def goals(self) -> list[Goal]:
+        """Its steps, as goals (unsaved): what a visit reaches."""
+        return [Goal(kind=GoalKind(kind), value=value) for kind, value in self.steps]
 
 
 # The longest note on a chart.

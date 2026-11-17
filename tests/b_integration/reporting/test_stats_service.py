@@ -12,7 +12,7 @@ from sqlalchemy import update
 
 from app.filtering.models import ExcludedReason
 from app.reporting.filters import Filters
-from app.reporting.models import Goal, GoalKind
+from app.reporting.models import Funnel, Goal, GoalKind
 from app.reporting.periods import Period, choose_range
 from app.reporting.stats import (
     MIN_VISITS,
@@ -910,3 +910,54 @@ async def test_page_flow(world, stats) -> None:
         Step("entry", "https://www.ref.example.org/a", 2),
         Step("page", "/pricing", 1),
     ]
+
+
+async def test_funnels(world, stats, db_session) -> None:
+    """Visits count at a step when they took the steps before it first."""
+    project = await world.project()
+    site = await world.site(project, "a.example.com")
+    day = NOW - timedelta(days=1)
+    # All three steps, the event last.
+    done = await world.visit(site, day, "/pricing", "/docs/a", "/signup")
+    await world.event(done, "Signup", day + timedelta(seconds=5))
+    await world.visit(site, day, "/pricing", "/docs/b")  # two steps
+    await world.visit(site, day, "/docs/a", "/pricing")  # out of order: one
+    await world.visit(site, day, "/blog")  # none
+    db_session.add(
+        Funnel(
+            project_id=project.id,
+            name="Sign-up",
+            steps=[["page", "/pricing"], ["page", "/docs/*"], ["event", "Signup"]],
+        )
+    )
+    await db_session.flush()
+
+    [report] = (await stats.get_stats(project, WEEK)).funnels
+
+    assert report.funnel.name == "Sign-up"
+    assert report.visits == [3, 2, 1]
+
+
+async def test_a_consent_exempt_project_holds_back_small_steps(
+    world, stats, db_session
+) -> None:
+    project = await world.project(consent_exempt=True)
+    site = await world.site(project, "a.example.com")
+    day = NOW - timedelta(days=1)
+    for _ in range(3):
+        await world.visit(site, day, "/a", "/b", "/c")
+    for _ in range(MIN_VISITS - 3):
+        await world.visit(site, day, "/a", "/b")
+    db_session.add(
+        Funnel(
+            project_id=project.id,
+            name="Few",
+            steps=[["page", "/a"], ["page", "/b"], ["page", "/c"]],
+        )
+    )
+    await db_session.flush()
+
+    [report] = await stats.get_funnels(project, WEEK, Filters())
+
+    # 10 took /a and /b; 3 went on to /c: held back.
+    assert report.visits == [MIN_VISITS, MIN_VISITS, None]

@@ -17,7 +17,7 @@ from app.db import utcnow
 from app.filtering.models import ExcludedReason, HostingNetwork, SpamReferrer
 from app.projects.models import HostPattern, Project, Site, UnclaimedHost
 from app.reporting import stats
-from app.reporting.models import Goal
+from app.reporting.models import Funnel, Goal
 from app.tracking.models import Event, Visit
 from tests.c_e2e.conftest import (
     E2ETestSettings,
@@ -1365,6 +1365,38 @@ async def test_goals(litestar_app, db_session, owner, owner_cookies) -> None:
     assert "100.0%" in report.text
     assert 'aria-label="Remove this filter"' in filtered.text
     assert ">/docs/install<" in filtered.text
+    assert left == []
+
+
+async def test_funnels(litestar_app, db_session, owner, owner_cookies) -> None:
+    project = make_project(db_session, owner, "example.com")
+    add_visit(db_session, project, "example.com", "/pricing")
+    p = f"/projects/{project.id}"
+    settings = f"{p}/settings/tracking/"
+
+    async with AsyncTestClient(app=litestar_app, cookies=owner_cookies) as client:
+        added = await client.post(
+            f"{p}/funnels/",
+            data={"name": "Sign-up", "steps": "/pricing\nSignup"},
+            follow_redirects=False,
+        )
+        refused = await client.post(
+            f"{p}/funnels/", data={"name": "Short", "steps": "/pricing"}
+        )
+        page = await client.get(settings)
+        report = await client.get(f"{p}/")
+        [funnel] = db_session.scalars(select(Funnel)).all()
+        await client.post(f"{p}/funnels/{funnel.id}/delete")
+        db_session.expire_all()
+        left = db_session.scalars(select(Funnel)).all()
+
+    assert added.headers["location"] == settings + "#funnels"
+    assert refused.status_code == 400
+    assert "A funnel has 2 to 6 steps" in refused.text
+    assert 'value="Short"' in refused.text  # the form as given
+    assert "<code>/pricing</code> → <code>Signup</code>" in page.text
+    assert ">Sign-up</h2>" in report.text
+    assert 'href="?range=30d&amp;page=%2Fpricing">/pricing</a>' in report.text
     assert left == []
 
 

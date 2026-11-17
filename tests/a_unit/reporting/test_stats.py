@@ -14,7 +14,7 @@ from app.reporting.periods import (
     resolve_range,
     time_buckets,
 )
-from app.reporting.stats import campaign_name
+from app.reporting.stats import campaign_name, took_in_order
 
 PARIS = ZoneInfo("Europe/Paris")
 KOLKATA = ZoneInfo("Asia/Kolkata")  # UTC+5:30
@@ -261,3 +261,14 @@ class TestChartPosition:
 
     def test_on_a_single_point(self) -> None:
         assert chart_position(utc(2026, 11, 10, 3), [utc(2026, 11, 10)], PARIS) == 0
+
+
+def test_steps_taken_in_order() -> None:
+    def at(*minutes: int) -> list[datetime]:
+        return [utc(2026, 6, 10, 12, minute) for minute in minutes]
+
+    assert took_in_order([at(1), at(2), at(3)]) == 3
+    assert took_in_order([at(5), at(2), at(9)]) == 1  # the second came first
+    assert took_in_order([at(1, 5), at(2), at(9)]) == 3  # the first time counts
+    assert took_in_order([at(1), at(1), at(2)]) == 1  # a moment is one step
+    assert took_in_order([at(), at(2)]) == 0

@@ -1,4 +1,5 @@
-"""A project's goals: what its reports count as a success."""
+"""A project's goals, what its reports count as a success; and its funnels,
+the steps it wants visits to take in order."""
 
 from __future__ import annotations
 
@@ -15,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession  # noqa: TC002 - Dishka
 
 from app.accounts.models import User  # noqa: TC001 - Dishka
 from app.projects.models import Project  # noqa: TC001 - Dishka
-from app.reporting.models import PREFIX_MARK, Goal, GoalKind
+from app.reporting.models import PREFIX_MARK, Funnel, Goal, GoalKind
 from app.web.auth.guards import auth_guard
 from app.web.forms import FormBody, FormError
 from app.web.routes.projects import settings_page, settings_url
@@ -24,6 +25,9 @@ from app.web.ui import Sidebar  # noqa: TC001 - Dishka
 
 MAX_GOALS = 20
 MAX_PATH = 255  # Goal.value
+MAX_FUNNELS = 10
+MIN_STEPS, MAX_STEPS = 2, 6
+MAX_FUNNEL_NAME = 100  # Funnel.name
 
 
 @dataclass
@@ -52,11 +56,39 @@ def parse_goal(data: GoalForm) -> tuple[GoalKind, str]:
     return kind, value
 
 
-async def check_room(db: AsyncSession, project: Project) -> None:
-    """Refuse a goal past MAX_GOALS."""
-    count = select(func.count(Goal.id)).where(Goal.project_id == project.id)
-    if (await db.execute(count)).scalar_one() >= MAX_GOALS:
-        msg = f"A project has {MAX_GOALS} goals at most."
+@dataclass
+class FunnelForm:
+    name: str = ""
+    # One step a line: a page (/pricing), a prefix (/docs/*) or an event.
+    steps: str = ""
+
+
+def parse_funnel(data: FunnelForm) -> tuple[str, list[list[str]]]:
+    """A funnel as given in the settings, checked: its name, and its steps
+    as [kind, value]. A line starting with / is a page, others events."""
+    name = data.name.strip()
+    if not name or len(name) > MAX_FUNNEL_NAME:
+        msg = f"A funnel's name has 1 to {MAX_FUNNEL_NAME} characters."
+        raise FormError(msg)
+    lines = [line.strip() for line in data.steps.splitlines() if line.strip()]
+    if not MIN_STEPS <= len(lines) <= MAX_STEPS:
+        msg = f"A funnel has {MIN_STEPS} to {MAX_STEPS} steps, one a line."
+        raise FormError(msg)
+    steps = []
+    for line in lines:
+        kind = GoalKind.PAGE if line.startswith("/") else GoalKind.EVENT
+        steps.append([str(kind), parse_goal(GoalForm(kind, line))[1]])
+    return name, steps
+
+
+async def check_room(
+    db: AsyncSession, project: Project, model: type[Goal | Funnel] = Goal
+) -> None:
+    """Refuse a goal past MAX_GOALS, or a funnel past MAX_FUNNELS."""
+    most, what = (MAX_GOALS, "goals") if model is Goal else (MAX_FUNNELS, "funnels")
+    count = select(func.count(model.id)).where(model.project_id == project.id)
+    if (await db.execute(count)).scalar_one() >= most:
+        msg = f"A project has {most} {what} at most."
         raise FormError(msg)
 
 
@@ -105,3 +137,41 @@ class GoalsController(Controller):
             delete(Goal).where(Goal.id == goal_id, Goal.project_id == project.id)
         )
         return Redirect(path=settings_url(project, "tracking") + "#goals")
+
+    @post("/{project_id:uuid}/funnels/")
+    @inject
+    async def add_funnel(
+        self,
+        user: FromDishka[User],
+        sidebar: FromDishka[Sidebar],
+        project: FromDishka[Project],
+        db: FromDishka[AsyncSession],
+        data: Annotated[FunnelForm, FormBody],
+    ) -> Redirect | Template:
+        """Add a funnel: a name, and its steps in order."""
+        try:
+            name, steps = parse_funnel(data)
+            await check_room(db, project, Funnel)
+        except FormError as e:
+            return await settings_page(
+                db, user, sidebar, project, "tracking", funnel_error=str(e),
+                funnel_name=data.name, funnel_steps=data.steps, status_code=400,
+            )  # fmt: skip
+        db.add(Funnel(project_id=project.id, name=name, steps=steps))
+        return Redirect(path=settings_url(project, "tracking") + "#funnels")
+
+    @post("/{project_id:uuid}/funnels/{funnel_id:uuid}/delete")
+    @inject
+    async def remove_funnel(
+        self,
+        funnel_id: FromPath[UUID],
+        project: FromDishka[Project],
+        db: FromDishka[AsyncSession],
+    ) -> Redirect:
+        """Remove a funnel; the visits stay as they are."""
+        await db.execute(
+            delete(Funnel).where(
+                Funnel.id == funnel_id, Funnel.project_id == project.id
+            )
+        )
+        return Redirect(path=settings_url(project, "tracking") + "#funnels")

@@ -44,7 +44,7 @@ from app.projects.models import (
     UnclaimedHost,
     candidate_patterns,
 )
-from app.reporting.models import Annotation, Goal
+from app.reporting.models import Annotation, Funnel, Goal
 from app.sharing.models import ProjectViewer, ShareLink
 from app.tracking.models import Event, Visit
 from app.web.auth.guards import (
@@ -228,7 +228,7 @@ async def settings_page(
 ) -> Template:
     """One page of the project's settings, with its form as given (or as
     saved), and what went wrong or was refused (`error`, `icon_error`,
-    `viewer_error`, `goal_error`)."""
+    `viewer_error`, `goal_error`, `funnel_error`)."""
     # ponytail: each page loads what any page shows; a few small queries.
     sites = await project_sites(db, project)
     context = {
@@ -251,6 +251,13 @@ async def settings_page(
                 select(Goal)
                 .where(Goal.project_id == project.id)
                 .order_by(Goal.kind, Goal.value)
+            )
+        ),
+        "funnels": list(
+            await db.scalars(
+                select(Funnel)
+                .where(Funnel.project_id == project.id)
+                .order_by(Funnel.name)
             )
         ),
         **messages,
@@ -327,6 +334,7 @@ async def delete_project(db: AsyncSession, project: Project) -> None:
         ProjectViewer,
         ProjectStar,
         Goal,
+        Funnel,
         Annotation,
         PostedAlert,
         ReportSubscription,
