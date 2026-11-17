@@ -3,7 +3,6 @@ the hostnames no project claims yet."""
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING, Annotated, Any
@@ -118,11 +117,6 @@ class WatchForm:
 class AttachForm:
     project_id: UUID
     pattern: str
-
-
-def slugify(name: str) -> str:
-    """A name fit for a file name: letters, digits and dashes."""
-    return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "project"
 
 
 def suggested_patterns(hostname: str) -> list[str]:

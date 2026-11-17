@@ -958,12 +958,16 @@ class AsyncStatsService:
         search: str = "",
         page: int = 1,
         compare: Compare = "previous",
+        *,
+        every_row: bool = False,
     ) -> Breakdown:
         """One of the report's tables in full: a page of BREAKDOWN_PAGE rows
-        whose value contains `search`, the most frequent first, each with
-        its count over the compared period (None without one); and the
-        total of all its rows."""
-        skipped = (page - 1) * BREAKDOWN_PAGE
+        (or `every_row`, for a CSV) whose value contains `search`, the most
+        frequent first, each with its count over the compared period (None
+        without one); and the total of all its rows."""
+        per_page = None if every_row else BREAKDOWN_PAGE
+        skipped = (page - 1) * (per_page or 0)
+        end = skipped + per_page if per_page is not None else None
         compared = period.compared(compare)
         if table in CAMPAIGN_TABLES:  # named in Python, from the query strings
             counts = (await self._campaign_counts(project, period, filters))[table]
@@ -982,9 +986,9 @@ class AsyncStatsService:
                 if search.casefold() in value.casefold()
             ]
             return Breakdown(
-                matching[skipped : skipped + BREAKDOWN_PAGE],
+                matching[skipped:end],
                 counts.total(),
-                len(matching) > skipped + BREAKDOWN_PAGE,
+                end is not None and len(matching) > end,
             )
 
         every = self._counts(table, project, period, filters, held_back=False)
@@ -995,14 +999,14 @@ class AsyncStatsService:
         stmt = select(grouped.c.value, grouped.c.count)
         if search:
             stmt = stmt.where(grouped.c.value.icontains(search, autoescape=True))
-        result = await self.session.execute(
-            stmt.order_by(grouped.c.count.desc(), grouped.c.value)
-            .offset(skipped)
-            .limit(BREAKDOWN_PAGE + 1)  # one more says whether there are more
-        )
+        stmt = stmt.order_by(grouped.c.count.desc(), grouped.c.value)
+        if per_page is not None:
+            # One more says whether there are more.
+            stmt = stmt.offset(skipped).limit(per_page + 1)
+        result = await self.session.execute(stmt)
         rows: list[dict[str, Any]] = [dict(row._mapping) for row in result]
-        more = len(rows) > BREAKDOWN_PAGE
-        rows = rows[:BREAKDOWN_PAGE]
+        more = per_page is not None and len(rows) > per_page
+        rows = rows[:per_page]
         if compared is None:
             return Breakdown([row | {"previous": None} for row in rows], total, more)
         grouped_before = self._counts(

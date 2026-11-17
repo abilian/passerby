@@ -2,11 +2,8 @@
 
 from __future__ import annotations
 
-import csv
-import io
 from collections.abc import (  # noqa: TC003 - Litestar reads them at runtime
     AsyncIterator,
-    Sequence,
 )
 from typing import Annotated, Any, Literal
 
@@ -27,11 +24,11 @@ from app.tracking.models import Visit
 from app.web.auth.guards import (
     auth_guard,
 )
+from app.web.exports import csv_download, csv_line, slugify
 from app.web.repositories import (
     NEWEST_VISITS_FIRST,
     AsyncVisitRepository,
 )
-from app.web.routes.projects import slugify
 from app.web.ui import Sidebar  # noqa: TC001 - Dishka
 
 # Which visits the visit log shows.
@@ -94,12 +91,6 @@ def visit_csv_row(visit: Visit, path: dict[str, Any]) -> list[Any]:
         visit.asn_org,
         visit_status(visit),
     ]
-
-
-def csv_line(values: Sequence[Any]) -> str:
-    out = io.StringIO()
-    csv.writer(out).writerow(values)
-    return out.getvalue()
 
 
 class VisitsController(Controller):
@@ -174,9 +165,4 @@ class VisitsController(Controller):
                 for visit in batch:
                     yield csv_line(visit_csv_row(visit, paths.get(visit.id, {})))
 
-        filename = f"visits-{slugify(project.name)}.csv"
-        return Stream(
-            rows(),
-            media_type="text/csv; charset=utf-8",
-            headers={"content-disposition": f'attachment; filename="{filename}"'},
-        )
+        return csv_download(rows(), f"visits-{slugify(project.name)}.csv")

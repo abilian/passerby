@@ -5,6 +5,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **CSV** of any table in full, and of a page's flow: all the rows, over the report's period, filters and search, for the owner, viewers and share links alike.
+
 ### Changed
 
 - **`/health`** checks the database: it fails when the database doesn't answer, and answers `Migrations to apply` (a 503) when the schema is behind the code, so that a deploy whose migrations didn't run fails its health check.

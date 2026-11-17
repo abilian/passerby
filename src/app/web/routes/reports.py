@@ -9,7 +9,7 @@ from dishka.integrations.litestar import FromDishka, inject
 from litestar import Controller, Request, get
 from litestar.di import NamedDependency  # noqa: TC002 - Litestar reads it
 from litestar.params import FromPath  # noqa: TC002 - Litestar reads it at runtime
-from litestar.response import Redirect, Template
+from litestar.response import Redirect, Stream, Template
 from sqlalchemy import select
 
 from app.accounts.models import User  # noqa: TC001 - Dishka
@@ -27,7 +27,9 @@ from app.web.pages import (
     REPORT_QUERY,
     DetailsQuery,
     ReportQuery,
+    details_csv,
     details_page,
+    flow_csv,
     flow_page,
     report_page,
 )
@@ -161,3 +163,46 @@ class ReportsController(Controller):
             "live": await stats_service.get_live(project, with_visits=owner),
         }
         return Template("projects/live.html", context=context)
+
+    @get("/{project_id:uuid}/details/{table:str}/csv", dependencies=DETAILS_QUERY)
+    @inject
+    async def details_as_csv(
+        self,
+        project_id: FromPath[UUID],
+        table: FromPath[str],
+        request: Request,
+        user: FromDishka[User],
+        project_repo: FromDishka[AsyncProjectRepository],
+        stats_service: FromDishka[AsyncStatsService],
+        details_query: NamedDependency[DetailsQuery],
+    ) -> Stream:
+        """One of the report's tables in full, every row, as CSV."""
+        project = await get_readable_project(project_repo, project_id, user)
+        page = await details_page(
+            request,
+            project,
+            ZoneInfo(user.timezone),
+            stats_service,
+            table,
+            details_query,
+            every_row=True,
+        )
+        return details_csv(project, table, page)
+
+    @get("/{project_id:uuid}/flow/csv", dependencies=DETAILS_QUERY)
+    @inject
+    async def flow_as_csv(
+        self,
+        project_id: FromPath[UUID],
+        request: Request,
+        user: FromDishka[User],
+        project_repo: FromDishka[AsyncProjectRepository],
+        stats_service: FromDishka[AsyncStatsService],
+        details_query: NamedDependency[DetailsQuery],
+    ) -> Stream:
+        """A page's flow as CSV."""
+        project = await get_readable_project(project_repo, project_id, user)
+        page = await flow_page(
+            request, project, ZoneInfo(user.timezone), stats_service, details_query
+        )
+        return flow_csv(project, page)

@@ -4,6 +4,7 @@
     on. -#}
 <div class="ads-cluster ads-gap-sm">
   <span class="ads-muted">{{ range.label }}: {{ num(flow.views) }} view{{ "s" if flow.views != 1 }} of <strong>{{ filters.page }}</strong>{% for name, value in filters.active().items() if name != "page" %}, {{ filter_labels[name] | lower }} {{ value_label(name, value) }}{% endfor %}. <a href="../{{ url_with() }}">Back to the report</a>.</span>
+  <a class="ads-btn ads-btn--ghost ads-btn--sm ads-push" href="csv{{ url_with() }}" download>{{ icon("download") }} CSV</a>
 </div>
 
 {% macro steps(title, subtitle, found) %}

@@ -14,8 +14,9 @@
   {% else %}
   <span class="ads-muted">{{ range.label }}{{ (", compared with " ~ compared_with) if compare != "none" }}.{% if table.key %} Click a row to filter the report by it.{% endif %}</span>
   {% endif %}
+  <a class="ads-btn ads-btn--ghost ads-btn--sm ads-push" href="csv{{ url_with(p=None) }}" download>{{ icon("download") }} CSV</a>
   {% if table.searchable %}
-  <form class="ads-input-icon ads-push" method="get" role="search">
+  <form class="ads-input-icon" method="get" role="search">
     {% for name, value in active.items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
     <input type="hidden" name="range" value="{{ range.key }}">
     {% if range.key == "custom" %}<input type="hidden" name="start" value="{{ start }}"><input type="hidden" name="end" value="{{ end }}">{% endif %}

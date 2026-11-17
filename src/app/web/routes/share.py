@@ -12,7 +12,7 @@ from litestar.exceptions import NotFoundException
 from litestar.params import (  # noqa: TC002 - Litestar reads them at runtime
     FromPath,
 )
-from litestar.response import Redirect, Template
+from litestar.response import Redirect, Stream, Template
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession  # noqa: TC002 - Dishka
 
@@ -25,7 +25,9 @@ from app.web.pages import (
     REPORT_QUERY,
     DetailsQuery,
     ReportQuery,
+    details_csv,
     details_page,
+    flow_csv,
     flow_page,
     report_page,
 )
@@ -121,3 +123,50 @@ class ShareController(Controller):
             request, project, ZoneInfo(owner.timezone), stats_service, details_query
         )
         return Template("share/flow.html", context=page, headers=PRIVATE_PAGE)
+
+    @get("/{token:str}/details/{table:str}/csv", dependencies=DETAILS_QUERY)
+    @inject
+    async def details_as_csv(
+        self,
+        token: FromPath[str],
+        table: FromPath[str],
+        request: Request,
+        db: FromDishka[AsyncSession],
+        stats_service: FromDishka[AsyncStatsService],
+        details_query: NamedDependency[DetailsQuery],
+    ) -> Stream:
+        """One of the shared report's tables in full, as CSV."""
+        project = await shared_project(db, token)
+        owner = await db.get_one(User, project.owner_id)
+        page = await details_page(
+            request,
+            project,
+            ZoneInfo(owner.timezone),
+            stats_service,
+            table,
+            details_query,
+            every_row=True,
+        )
+        csv = details_csv(project, table, page)
+        csv.headers.update(PRIVATE_PAGE)
+        return csv
+
+    @get("/{token:str}/flow/csv", dependencies=DETAILS_QUERY)
+    @inject
+    async def flow_as_csv(
+        self,
+        token: FromPath[str],
+        request: Request,
+        db: FromDishka[AsyncSession],
+        stats_service: FromDishka[AsyncStatsService],
+        details_query: NamedDependency[DetailsQuery],
+    ) -> Stream:
+        """A page of the shared report's flow, as CSV."""
+        project = await shared_project(db, token)
+        owner = await db.get_one(User, project.owner_id)
+        page = await flow_page(
+            request, project, ZoneInfo(owner.timezone), stats_service, details_query
+        )
+        csv = flow_csv(project, page)
+        csv.headers.update(PRIVATE_PAGE)
+        return csv

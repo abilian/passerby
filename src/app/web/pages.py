@@ -12,7 +12,7 @@ from litestar.params import (
     FromQuery,
     Parameter,
 )
-from litestar.response import Redirect
+from litestar.response import Redirect, Stream
 from sqlalchemy import select
 
 from app.liveness.status import incidents_between, uptimes
@@ -25,6 +25,7 @@ from app.reporting.periods import (  # Compare: read by Litestar at runtime
     time_buckets,
 )
 from app.text import lasted, when
+from app.web.exports import csv_download, csv_line, slugify
 from app.web.forms import (
     COMPARED_WITH,
     RangeKey,
@@ -317,11 +318,13 @@ async def details_page(
     stats_service: AsyncStatsService,
     table: str,
     query: DetailsQuery,
+    *,
+    every_row: bool = False,
 ) -> dict[str, Any]:
     """One of a project's report tables in full, for its owner or through
     a share link: over the report's range and filters, a page of its rows
-    (?p=2), those containing a text (?q=…) for the tables that have
-    many values."""
+    (?p=2), or `every_row` (for its CSV), those containing a text (?q=…)
+    for the tables that have many values."""
     name = table_named(table)
     meta = TABLES[name]
     filters = Filters.from_query(request.query_params)
@@ -337,7 +340,14 @@ async def details_page(
     )
     search = query.q if meta.searchable else ""
     breakdown = await stats_service.get_breakdown(
-        project, choice.period, filters, name, search, query.page, query.compare
+        project,
+        choice.period,
+        filters,
+        name,
+        search,
+        query.page,
+        query.compare,
+        every_row=every_row,
     )
     return {
         "project": project,
@@ -395,3 +405,78 @@ async def flow_page(
         "flow": await stats_service.get_flow(project, choice.period, filters),
         **range_context(choice, now, query.start, query.end, filters),
     }
+
+
+def details_csv(project: Project, table: str, page: dict[str, Any]) -> Stream:
+    """A table in full as CSV, from `details_page(..., every_row=True)`: the
+    columns of its page, values as stored (country codes, `fr`), figures
+    held back left empty."""
+    meta: Table = page["table"]
+    rows = page["breakdown"].rows
+    total = page["breakdown"].total
+    compare = page["compare"]
+    engagement = page["engagement"]
+    header = [meta.column, meta.counts]
+    if engagement:
+        header += ENGAGEMENT_COLUMNS
+    else:
+        header.append("Share (%)")
+        if compare != "none":
+            header.append(page["compared_with"].capitalize())
+
+    def line(row: dict[str, Any]) -> list[Any]:
+        values: list[Any] = [row["value"], row["count"]]
+        if engagement:
+            measured = engagement[row["value"]]
+            return values + [
+                _rounded(getattr(measured, name)) for name in ENGAGEMENT_FIELDS
+            ]
+        values.append(round(row["count"] * 100 / total, 1) if total else "")
+        if compare != "none":
+            values.append("" if row["previous"] is None else row["previous"])
+        return values
+
+    lines = [csv_line(header), *(csv_line(line(row)) for row in rows)]
+    return csv_download(lines, f"{table}-{slugify(project.name)}.csv")
+
+
+def flow_csv(project: Project, page: dict[str, Any]) -> Stream:
+    """A page's flow as CSV, from `flow_page`: where its views came from,
+    then where they went, with their share of the page's views."""
+    flow = page["flow"]
+    lines = [csv_line(["Direction", "Kind", "Value", "Views", "Share (%)"])]
+    for direction, steps in (("came from", flow.came_from), ("went to", flow.went_to)):
+        lines += [
+            csv_line(
+                [
+                    direction,
+                    step.kind,
+                    step.value,
+                    step.views,
+                    round(step.views * 100 / flow.views, 1) if flow.views else "",
+                ]
+            )
+            for step in steps
+        ]
+    return csv_download(lines, f"flow-{slugify(project.name)}.csv")
+
+
+# The engagement table's figures, as its CSV names them (stats.Engagement).
+ENGAGEMENT_FIELDS = ("time", "scroll", "lcp_ms", "inp_ms", "cls", "load_time")
+ENGAGEMENT_COLUMNS = [
+    "Median time (s)",
+    "Median scroll (%)",
+    "LCP, 75th percentile (ms)",
+    "INP, 75th percentile (ms)",
+    "CLS, 75th percentile",
+    "Load time, 75th percentile (ms)",
+]
+
+
+def _rounded(value: float | None) -> float | int | str:
+    """A measure as the CSV writes it: two decimals at most, a whole number
+    without any, or empty."""
+    if value is None:
+        return ""
+    rounded = round(value, 2)
+    return int(rounded) if rounded.is_integer() else rounded

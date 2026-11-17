@@ -47,6 +47,8 @@ PUBLIC = {
     "/share/{token:str}",  # the link is the key
     "/share/{token:str}/details/{table:str}",
     "/share/{token:str}/flow",
+    "/share/{token:str}/details/{table:str}/csv",
+    "/share/{token:str}/flow/csv",
 }
 
 
