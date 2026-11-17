@@ -1,4 +1,4 @@
-.PHONY: all test test-postgres build format check lint clean
+.PHONY: all test test-postgres test-oldest build format check lint clean
 .PHONY: run develop install db-upgrade seed-db test-randomly audit doc tidy update-deps deploy
 
 PKG=app
@@ -41,6 +41,11 @@ db-upgrade:
 ## Run the tests on PostgreSQL (createdb abilian_analytics_test first)
 test-postgres:
 	TEST_DATABASE_URL=postgresql:///abilian_analytics_test uv run --active pytest
+
+## Run the tests on the oldest Python the app supports (requires-python),
+## in an environment of its own: what works on ours may not work there
+test-oldest:
+	UV_PROJECT_ENVIRONMENT=.venv-oldest uv run --python 3.12 pytest
 
 test-cov:
 	uv run --active pytest --cov=$(PKG) --cov-report=html --cov-report=term tests

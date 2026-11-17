@@ -3,6 +3,12 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **Reports over short ranges** failed on Python 3.12 when a top page had a single measured view: the engagement figures asked Python's `quantiles` for one value, which it refuses before 3.13. The weekly and monthly email reports failed the same way. `make test-oldest` runs the tests on Python 3.12.
+
 ## [0.5.1] - 2026-11-17
 
 ### Added

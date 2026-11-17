@@ -1067,8 +1067,13 @@ class AsyncStatsService:
             visits = len({visit for visit, _ in values})
             if not visits or (project.consent_exempt and visits < MIN_VISITS):
                 return None
-            # The inclusive method keeps to the values seen, even for one.
-            return quantiles([v for _, v in values], method="inclusive")[quartile]
+            numbers = [v for _, v in values]
+            # One value is its own median and percentile: Python before 3.13
+            # refuses quantiles of a single value. The inclusive method keeps
+            # to the values seen.
+            if len(numbers) == 1:
+                return numbers[0]
+            return quantiles(numbers, method="inclusive")[quartile]
 
         median, p75 = 1, 2
         return {

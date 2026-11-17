@@ -40,7 +40,7 @@ contains = '"status":"ok"'
 
 [build]
 # `hop3 deploy` doesn't read .gitignore: local secrets and data stay here.
-ignore = ["/.venv/", "/.env", "/.envrc", "/data/", "/tmp/", "/sandbox/", "/.mypy_cache/", "/docs/"]
+ignore = ["/.venv/", "/.venv-oldest/", "/.env", "/.envrc", "/data/", "/tmp/", "/sandbox/", "/.mypy_cache/", "/docs/"]
 
 [domains]
 list = ["stats.hop3.abilian.com"]

@@ -1,5 +1,6 @@
 # vitualenvs
 /.venv
+/.venv-oldest
 /.tox
 /.nox
 
