@@ -26,6 +26,7 @@ from app.web.pages import (
     DetailsQuery,
     ReportQuery,
     details_page,
+    flow_page,
     report_page,
 )
 
@@ -102,3 +103,21 @@ class ShareController(Controller):
             details_query,
         )
         return Template("share/details.html", context=page, headers=PRIVATE_PAGE)
+
+    @get("/{token:str}/flow/", dependencies=DETAILS_QUERY)
+    @inject
+    async def flow(
+        self,
+        token: FromPath[str],
+        request: Request,
+        db: FromDishka[AsyncSession],
+        stats_service: FromDishka[AsyncStatsService],
+        details_query: NamedDependency[DetailsQuery],
+    ) -> Template:
+        """Where a page of the shared report was reached from, and left for."""
+        project = await shared_project(db, token)
+        owner = await db.get_one(User, project.owner_id)
+        page = await flow_page(
+            request, project, ZoneInfo(owner.timezone), stats_service, details_query
+        )
+        return Template("share/flow.html", context=page, headers=PRIVATE_PAGE)

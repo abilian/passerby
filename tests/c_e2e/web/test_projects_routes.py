@@ -46,6 +46,7 @@ PUBLIC = {
     "/static/{file_path:path}",
     "/share/{token:str}",  # the link is the key
     "/share/{token:str}/details/{table:str}",
+    "/share/{token:str}/flow",
 }
 
 
@@ -1250,6 +1251,25 @@ async def test_screens_languages_and_versions(
     assert "Language is <strong>French</strong>" in french.text
     assert ">French</a>" in languages.text
     assert ">Firefox 131</a>" in versions.text
+
+
+async def test_page_flow(litestar_app, db_session, owner, owner_cookies) -> None:
+    project = make_project(db_session, owner, "*.example.com")
+    add_visit(db_session, project, "a.example.com", "/pricing", referrer_host="ref.org")
+    p = f"/projects/{project.id}"
+
+    async with AsyncTestClient(app=litestar_app, cookies=owner_cookies) as client:
+        report = await client.get(f"{p}/?page=%2Fpricing")
+        details = await client.get(f"{p}/details/pages/")
+        flow = await client.get(f"{p}/flow/?page=%2Fpricing")
+        no_page = await client.get(f"{p}/flow/")
+
+    assert 'href="flow/?range=30d&amp;page=%2Fpricing">' in report.text
+    assert 'href="../../flow/?range=30d&amp;page=%2Fpricing">flow</a>' in details.text
+    assert "1 view of <strong>/pricing</strong>" in flow.text
+    assert "Arrived from</span> ref.org" in flow.text
+    assert "End of the visit" in flow.text
+    assert no_page.status_code == 404
 
 
 async def test_exit_pages(litestar_app, db_session, owner, owner_cookies) -> None:

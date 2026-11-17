@@ -17,6 +17,7 @@
   {% for name, value in active.items() %}
   <span class="ads-chip">{{ filter_labels[name] }} is <strong>{{ value_label(name, value) }}</strong> <a class="ads-chip__x" href="{{ url_with(**{name: None}) }}" aria-label="Remove this filter">{{ icon("x") }}</a></span>
   {% endfor %}
+  {% if filters.page %}<a class="ads-btn ads-btn--ghost ads-btn--sm" href="flow/{{ url_with() }}">Where its visitors came from and went</a>{% endif %}
   {% if active | length > 1 %}<a class="ads-btn ads-btn--ghost ads-btn--sm" href="{{ url_with(**dict.fromkeys(active)) }}">Clear</a>{% endif %}
   {% else %}
   <span class="ads-muted">{{ range.label }}{{ (", compared with " ~ compared_with) if compare != "none" }}. Click a row to filter by it.</span>

@@ -28,6 +28,7 @@ from app.web.pages import (
     DetailsQuery,
     ReportQuery,
     details_page,
+    flow_page,
     report_page,
 )
 from app.web.repositories import (
@@ -115,3 +116,23 @@ class ReportsController(Controller):
         )
         context = {"user": user, "sidebar": sidebar, **page}
         return Template("projects/details.html", context=context)
+
+    @get("/{project_id:uuid}/flow/", dependencies=DETAILS_QUERY)
+    @inject
+    async def flow(
+        self,
+        project_id: FromPath[UUID],
+        sidebar: FromDishka[Sidebar],
+        request: Request,
+        user: FromDishka[User],
+        project_repo: FromDishka[AsyncProjectRepository],
+        stats_service: FromDishka[AsyncStatsService],
+        details_query: NamedDependency[DetailsQuery],
+    ) -> Template:
+        """Where a page's views came from and went to; see `flow_page`."""
+        project = await get_readable_project(project_repo, project_id, user)
+        page = await flow_page(
+            request, project, ZoneInfo(user.timezone), stats_service, details_query
+        )
+        context = {"user": user, "sidebar": sidebar, **page}
+        return Template("projects/flow.html", context=context)

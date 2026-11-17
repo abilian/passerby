@@ -348,3 +348,35 @@ async def details_page(
             **({} if query.compare == "previous" else {"compare": query.compare}),
         ),
     }
+
+
+async def flow_page(
+    request: Request,
+    project: Project,
+    tz: ZoneInfo,
+    stats_service: AsyncStatsService,
+    query: DetailsQuery,
+) -> dict[str, Any]:
+    """Where the views of a page (?page=/pricing, or a prefix: /docs/*)
+    came from and went to, within each visit, over the report's range
+    and filters; see `AsyncStatsService.get_flow`. Not found without a
+    page."""
+    filters = Filters.from_query(request.query_params)
+    if not filters.page:
+        raise NotFoundException(detail="No page")
+    now = stats_service.now
+    choice = await choose_range(
+        stats_service.session,
+        [project],
+        query.range_key,
+        tz,
+        now,
+        query.start,
+        query.end,
+    )
+    return {
+        "project": project,
+        "filters": filters,
+        "flow": await stats_service.get_flow(project, choice.period, filters),
+        **range_context(choice, now, query.start, query.end, filters),
+    }

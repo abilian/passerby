@@ -7,7 +7,7 @@ every figure, except the filtering report.
 from __future__ import annotations
 
 from collections import Counter, defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from statistics import quantiles
 from typing import TYPE_CHECKING, Any, Literal
@@ -234,6 +234,26 @@ class NotFound:
     path: str
     views: int
     sources: list[tuple[str, int]]
+
+
+@dataclass(frozen=True)
+class Step:
+    """A place a page's views came from, or went to: another page; for an
+    entry, the referrer (empty: direct); or, for an exit, the visit's end."""
+
+    kind: Literal["page", "entry", "exit"]
+    value: str
+    views: int
+
+
+@dataclass(frozen=True)
+class Flow:
+    """Where a page's views came from and went to (get_flow): the
+    RESULTS_LIMIT most frequent of each, out of `views`."""
+
+    views: int
+    came_from: list[Step]
+    went_to: list[Step]
 
 
 @dataclass(frozen=True)
@@ -1061,6 +1081,75 @@ class AsyncStatsService:
             )
             for row in top
         ]
+
+    async def get_flow(
+        self, project: Project, period: Period, filters: Filters
+    ) -> Flow:
+        """Where the period's views of the page filtered on (`filters.page`)
+        came from: the page before in the visit, or for an entry, the
+        visit's referrer; and where they went: the next page, or the
+        visit's end. A consent-exempt project holds back the steps of fewer
+        than MIN_VISITS visits.
+
+        The page before and after come from LAG and LEAD over the visits'
+        page views, read from a day around the period, so that a visit
+        across its start or end keeps its order.
+        """
+        around = Period(period.start - MAX_VISIT_LENGTH, period.end + MAX_VISIT_LENGTH)
+        # Every page view of the visits, the page-level filters left out:
+        # they choose which views the flow is about, not their neighbours.
+        visit_level = replace(filters, site="", page="", referrer="")
+        order = (Event.occurred_at, Event.id)
+        views = self._events(
+            select(
+                Event.id,
+                Event.visit_id,
+                func.lag(Event.path)
+                .over(partition_by=Event.visit_id, order_by=order)
+                .label("before"),
+                func.lead(Event.path)
+                .over(partition_by=Event.visit_id, order_by=order)
+                .label("after"),
+                case(
+                    (Event.referrer != "", Event.referrer), else_=Event.referrer_host
+                ).label("referrer"),
+            ),
+            around,
+            project,
+            visit_level,
+        ).subquery()
+        chosen = self._events(select(Event.id), period, project, filters)
+        visits = func.count(distinct(views.c.visit_id))
+
+        async def steps(*columns: Any) -> list[tuple[Any, ...]]:
+            stmt = (
+                select(*columns, func.count(), visits)
+                .where(views.c.id.in_(chosen))
+                .group_by(*columns)
+            )
+            return list((await self.session.execute(stmt)).tuples())
+
+        # An entry's referrer; for the views after it, the page before alone.
+        entry = case((views.c.before.is_(None), views.c.referrer))
+        came = await steps(views.c.before, entry)
+        went = await steps(views.c.after)
+        came_from = [
+            Step("entry", referrer, n) if before is None else Step("page", before, n)
+            for before, referrer, n, v in came
+            if self._shown(project, v) is not None
+        ]
+        went_to = [
+            Step("exit", "", n) if after is None else Step("page", after, n)
+            for after, n, v in went
+            if self._shown(project, v) is not None
+        ]
+
+        def top(found: list[Step]) -> list[Step]:
+            return sorted(found, key=lambda step: (-step.views, step.value))[
+                :RESULTS_LIMIT
+            ]
+
+        return Flow(sum(n for _, n, _ in went), top(came_from), top(went_to))
 
     async def _not_found_counts(
         self, ids: list[UUID], period: Period

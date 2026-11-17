@@ -1,0 +1,10 @@
+{#- Where a page's views came from and went to (see projects/_flow.html). -#}
+{% extends "base.html" %}
+{% block page_title %}Flow of {{ filters.page }} · {{ project.name }}{% endblock %}
+{% block pretitle %}<a href="/dashboard/">Projects</a> › <a href="../{{ url_with(page=None) }}">{{ project.name }}</a>{% endblock %}
+{% block heading %}Flow of {{ filters.page }}{% endblock %}
+
+{% block body %}
+{{ m.period_bar() }}
+{% include "projects/_flow.html" %}
+{% endblock %}

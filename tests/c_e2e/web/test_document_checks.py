@@ -34,6 +34,7 @@ async def test_every_page_passes_the_document_checks(
         f"{p}/details/pages/",
         f"{p}/details/engagement/",
         f"{p}/details/languages/",
+        f"{p}/flow/?page=%2Fpricing",
         f"{p}/filtering/",
         f"{p}/settings/",
         f"{p}/settings/tracking/",
@@ -55,6 +56,7 @@ async def test_every_page_passes_the_document_checks(
             "/demo/",
             f"/share/{token}/",
             f"/share/{token}/details/pages/",
+            f"/share/{token}/flow/?page=%2Fpricing",
         ]:
             pages[route] = await client.get(route)
         missing = await client.get("/share/nothing/")

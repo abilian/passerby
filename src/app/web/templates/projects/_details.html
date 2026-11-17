@@ -33,7 +33,7 @@
       <tbody>
         {% for row in rows %}
         <tr>
-          <td class="ads-truncate" title="{{ row.value }}"><a href="../../{{ url_with(q=None, page=row.value) }}">{{ row.value }}</a></td>
+          <td class="ads-truncate" title="{{ row.value }}"><a href="../../{{ url_with(q=None, page=row.value) }}">{{ row.value }}</a> <a class="ads-muted" href="../../flow/{{ url_with(q=None, p=None, page=row.value) }}">flow</a></td>
           <td class="ads-end"><strong>{{ num(row.count) }}</strong></td>
           {{ m.engagement_cells(engagement[row.value]) }}
         </tr>
@@ -61,6 +61,7 @@
         <tr>
           <td class="ads-truncate" title="{{ row.value or 'Unknown' }}">
             {%- if table.key and row.value %}<a href="../../{{ url_with(q=None, **{table.key: row.value}) }}">{{ label }}</a>{% else %}{{ label }}{% endif -%}
+            {%- if table.key == "page" and row.value %} <a class="ads-muted" href="../../flow/{{ url_with(q=None, p=None, page=row.value) }}">flow</a>{% endif -%}
           </td>
           <td class="ads-end"><strong>{{ num(row.count) }}</strong></td>
           <td class="ads-end">{{ "%.1f%%" | format(row.count * 100 / breakdown.total) }}</td>

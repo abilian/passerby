@@ -19,8 +19,10 @@ from app.reporting.stats import (
     SPARK_DAYS,
     AsyncStatsService,
     Engagement,
+    Flow,
     NotFound,
     SiteShare,
+    Step,
     Summary,
 )
 from app.tracking.models import Event, Visit
@@ -878,4 +880,33 @@ async def test_campaign_parameters(world, stats) -> None:
     assert [(r["value"], r["count"]) for r in contents.rows] == [
         ("email", 2),
         ("social", 1),
+    ]
+
+
+async def test_page_flow(world, stats) -> None:
+    """Where /pricing's views came from and went to, within each visit."""
+    project = await world.project()
+    site = await world.site(project, "a.example.com")
+    day = NOW - timedelta(days=1)
+    await world.visit(site, day, "/", "/pricing", "/signup")
+    await world.visit(site, day, "/", "/pricing")  # left there
+    await world.visit(site, day, "/pricing", "/")  # from ref.example.org
+    await world.visit(site, day, "/pricing", referrer_host="")  # direct
+    await world.visit(site, day, "/blog", "/signup")  # another page's flow
+
+    flow = await stats.get_flow(project, WEEK, Filters(page="/pricing"))
+    entries = await stats.get_flow(project, WEEK, Filters(page="/"))
+
+    assert flow == Flow(
+        4,
+        [
+            Step("page", "/", 2),
+            Step("entry", "", 1),
+            Step("entry", "https://www.ref.example.org/a", 1),
+        ],
+        [Step("exit", "", 2), Step("page", "/", 1), Step("page", "/signup", 1)],
+    )
+    assert entries.came_from == [
+        Step("entry", "https://www.ref.example.org/a", 2),
+        Step("page", "/pricing", 1),
     ]

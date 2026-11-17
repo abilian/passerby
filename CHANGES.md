@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Engagement and speed**, a card of the report: for the top pages, the median time on the page and scroll depth, and the 75th percentile of LCP, INP, CLS and the load time, coloured by Google's thresholds. The table in full lists every page.
 - **Compare with**, next to a report's range: the period before, as until now; the same period a year earlier, weekdays matching; or nothing. The figures, the chart's dashed line, the goals and the tables in full follow the choice, which holds from one project to the next.
 - **More tables** in the report, each a filter: browser and system versions (major versions, as second tabs of the browsers' and systems' tables), screen sizes and languages; and, when there are campaigns, the visits by `utm_medium`, `utm_term` and `utm_content`. The API's stats take the new filters: `browser_version`, `os_version`, `screen` and `language`.
+- **Page flows**: for a page, the pages viewed just before it and just after, the sites visitors arrived from, and how many visits ended there. From the report filtered by the page, or the pages' tables in full; shared reports have it too.
 - **Not found**, a card of the report: the addresses that a site marks as not found, with the links that led there: the page before, for the site's own, or the referrer. One viewed 10 times in a week shows on the bell and in the alerts.
 
 ### Changed
