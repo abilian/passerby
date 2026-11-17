@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 from advanced_alchemy.filters import LimitOffset
+from sqlalchemy import update
 
 from app.filtering.models import ExcludedReason
 from app.reporting.filters import Filters
@@ -17,9 +18,11 @@ from app.reporting.stats import (
     MIN_VISITS,
     SPARK_DAYS,
     AsyncStatsService,
+    Engagement,
     SiteShare,
     Summary,
 )
+from app.tracking.models import Event
 from app.web.repositories import NEWEST_VISITS_FIRST, AsyncVisitRepository
 from tests.b_integration.conftest import NOW
 
@@ -653,3 +656,56 @@ async def test_a_consent_exempt_report_holds_back_small_figures(
     # The share of each row is of every page view; 3 the week before: held back.
     assert pages.total == MIN_VISITS + 1
     assert pages.rows == [{"value": "/", "count": MIN_VISITS, "previous": None}]
+
+
+async def measured(world, db_session, site, seconds: float, **values) -> None:
+    """A visit of one page view of "/" that lasted `seconds` and measured
+    `values` (Event's columns)."""
+    at = NOW - timedelta(days=1)
+    visit = await world.visit(site, at, "/")
+    await db_session.execute(
+        update(Event)
+        .where(Event.visit_id == visit.id)
+        .values(last_seen_at=at + timedelta(seconds=seconds), **values)
+    )
+
+
+async def test_engagement(world, stats, db_session) -> None:
+    """Medians of time and scroll, 75th percentiles of the rest, of the
+    views that measured them; a page's time is capped at 30 minutes."""
+    project = await world.project()
+    site = await world.site(project, "a.example.com")
+    await measured(world, db_session, site, 20, scroll=50, lcp_ms=1000, cls=0.3)
+    await measured(world, db_session, site, 40, scroll=100, lcp_ms=2000)
+    await measured(world, db_session, site, 7200, lcp_ms=5000, inp_ms=80)
+    await measured(world, db_session, site, 0, load_time=900)
+    await world.visit(site, NOW - timedelta(days=1), "/quiet")
+
+    report = await stats.get_stats(project, WEEK)
+    home = report.engagement["/"]
+
+    assert home.time == 40  # of 20, 40 and 1800; the view of 0 s had no time
+    assert home.scroll == 75
+    assert home.lcp_ms == 3500
+    # Loads of 100 ms (world.visit's) and 900.
+    assert (home.inp_ms, home.cls, home.load_time) == (80, 0.3, 300)
+    assert [home.tone(v) for v in ("lcp_ms", "inp_ms", "cls")] == [
+        "warning",
+        "success",
+        "danger",
+    ]
+    assert report.engagement["/quiet"] == Engagement(load_time=100)
+
+
+async def test_a_consent_exempt_project_holds_back_engagement(
+    world, stats, db_session
+) -> None:
+    """A figure measured by fewer than MIN_VISITS visits isn't given."""
+    project = await world.project(consent_exempt=True)
+    site = await world.site(project, "a.example.com")
+    for i in range(MIN_VISITS):
+        await measured(world, db_session, site, 30, lcp_ms=1000 if i else None)
+
+    home = (await stats.get_stats(project, WEEK)).engagement["/"]
+
+    assert (home.time, home.lcp_ms) == (30, None)

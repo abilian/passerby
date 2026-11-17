@@ -22,6 +22,31 @@
 {% endif %}
 {% endmacro %}
 
+{# How a page's views went (the stats' Engagement), as table cells: the median time on
+   the page and scroll depth; the 75th percentile of the Core Web Vitals, coloured by
+   Google's thresholds, and of the load time. A dash where nothing was measured. #}
+{% macro engagement_head() %}
+<th class="ads-end">Time</th>
+<th class="ads-end">Scroll</th>
+<th class="ads-end"><abbr title="Largest Contentful Paint: when the main content showed">LCP</abbr></th>
+<th class="ads-end"><abbr title="Interaction to Next Paint: how long the page took to answer a click or a key">INP</abbr></th>
+<th class="ads-end"><abbr title="Cumulative Layout Shift: how much the page moved as it loaded">CLS</abbr></th>
+<th class="ads-end ads-col--secondary">Load</th>
+{% endmacro %}
+
+{% macro engagement_cells(e) %}
+<td class="ads-end">{{ duration(e.time) }}</td>
+<td class="ads-end">{{ ("%.0f%%" | format(e.scroll)) if e.scroll is not none else "–" }}</td>
+{% for name, text in [
+  ("lcp_ms", "%.1f s" | format(e.lcp_ms / 1000) if e.lcp_ms is not none else ""),
+  ("inp_ms", "%.0f ms" | format(e.inp_ms) if e.inp_ms is not none else ""),
+  ("cls", "%.2f" | format(e.cls) if e.cls is not none else ""),
+] %}
+<td class="ads-end">{% if text %}<span class="ads-badge {{ tones[e.tone(name)] }}">{{ text }}</span>{% else %}–{% endif %}</td>
+{% endfor %}
+<td class="ads-end ads-col--secondary">{{ ("%.1f s" | format(e.load_time / 1000)) if e.load_time is not none else "–" }}</td>
+{% endmacro %}
+
 {# The period picker: rolling ranges and this month as one control; today, yesterday and
    custom dates in a menu. Reads what routes.projects.range_context provides. #}
 {% set RANGE_BUTTONS = [("24h", "24 h"), ("7d", "7 days"), ("30d", "30 days"), ("90d", "90 days"), ("all", "All time"), ("month", "This month")] %}

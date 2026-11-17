@@ -176,6 +176,7 @@ TABLES: dict[BreakdownTable, Table] = {
     "pages": Table("Pages", "Page", "Page views", "page", searchable=True),
     "entry-pages": Table("Entry pages", "Page", "Visits", "page", searchable=True),
     "exit-pages": Table("Exit pages", "Page", "Visits", "page", searchable=True),
+    "engagement": Table("Engagement", "Page", "Page views", "page", searchable=True),
     "referrers": Table(
         "Referrers", "Referrer", "Page views", "referrer", searchable=True
     ),
@@ -249,13 +250,19 @@ async def details_page(
         query.end,
     )
     search = query.q if meta.searchable else ""
+    breakdown = await stats_service.get_breakdown(
+        project, choice.period, filters, name, search, query.page
+    )
     return {
         "project": project,
         "filters": filters,
         "table": meta,
-        "breakdown": await stats_service.get_breakdown(
-            project, choice.period, filters, name, search, query.page
-        ),
+        "breakdown": breakdown,
+        "engagement": await stats_service.get_engagement(
+            project, choice.period, filters, [row["value"] for row in breakdown.rows]
+        )
+        if name == "engagement"
+        else {},
         "q": search,
         "page": query.page,
         **range_context(choice, now, query.start, query.end, filters, q=search),

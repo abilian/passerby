@@ -10,7 +10,7 @@ from uuid import uuid4
 
 import pytest
 from litestar.testing import AsyncTestClient
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from app.accounts.models import User
 from app.db import utcnow
@@ -1147,6 +1147,30 @@ async def test_a_table_in_full(litestar_app, db_session, owner, owner_cookies) -
     assert ">/about<" not in searched.text
     assert unknown.status_code == 404
     assert no_page.status_code == 400
+
+
+async def test_engagement(litestar_app, db_session, owner, owner_cookies) -> None:
+    project = make_project(db_session, owner, "*.example.com")
+    add_visit(db_session, project, "a.example.com", "/slow")
+    add_visit(db_session, project, "b.example.com", "/quiet")
+    db_session.execute(
+        update(Event).where(Event.path == "/slow").values(lcp_ms=4500, scroll=60)
+    )
+    db_session.commit()
+
+    async with AsyncTestClient(app=litestar_app, cookies=owner_cookies) as client:
+        report = await client.get(f"/projects/{project.id}/")
+        details = await client.get(f"/projects/{project.id}/details/engagement/")
+
+    tab = report.text.split('id="engagement"')[1]
+    for page in (tab, details.text):
+        slow = re.search(r"/slow</a>.*?</tr>", page, re.DOTALL)
+        quiet = re.search(r"/quiet</a>.*?</tr>", page, re.DOTALL)
+        assert slow
+        assert quiet
+        assert '<span class="ads-badge ads-tone-danger">4.5 s</span>' in slow.group(0)
+        assert ">60%<" in slow.group(0)
+        assert "ads-badge" not in quiet.group(0)  # nothing measured: dashes
 
 
 async def test_exit_pages(litestar_app, db_session, owner, owner_cookies) -> None:

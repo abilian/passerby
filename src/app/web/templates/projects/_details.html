@@ -28,7 +28,22 @@
 </div>
 
 <div class="ads-card">
-  {% if rows %}
+  {% if rows and engagement %}
+  <div class="ads-table-scroll">
+    <table class="ads-table ads-table--nowrap ads-table--vcenter">
+      <thead><tr><th>{{ table.column }}</th><th class="ads-end">{{ table.counts }}</th>{{ m.engagement_head() }}</tr></thead>
+      <tbody>
+        {% for row in rows %}
+        <tr>
+          <td class="ads-truncate" title="{{ row.value }}"><a href="../../{{ url_with(q=None, page=row.value) }}">{{ row.value }}</a></td>
+          <td class="ads-end"><strong>{{ num(row.count) }}</strong></td>
+          {{ m.engagement_cells(engagement[row.value]) }}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% elif rows %}
   <div class="ads-table-scroll">
     <table class="ads-table ads-table--nowrap ads-table--vcenter">
       <thead>

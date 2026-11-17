@@ -32,6 +32,7 @@ async def test_every_page_passes_the_document_checks(
         "/projects/search/?q=nowhere",
         f"{p}/",
         f"{p}/details/pages/",
+        f"{p}/details/engagement/",
         f"{p}/filtering/",
         f"{p}/settings/",
         f"{p}/settings/tracking/",

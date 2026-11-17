@@ -6,9 +6,10 @@ every figure, except the filtering report.
 
 from __future__ import annotations
 
-from collections import Counter
+from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from statistics import quantiles
 from typing import TYPE_CHECKING, Any, Literal
 from urllib.parse import parse_qs
 from zoneinfo import ZoneInfo
@@ -63,6 +64,8 @@ BreakdownTable = Literal[
     "browsers",
     "systems",
     "devices",
+    # The pages, with how their views went (get_engagement).
+    "engagement",
 ]
 SECONDS_PER_DAY = 86400.0
 ONLINE_WINDOW = timedelta(minutes=5)
@@ -78,6 +81,11 @@ SLOT_MINUTES = 15
 # table row, no filtered report, no goal, no comparison. No combination of
 # criteria then singles out a visitor, as the CNIL's exemption asks.
 MIN_VISITS = 10
+# A page's time counts up to this long: past it, the tab was left open.
+MAX_TIME_ON_PAGE = timedelta(minutes=30)
+# Google's thresholds for the Core Web Vitals (web.dev/articles/vitals), at
+# the 75th percentile: good up to the first, poor beyond the second.
+VITALS = {"lcp_ms": (2500, 4000), "inp_ms": (200, 500), "cls": (0.1, 0.25)}
 
 
 @dataclass(frozen=True)
@@ -142,6 +150,8 @@ class Report(Headline):
     currently_online: int = 0
     excluded: int = 0
     pages: Table = field(default_factory=list)
+    # How the views of `pages` went, by page.
+    engagement: dict[str, Engagement] = field(default_factory=dict)
     entry_pages: Table = field(default_factory=list)
     exit_pages: Table = field(default_factory=list)
     campaigns: Table = field(default_factory=list)
@@ -164,6 +174,30 @@ class Report(Headline):
     annotations: list[dict[str, Any]] = field(default_factory=list)
     chart: dict[str, Any] = field(default_factory=dict)
     chart_previous: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class Engagement:
+    """How a page's views went: the median time on the page (seconds) and
+    scroll depth (%), and the 75th percentile of each Core Web Vital and of
+    the load time (ms). None where no view measured it, or, in a
+    consent-exempt project, fewer than MIN_VISITS visits did."""
+
+    time: float | None = None
+    scroll: float | None = None
+    lcp_ms: float | None = None
+    inp_ms: float | None = None
+    cls: float | None = None
+    load_time: float | None = None
+
+    def tone(self, vital: str) -> Literal["success", "warning", "danger"]:
+        """A vital's tone by Google's thresholds (VITALS); call it on a
+        vital that has a value."""
+        good, poor = VITALS[vital]
+        value = getattr(self, vital)
+        if value <= good:
+            return "success"
+        return "warning" if value <= poor else "danger"
 
 
 @dataclass(frozen=True)
@@ -198,9 +232,12 @@ class Overview(Summary):
 # column, or visits per value of a visit's.
 EVENT_COLUMNS: dict[str, Any] = {
     "pages": Event.path,
+    "engagement": Event.path,
     "referrers": Event.referrer_host,
     "sites": Site.hostname,
 }
+# What a page view measures, besides its time (get_engagement).
+MEASURES = ("scroll", "lcp_ms", "inp_ms", "cls", "load_time")
 VISIT_COLUMNS: dict[str, Any] = {
     # The visit's first and last page views: with a page filter, where the
     # visits that saw that page began, and ended.
@@ -258,6 +295,7 @@ class AsyncStatsService:
         async def top(table: BreakdownTable) -> list[dict[str, Any]]:
             return await self._top(self._counts(table, project, period, filters))
 
+        pages = await top("pages")
         counts = await self._campaign_counts(project, period, filters)
         # Every country, for the map; the table shows the first ones.
         countries: Table = [
@@ -273,7 +311,10 @@ class AsyncStatsService:
             compare=previous,
             currently_online=online,
             excluded=excluded,
-            pages=await top("pages"),
+            pages=pages,
+            engagement=await self.get_engagement(
+                project, period, filters, [row["value"] for row in pages]
+            ),
             entry_pages=await top("entry-pages"),
             exit_pages=await top("exit-pages"),
             campaigns=[
@@ -794,6 +835,64 @@ class AsyncStatsService:
         for row in rows:
             row["previous"] = self._shown(project, previous.get(row["value"], 0))
         return Breakdown(rows, total, more)
+
+    async def get_engagement(
+        self, project: Project, period: Period, filters: Filters, pages: list[str]
+    ) -> dict[str, Engagement]:
+        """How the period's views of each of `pages` went (Engagement). A
+        view's time is from its page view to its last heartbeat, if it had
+        one, up to MAX_TIME_ON_PAGE.
+
+        ponytail: every view of the pages read, and the percentiles taken in
+        Python (SQLite has none); ADR 001's rollups would keep a histogram
+        per page for a busy site.
+        """
+        rows = await self.session.execute(
+            self._events(
+                select(
+                    Event.path,
+                    Event.visit_id,
+                    Event.occurred_at,
+                    Event.last_seen_at,
+                    Event.scroll,
+                    Event.lcp_ms,
+                    Event.inp_ms,
+                    Event.cls,
+                    Event.load_time,
+                ),
+                period,
+                project,
+                filters,
+            ).where(Event.path.in_(pages))
+        )
+        # For each page and measure, the views' values, with their visits.
+        measured: defaultdict[str, defaultdict[str, list[tuple[UUID, float]]]] = (
+            defaultdict(lambda: defaultdict(list))
+        )
+        for path, visit, start, end, *values in rows.tuples():
+            seconds = (min(end - start, MAX_TIME_ON_PAGE)).total_seconds()
+            named = zip(("time", *MEASURES), (seconds or None, *values), strict=True)
+            for name, value in named:
+                if value is not None:
+                    measured[path][name].append((visit, value))
+
+        def figure(values: list[tuple[UUID, float]], quartile: int) -> float | None:
+            visits = len({visit for visit, _ in values})
+            if not visits or (project.consent_exempt and visits < MIN_VISITS):
+                return None
+            # The inclusive method keeps to the values seen, even for one.
+            return quantiles([v for _, v in values], method="inclusive")[quartile]
+
+        median, p75 = 1, 2
+        return {
+            path: Engagement(
+                time=figure(by_name["time"], median),
+                scroll=figure(by_name["scroll"], median),
+                **{name: figure(by_name[name], p75) for name in MEASURES[1:]},
+            )
+            for path in pages
+            for by_name in [measured[path]]
+        }
 
     def _counts(
         self,

@@ -304,6 +304,33 @@
   {{ card("Operating systems", stats.operating_systems, "os", details="systems") }}
   {{ card("Devices", stats.device_types, "device", details="devices") }}
 </div>
+
+{# How the top pages' views went: time, scroll, and speed. #}
+<div class="ads-card" id="engagement">
+  <div class="ads-card__head"><div>
+    <h2 class="ads-card__title">Engagement and speed</h2>
+    <p class="ads-card__subtitle">Median time and scroll per view; the speed most views beat (75th percentile), coloured by Google's thresholds.</p>
+  </div></div>
+  {% if stats.pages %}
+  <div class="ads-table-scroll">
+    <table class="ads-table ads-table--nowrap ads-table--vcenter">
+      <thead><tr><th>Page</th><th class="ads-end">Page views</th>{{ m.engagement_head() }}</tr></thead>
+      <tbody>
+        {% for row in stats.pages %}
+        <tr>
+          <td class="ads-truncate" title="{{ row.value }}"><a href="{{ url_with(page=row.value) }}">{{ row.value }}</a></td>
+          <td class="ads-end">{{ num(row.count) }}</td>
+          {{ m.engagement_cells(stats.engagement[row.value]) }}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {{ all_rows(stats.pages, "engagement", "Pages") }}
+  {% else %}
+  <div class="ads-card__body"><p class="ads-muted">Nothing in this period.</p></div>
+  {% endif %}
+</div>
 {% endif %}
 
 <p class="ads-muted">{{ icon("info-circle") }} {{ num(stats.excluded) }} visit{{ "s" if stats.excluded != 1 }} from bots, hosting networks and spam {{ "are" if stats.excluded != 1 else "is" }} left out of these figures. {% if not read_only %}<a href="/projects/{{ project.id }}/filtering/{{ url_with(**dict.fromkeys(active)) }}">See the excluded traffic</a>.{% endif %}</p>
