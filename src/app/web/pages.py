@@ -46,6 +46,10 @@ Metric = Literal["visits", "pageviews"]
 PagesTab = Literal["all", "entry", "exit"]
 # Where visits came from: referring sites, or campaigns.
 SourcesTab = Literal["referrers", "campaigns"]
+# Browsers and systems by name, or with their versions.
+VersionsTab = Literal["names", "versions"]
+# Which other UTM parameter the campaign parameters' card lists.
+UtmTab = Literal["mediums", "terms", "contents"]
 
 
 @dataclass(frozen=True)
@@ -62,6 +66,9 @@ class ReportQuery:
     add: str = ""
     value: str = ""
     compare: Compare = "previous"
+    browsers: VersionsTab = "names"
+    systems: VersionsTab = "names"
+    utm: UtmTab = "mediums"
 
 
 def read_report_query(
@@ -76,6 +83,9 @@ def read_report_query(
     value: FromQuery[str] = "",
     compare: FromQuery[str] = "",
     remembered_compare: RememberedCompare = "",
+    browsers: FromQuery[VersionsTab] = "names",
+    systems: FromQuery[VersionsTab] = "names",
+    utm: FromQuery[UtmTab] = "mediums",
 ) -> ReportQuery:
     """The report's query string, read by Litestar (a dependency: see
     REPORT_QUERY)."""
@@ -89,6 +99,9 @@ def read_report_query(
         add,
         value,
         chosen_compare(compare, remembered_compare),
+        browsers,
+        systems,
+        utm,
     )
 
 
@@ -127,6 +140,9 @@ async def report_page(
             ("pages", query.pages, "all"),
             ("sources", query.sources, "referrers"),
             ("compare", query.compare, "previous"),
+            ("browsers", query.browsers, "names"),
+            ("systems", query.systems, "names"),
+            ("utm", query.utm, "mediums"),
         )
         if chosen != default
     }
@@ -176,6 +192,12 @@ async def report_page(
         "metric": query.metric,
         "pages": query.pages,
         "sources": query.sources,
+        # the other tabbed cards' choices
+        "tabs": {
+            "browsers": query.browsers,
+            "systems": query.systems,
+            "utm": query.utm,
+        },
         **compare_context(query.compare),
         # choices other than the defaults, which the page's links carry
         **range_context(choice, now, query.start, query.end, filters, **kept),
@@ -214,6 +236,17 @@ TABLES: dict[BreakdownTable, Table] = {
     "browsers": Table("Browsers", "Browser", "Visits", "browser"),
     "systems": Table("Operating systems", "Operating system", "Visits", "os"),
     "devices": Table("Devices", "Device", "Visits", "device"),
+    "browser-versions": Table(
+        "Browser versions", "Browser", "Visits", "browser_version", searchable=True
+    ),
+    "system-versions": Table(
+        "System versions", "Operating system", "Visits", "os_version", searchable=True
+    ),
+    "screens": Table("Screen sizes", "Screen size", "Visits", "screen"),
+    "languages": Table("Languages", "Language", "Visits", "language"),
+    "mediums": Table("Campaign mediums", "Medium", "Visits", searchable=True),
+    "terms": Table("Campaign terms", "Term", "Visits", searchable=True),
+    "contents": Table("Campaign contents", "Content", "Visits", searchable=True),
 }
 
 

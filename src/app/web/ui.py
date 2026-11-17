@@ -433,6 +433,46 @@ def country_name(code: str) -> str:
     return getattr(country, "common_name", None) or country.name
 
 
+def language_name(code: str) -> str:
+    """A language's name from its ISO 639 code ("French" for fr), or the
+    code itself if it isn't one."""
+    found = None
+    if code:
+        found = pycountry.languages.get(
+            **{"alpha_2" if len(code) == 2 else "alpha_3": code.lower()}
+        )
+    return found.name if found else code
+
+
+# What a filter is called, by its query parameter (reporting.filters).
+FILTER_LABELS = {
+    "site": "Site",
+    "page": "Page",
+    "referrer": "Referrer",
+    "country": "Country",
+    "device": "Device",
+    "browser": "Browser",
+    "browser_version": "Browser version",
+    "os": "Operating system",
+    "os_version": "System version",
+    "screen": "Screen size",
+    "language": "Language",
+    "event": "Event",
+}
+
+
+def value_label(key: str, value: str) -> str:
+    """A filter's value as the pages show it: a country's flag and name, a
+    language's name, a screen size capitalised; others as they are."""
+    if key == "country":
+        return f"{flag(value)} {country_name(value)}".strip()
+    if key == "language":
+        return language_name(value)
+    if key == "screen":
+        return value.capitalize()
+    return value
+
+
 def asset(path: str) -> str:
     """A static file's URL with a fingerprint of its content: when the file
     changes, so does its URL, and browsers fetch it at once rather than
@@ -484,6 +524,8 @@ GLOBALS = {
     "flag": flag,
     "tones": TONES,
     "country_name": country_name,
+    "filter_labels": FILTER_LABELS,
+    "value_label": value_label,
     "when": when,
     "chart_ticks": chart_ticks,
     "reasons": REASONS,

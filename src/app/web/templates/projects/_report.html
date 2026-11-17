@@ -4,8 +4,6 @@
     they keep to the page they're on, and what only the owner may see is left out. -#}
 {% set read_only = read_only | default(false) %}
 {% set prev = stats.compare %}
-{% set filter_names = {"site": "Site", "page": "Page", "referrer": "Referrer", "country": "Country",
-                       "device": "Device", "browser": "Browser", "os": "Operating system", "event": "Event"} %}
 {% set active = filters.active() %}
 {% if not project.is_active and not read_only %}
 <div class="ads-alert ads-tone-warning" role="status"><div class="ads-alert__desc">
@@ -17,7 +15,7 @@
   {% if active %}
   <span class="ads-muted">Filtered by</span>
   {% for name, value in active.items() %}
-  <span class="ads-chip">{{ filter_names[name] }} is <strong>{{ (flag(value) ~ " " ~ country_name(value)) if name == "country" else value }}</strong> <a class="ads-chip__x" href="{{ url_with(**{name: None}) }}" aria-label="Remove this filter">{{ icon("x") }}</a></span>
+  <span class="ads-chip">{{ filter_labels[name] }} is <strong>{{ value_label(name, value) }}</strong> <a class="ads-chip__x" href="{{ url_with(**{name: None}) }}" aria-label="Remove this filter">{{ icon("x") }}</a></span>
   {% endfor %}
   {% if active | length > 1 %}<a class="ads-btn ads-btn--ghost ads-btn--sm" href="{{ url_with(**dict.fromkeys(active)) }}">Clear</a>{% endif %}
   {% else %}
@@ -35,7 +33,7 @@
         <div class="ads-field">
           <label class="ads-label" for="add">Filter by</label>
           <select class="ads-select" id="add" name="add">
-            {% for name, label in filter_names.items() if name not in active %}<option value="{{ name }}">{{ label }}</option>{% endfor %}
+            {% for name, label in filter_labels.items() if name not in active %}<option value="{{ name }}">{{ label }}</option>{% endfor %}
           </select>
         </div>
         <div class="ads-field">
@@ -117,11 +115,32 @@
   {% endif %}
 </div>
 
-{% macro card(title, rows, key="", empty="Unknown", countries=false, details="") %}
+{% macro card(title, rows, key="", empty="Unknown", details="") %}
 <div class="ads-card">
   <div class="ads-card__head"><h2 class="ads-card__title">{{ title }}</h2></div>
-  <div class="ads-card__body">{{ m.breakdown(rows, key, empty, countries) }}</div>
+  <div class="ads-card__body">{{ m.breakdown(rows, key, empty) }}</div>
   {{ all_rows(rows, details, title) }}
+</div>
+{% endmacro %}
+
+{# A card of several tables, one per tab. `param` names the choice in the address
+   (?browsers=versions; the first tab's is none), `chosen` the current one; each tab is
+   (value, title, rows, filter key, table in full). #}
+{% macro tabbed_card(param, chosen, label, tabs) %}
+<div class="ads-card">
+  <div class="ads-card__head">
+    <nav class="ads-tabs" aria-label="{{ label }}" data-aa-tabs="{{ param }}">
+      {% for value, title, rows, key, details in tabs %}
+      <a class="ads-tab" href="{{ url_with(**{param: None if loop.first else value}) }}" data-aa-tab="tab-{{ param }}-{{ value }}" aria-controls="tab-{{ param }}-{{ value }}"{{ ' aria-current="true"' | safe if chosen == value }}>{{ title }}</a>
+      {% endfor %}
+    </nav>
+  </div>
+  {% for value, title, rows, key, details in tabs %}
+  <div id="tab-{{ param }}-{{ value }}"{{ " hidden" if chosen != value }}>
+    <div class="ads-card__body">{{ m.breakdown(rows, key) }}</div>
+    {{ all_rows(rows, details, title) }}
+  </div>
+  {% endfor %}
 </div>
 {% endmacro %}
 
@@ -296,13 +315,29 @@
     <div class="ads-card__head"><h2 class="ads-card__title">Countries</h2></div>
     <div class="ads-card__body">
       {{ world_map(stats.country_visits) }}
-      {{ m.breakdown(stats.countries, "country", countries=true) }}
+      {{ m.breakdown(stats.countries, "country") }}
     </div>
     {{ all_rows(stats.countries, "countries", "Countries") }}
   </div>
-  {{ card("Browsers", stats.browsers, "browser", details="browsers") }}
-  {{ card("Operating systems", stats.operating_systems, "os", details="systems") }}
+  {{ tabbed_card("browsers", tabs.browsers, "Browsers", [
+    ("names", "Browsers", stats.browsers, "browser", "browsers"),
+    ("versions", "Browser versions", stats.browser_versions, "browser_version", "browser-versions"),
+  ]) }}
+  {{ tabbed_card("systems", tabs.systems, "Operating systems", [
+    ("names", "Operating systems", stats.operating_systems, "os", "systems"),
+    ("versions", "System versions", stats.system_versions, "os_version", "system-versions"),
+  ]) }}
   {{ card("Devices", stats.device_types, "device", details="devices") }}
+  {{ card("Screen sizes", stats.screens, "screen", details="screens") }}
+  {{ card("Languages", stats.languages, "language", details="languages") }}
+  {# The campaigns' other UTM parameters; none in consent-exempt mode. #}
+  {% if stats.campaigns %}
+  {{ tabbed_card("utm", tabs.utm, "Campaign parameters", [
+    ("mediums", "Mediums", stats.utm.mediums, "", "mediums"),
+    ("terms", "Terms", stats.utm.terms, "", "terms"),
+    ("contents", "Contents", stats.utm.contents, "", "contents"),
+  ]) }}
+  {% endif %}
 </div>
 
 {# How the top pages' views went: time, scroll, and speed. #}

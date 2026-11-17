@@ -3,12 +3,12 @@
 {# A breakdown: each row's share as a pale bar behind its label. Rows are the stats
    service's {value, count}; with `key`, a row's label adds it as a filter. `empty` names
    a row without a value (an unknown country). #}
-{% macro breakdown(rows, key="", empty="Unknown", countries=false) %}
+{% macro breakdown(rows, key="", empty="Unknown") %}
 {% if rows %}
 {% set top = rows | map(attribute="count") | max %}
 <ul class="aa-bars ads-tone-info">
   {% for row in rows %}
-  {% set label = (flag(row.value) ~ " " ~ country_name(row.value)) if countries and row.value else (row.value or empty) %}
+  {% set label = value_label(key, row.value) if row.value else empty %}
   <li class="ads-share" style="--share: {{ (row.count * 100 / top) | round(1) }}%">
     <span class="ads-truncate" title="{{ row.value or empty }}">
       {%- if key and row.value %}<a href="{{ url_with(**{key: row.value}) }}">{{ label }}</a>{% else %}{{ label }}{% endif -%}

@@ -1224,6 +1224,34 @@ async def test_not_found(litestar_app, db_session, owner, owner_cookies) -> None
     assert f'href="/projects/{project.id}/#not-found">Look<' in attention.text
 
 
+async def test_screens_languages_and_versions(
+    litestar_app, db_session, owner, owner_cookies
+) -> None:
+    project = make_project(db_session, owner, "example.com")
+    add_visit(db_session, project, "example.com", "/")
+    db_session.execute(
+        update(Visit).values(
+            browser="Firefox", browser_version="131", screen="phone", language="fr"
+        )
+    )
+    db_session.commit()
+    p = f"/projects/{project.id}"
+
+    async with AsyncTestClient(app=litestar_app, cookies=owner_cookies) as client:
+        report = await client.get(f"{p}/?browsers=versions")
+        french = await client.get(f"{p}/?language=fr")
+        languages = await client.get(f"{p}/details/languages/")
+        versions = await client.get(f"{p}/details/browser-versions/")
+
+    assert 'aria-current="true">Browser versions<' in report.text
+    assert '<div id="tab-browsers-names" hidden>' in report.text
+    assert 'language=fr">French</a>' in report.text
+    assert 'screen=phone">Phone</a>' in report.text
+    assert "Language is <strong>French</strong>" in french.text
+    assert ">French</a>" in languages.text
+    assert ">Firefox 131</a>" in versions.text
+
+
 async def test_exit_pages(litestar_app, db_session, owner, owner_cookies) -> None:
     project = make_project(db_session, owner, "example.com")
     add_visit(db_session, project, "example.com", "/thanks")

@@ -23,7 +23,7 @@ from app.reporting.stats import (
     SiteShare,
     Summary,
 )
-from app.tracking.models import Event
+from app.tracking.models import Event, Visit
 from app.web.repositories import NEWEST_VISITS_FIRST, AsyncVisitRepository
 from tests.b_integration.conftest import NOW
 
@@ -809,3 +809,73 @@ async def test_a_year_earlier_overlapping_a_long_range(world, stats) -> None:
     assert report.visits == 1
     assert report.compare is not None
     assert report.compare.visits == 1
+
+
+async def test_versions_screens_and_languages(world, stats, db_session) -> None:
+    """Tables of what the tracker sends from 0.5 on, which filter the
+    report; earlier visits, which have none, are left out."""
+    project = await world.project()
+    site = await world.site(project, "a.example.com")
+    day = NOW - timedelta(days=1)
+    recorded = [await world.visit(site, day, "/") for _ in range(3)]
+    await world.visit(site, day, "/old")  # before 0.5: nothing recorded
+    facts = [("131", "fr", "phone"), ("131", "fr", "desktop"), ("128", "de", "phone")]
+    for visit, (version, language, screen) in zip(recorded, facts, strict=True):
+        await db_session.execute(
+            update(Visit)
+            .where(Visit.id == visit.id)
+            .values(
+                browser_version=version,
+                os_version="6",
+                screen=screen,
+                language=language,
+            )
+        )
+
+    report = await stats.get_stats(project, WEEK)
+    newest = await stats.get_stats(
+        project, WEEK, filters=Filters(browser_version="Firefox 131")
+    )
+    phones = await stats.get_breakdown(
+        project, WEEK, Filters(screen="phone"), "languages"
+    )
+
+    assert report.browser_versions == [
+        {"value": "Firefox 131", "count": 2},
+        {"value": "Firefox 128", "count": 1},
+    ]
+    assert report.system_versions == [{"value": "Linux 6", "count": 3}]
+    assert report.screens == [
+        {"value": "phone", "count": 2},
+        {"value": "desktop", "count": 1},
+    ]
+    assert report.languages == [
+        {"value": "fr", "count": 2},
+        {"value": "de", "count": 1},
+    ]
+    assert newest.visits == 2
+    assert [row["value"] for row in phones.rows] == ["de", "fr"]
+
+
+async def test_campaign_parameters(world, stats) -> None:
+    project = await world.project()
+    site = await world.site(project, "a.example.com")
+    day = NOW - timedelta(days=1)
+    for medium in ("email", "email", "social"):
+        await world.visit(
+            site, day, "/", query=f"utm_source=news&utm_medium={medium}&utm_term=x"
+        )
+
+    report = await stats.get_stats(project, WEEK)
+    contents = await stats.get_breakdown(project, WEEK, Filters(), "mediums")
+
+    assert report.campaigns == [{"value": "news", "count": 3}]
+    assert report.utm == {
+        "mediums": [{"value": "email", "count": 2}, {"value": "social", "count": 1}],
+        "terms": [{"value": "x", "count": 3}],
+        "contents": [],
+    }
+    assert [(r["value"], r["count"]) for r in contents.rows] == [
+        ("email", 2),
+        ("social", 1),
+    ]

@@ -1,5 +1,6 @@
 """What a report is narrowed to: a site, a page, a referrer, a country, a
-device, a browser, a system or an event."""
+device, a browser or its version, a system or its version, a screen size,
+a language, or an event."""
 
 from __future__ import annotations
 
@@ -24,9 +25,9 @@ class Filters:
 
     Page-level filters (site, page, referrer) keep the matching page views,
     and the visits that include one. A page ending with `*` is a prefix:
-    /docs/* keeps the page views under /docs/. Visitor-level filters (country,
-    device, browser, os, and event: the visits that sent that custom event)
-    keep the matching visits and their page views.
+    /docs/* keeps the page views under /docs/. Visitor-level filters (those of
+    VISIT_FILTERS, and event: the visits that sent that custom event) keep
+    the matching visits and their page views.
     """
 
     site: str = ""
@@ -35,7 +36,11 @@ class Filters:
     country: str = ""
     device: str = ""
     browser: str = ""
+    browser_version: str = ""  # "Firefox 131"
     os: str = ""
+    os_version: str = ""  # "Android 14"
+    screen: str = ""  # a class: phone, tablet, laptop, desktop
+    language: str = ""  # "fr"
     event: str = ""
 
     @classmethod
@@ -58,15 +63,9 @@ class Filters:
         return conditions
 
     def visit_conditions(self) -> list[Any]:
-        columns = {
-            "country": Visit.country,
-            "device": Visit.device_type,
-            "browser": Visit.browser,
-            "os": Visit.os,
-        }
         conditions: list[ColumnElement[bool]] = [
             column == value
-            for name, column in columns.items()
+            for name, column in VISIT_FILTERS.items()
             if (value := getattr(self, name))
         ]
         if self.event:
@@ -79,6 +78,22 @@ class Filters:
                 )
             )
         return conditions
+
+
+# A browser, or a system, and its major version: "Firefox 131".
+BROWSER_VERSION = Visit.browser + " " + Visit.browser_version
+OS_VERSION = Visit.os + " " + Visit.os_version
+# The visitor-level filters, and the visit column each matches.
+VISIT_FILTERS: dict[str, Any] = {
+    "country": Visit.country,
+    "device": Visit.device_type,
+    "browser": Visit.browser,
+    "browser_version": BROWSER_VERSION,
+    "os": Visit.os,
+    "os_version": OS_VERSION,
+    "screen": Visit.screen,
+    "language": Visit.language,
+}
 
 
 def page_matches(page: str) -> ColumnElement[bool]:

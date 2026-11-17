@@ -4,14 +4,12 @@
     goes back to the report, filtered by it: links stay relative, so they keep to the
     page they're on. -#}
 {% set rows = breakdown.rows %}
-{% set filter_names = {"site": "Site", "page": "Page", "referrer": "Referrer", "country": "Country",
-                       "device": "Device", "browser": "Browser", "os": "Operating system", "event": "Event"} %}
 {% set active = filters.active() %}
 <div class="ads-cluster ads-gap-sm">
   {% if active %}
   <span class="ads-muted">Filtered by</span>
   {% for name, value in active.items() %}
-  <span class="ads-chip">{{ filter_names[name] }} is <strong>{{ (flag(value) ~ " " ~ country_name(value)) if name == "country" else value }}</strong> <a class="ads-chip__x" href="{{ url_with(**{name: None}) }}" aria-label="Remove this filter">{{ icon("x") }}</a></span>
+  <span class="ads-chip">{{ filter_labels[name] }} is <strong>{{ value_label(name, value) }}</strong> <a class="ads-chip__x" href="{{ url_with(**{name: None}) }}" aria-label="Remove this filter">{{ icon("x") }}</a></span>
   {% endfor %}
   {% else %}
   <span class="ads-muted">{{ range.label }}{{ (", compared with " ~ compared_with) if compare != "none" }}.{% if table.key %} Click a row to filter the report by it.{% endif %}</span>
@@ -59,7 +57,7 @@
       </thead>
       <tbody>
         {% for row in rows %}
-        {% set label = (flag(row.value) ~ " " ~ country_name(row.value)) if table.key == "country" and row.value else (row.value or "Unknown") %}
+        {% set label = value_label(table.key, row.value) if row.value else "Unknown" %}
         <tr>
           <td class="ads-truncate" title="{{ row.value or 'Unknown' }}">
             {%- if table.key and row.value %}<a href="../../{{ url_with(q=None, **{table.key: row.value}) }}">{{ label }}</a>{% else %}{{ label }}{% endif -%}

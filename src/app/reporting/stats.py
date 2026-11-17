@@ -29,7 +29,13 @@ from sqlalchemy import (
 )
 
 from app.projects.models import Site
-from app.reporting.filters import NO_FILTERS, Filters, page_matches
+from app.reporting.filters import (
+    BROWSER_VERSION,
+    NO_FILTERS,
+    OS_VERSION,
+    Filters,
+    page_matches,
+)
 from app.reporting.models import Annotation, Goal, GoalKind
 from app.reporting.periods import (
     Compare,
@@ -42,7 +48,7 @@ from app.reporting.periods import (
 from app.tracking.models import Event, EventType, Visit
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Callable, Sequence
     from uuid import UUID
 
     from sqlalchemy.ext.asyncio import AsyncSession
@@ -62,11 +68,19 @@ BreakdownTable = Literal[
     "exit-pages",
     "referrers",
     "campaigns",
+    # The UTM parameters campaigns leave out (CAMPAIGN_TABLES).
+    "mediums",
+    "terms",
+    "contents",
     "sites",
     "countries",
     "browsers",
     "systems",
     "devices",
+    "browser-versions",
+    "system-versions",
+    "screens",
+    "languages",
     # The pages, with how their views went (get_engagement).
     "engagement",
 ]
@@ -169,6 +183,12 @@ class Report(Headline):
     browsers: Table = field(default_factory=list)
     operating_systems: Table = field(default_factory=list)
     device_types: Table = field(default_factory=list)
+    browser_versions: Table = field(default_factory=list)
+    system_versions: Table = field(default_factory=list)
+    screens: Table = field(default_factory=list)
+    languages: Table = field(default_factory=list)
+    # The campaigns' other UTM parameters, by name (CAMPAIGN_TABLES).
+    utm: dict[str, Table] = field(default_factory=dict)
     events: Table = field(default_factory=list)
     # One {"goal", "visits", "previous", "rate", "previous_rate"} per goal.
     goals: list[dict[str, Any]] = field(default_factory=list)
@@ -267,6 +287,18 @@ VISIT_COLUMNS: dict[str, Any] = {
     "browsers": Visit.browser,
     "systems": Visit.os,
     "devices": Visit.device_type,
+    "browser-versions": BROWSER_VERSION,
+    "system-versions": OS_VERSION,
+    "screens": Visit.screen,
+    "languages": Visit.language,
+}
+# The visit tables of what the tracker sent from 0.5 on: earlier visits,
+# which have none, are left out rather than shown as "Unknown".
+RECORDED: dict[str, Any] = {
+    "browser-versions": Visit.browser_version != "",
+    "system-versions": Visit.os_version != "",
+    "screens": Visit.screen != "",
+    "languages": Visit.language != "",
 }
 
 
@@ -318,7 +350,12 @@ class AsyncStatsService:
             return await self._top(self._counts(table, project, period, filters))
 
         pages = await top("pages")
-        counts = await self._campaign_counts(project, period, filters)
+        utm = {
+            table: _most_frequent(counts)[:RESULTS_LIMIT]
+            for table, counts in (
+                await self._campaign_counts(project, period, filters)
+            ).items()
+        }
         # Every country, for the map; the table shows the first ones.
         countries: Table = [
             dict(row._mapping)
@@ -341,9 +378,13 @@ class AsyncStatsService:
             entry_pages=await top("entry-pages"),
             exit_pages=await top("exit-pages"),
             campaigns=[
-                {"value": name, "count": count}
-                for name, count in _most_frequent(counts)[:RESULTS_LIMIT]
+                {"value": name, "count": count} for name, count in utm["campaigns"]
             ],
+            utm={
+                table: [{"value": name, "count": count} for name, count in rows]
+                for table, rows in utm.items()
+                if table != "campaigns"
+            },
             referrers=await top("referrers"),
             referrer_urls=await self._top(
                 self._event_counts(Event.referrer, project, period, filters)
@@ -356,6 +397,10 @@ class AsyncStatsService:
             browsers=await top("browsers"),
             operating_systems=await top("systems"),
             device_types=await top("devices"),
+            browser_versions=await top("browser-versions"),
+            system_versions=await top("system-versions"),
+            screens=await top("screens"),
+            languages=await top("languages"),
             events=await self._custom_events(project, period, filters),
             goals=await self._goals(
                 project, period, before, filters, current, previous
@@ -827,10 +872,10 @@ class AsyncStatsService:
         total of all its rows."""
         skipped = (page - 1) * BREAKDOWN_PAGE
         compared = period.compared(compare)
-        if table == "campaigns":  # named in Python, from the query strings
-            counts = await self._campaign_counts(project, period, filters)
+        if table in CAMPAIGN_TABLES:  # named in Python, from the query strings
+            counts = (await self._campaign_counts(project, period, filters))[table]
             before = (
-                await self._campaign_counts(project, compared, filters)
+                (await self._campaign_counts(project, compared, filters))[table]
                 if compared
                 else None
             )
@@ -1049,6 +1094,8 @@ class AsyncStatsService:
             visits = func.count(distinct(Event.visit_id))
         elif table in VISIT_COLUMNS:
             stmt = self._visit_counts(VISIT_COLUMNS[table], project, period, filters)
+            if table in RECORDED:
+                stmt = stmt.where(RECORDED[table])
             visits = func.count(Visit.id)
         else:
             raise ValueError(table)
@@ -1085,12 +1132,15 @@ class AsyncStatsService:
 
     async def _campaign_counts(
         self, project: Project, period: Period, filters: Filters
-    ) -> Counter[str]:
-        """Visits by the campaign their first page's UTM parameters name:
-        the campaign, with its source; or the source alone. None in a
-        consent-exempt project, which keeps no campaign parameters."""
+    ) -> dict[str, Counter[str]]:
+        """For each of CAMPAIGN_TABLES, the visits by what their first
+        page's UTM parameters name. None in a consent-exempt project, which
+        keeps no campaign parameters."""
+        counts: dict[str, Counter[str]] = {
+            table: Counter() for table in CAMPAIGN_TABLES
+        }
         if project.consent_exempt:
-            return Counter()
+            return counts
         rows = await self.session.execute(
             self._visits(
                 select(Visit.entry_query, func.count(Visit.id)),
@@ -1101,10 +1151,10 @@ class AsyncStatsService:
             .where(Visit.entry_query.contains("utm_"))
             .group_by(Visit.entry_query)
         )
-        counts: Counter[str] = Counter()
         for query, count in rows.tuples():
-            if name := campaign_name(query):
-                counts[name] += count
+            for table, named in CAMPAIGN_TABLES.items():
+                if name := named(query):
+                    counts[table][name] += count
         return counts
 
     def _custom_events_of_visits(
@@ -1322,6 +1372,25 @@ def campaign_name(query: str) -> str:
     if campaign and source:
         return f"{campaign} ({source})"
     return campaign or source
+
+
+def utm_parameter(name: str) -> Callable[[str], str]:
+    """What names a visit by one UTM parameter (utm_medium…), from its
+    first page's query string."""
+
+    def named(query: str) -> str:
+        return parse_qs(query).get(name, [""])[0].strip()
+
+    return named
+
+
+# The tables named from the UTM parameters, and how each names a visit.
+CAMPAIGN_TABLES: dict[str, Callable[[str], str]] = {
+    "campaigns": campaign_name,
+    "mediums": utm_parameter("utm_medium"),
+    "terms": utm_parameter("utm_term"),
+    "contents": utm_parameter("utm_content"),
+}
 
 
 def goal_reached(goal: Goal) -> Any:

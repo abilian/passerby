@@ -25,6 +25,7 @@ from app.web.ui import (
     num,
     points_change,
     spark,
+    value_label,
     when,
 )
 
@@ -246,3 +247,18 @@ def test_month_ticks() -> None:
     assert chart_ticks(months[:-1], "month", live=True) == [
         "Jan 2025", "Aug 2025", "Apr 2026", "This month (so far)",
     ]  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("key", "value", "label"),
+    [
+        ("country", "FR", "🇫🇷 France"),
+        ("language", "fr", "French"),
+        ("language", "fil", "Filipino"),
+        ("language", "zz", "zz"),
+        ("screen", "phone", "Phone"),
+        ("browser_version", "Firefox 131", "Firefox 131"),
+    ],
+)
+def test_value_label(key: str, value: str, label: str) -> None:
+    assert value_label(key, value) == label
