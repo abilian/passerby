@@ -339,3 +339,7 @@
 /* A small button's icon at the small line's size: at its own 24px it makes
    the button taller than one without an icon (ADS request 32). */
 .ads-btn--sm > .ads-icon { width: var(--ads-line-sm); height: var(--ads-line-sm); }
+
+/* The theme toggle shows where it leads: a moon in light mode, a sun in dark. */
+[data-theme="dark"] .aa-for-light,
+:root:not([data-theme="dark"]) .aa-for-dark { display: none; }

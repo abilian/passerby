@@ -26,7 +26,7 @@
   {# Without JavaScript: the form sends ?add=…&value=…, and the server turns it
      into the filter. #}
   <details class="ads-dropdown ads-push">
-    <summary class="ads-btn ads-btn--sm">{{ icon("filter") }} Add filter</summary>
+    <summary class="ads-btn ads-btn--sm">{{ icon("plus") }} Add filter</summary>
     <div class="ads-menu">
       <form class="ads-stack ads-gap-sm" method="get">
         {% for name, value in kept_params.items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
@@ -306,4 +306,4 @@
 </div>
 {% endif %}
 
-<p class="ads-muted">{{ icon("info-circle") }} {{ num(stats.excluded) }} visit{{ "s" if stats.excluded != 1 }} from bots, hosting networks and spam {{ "are" if stats.excluded != 1 else "is" }} left out of these figures. {% if not read_only %}<a href="/projects/{{ project.id }}/filtering/{{ url_with(**dict.fromkeys(active)) }}">See what was filtered</a>.{% endif %}</p>
+<p class="ads-muted">{{ icon("info-circle") }} {{ num(stats.excluded) }} visit{{ "s" if stats.excluded != 1 }} from bots, hosting networks and spam {{ "are" if stats.excluded != 1 else "is" }} left out of these figures. {% if not read_only %}<a href="/projects/{{ project.id }}/filtering/{{ url_with(**dict.fromkeys(active)) }}">See the excluded traffic</a>.{% endif %}</p>

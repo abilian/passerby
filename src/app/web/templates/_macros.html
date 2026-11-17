@@ -50,6 +50,15 @@
 </details>
 {% endmacro %}
 
+{#- The row under a page's title, where the period is chosen: the same place
+    whatever the title's length. What the caller gives goes at its end. -#}
+{% macro period_bar() %}
+<div class="ads-spread">
+  <div class="ads-cluster ads-gap-sm">{{ range_picker() }}</div>
+  {% if caller %}<div class="ads-cluster ads-gap-sm">{{ caller() }}</div>{% endif %}
+</div>
+{% endmacro %}
+
 {#- A project's icon: its site's favicon (or an uploaded image), served by us; its
     initial when it has none. -#}
 {% macro project_icon(project) %}

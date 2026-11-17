@@ -205,10 +205,14 @@ def test_the_menu_lists_the_pages_of_ones_own_project() -> None:
     assert pages(f"/projects/{lab.id}/settings/alerts/") == [
         "Report",
         "Visits",
-        "Filtering",
+        "Excluded traffic",
         "Settings",
     ]
-    assert pages(f"/projects/{exempt.id}/") == ["Report", "Filtering", "Settings"]
+    assert pages(f"/projects/{exempt.id}/") == [
+        "Report",
+        "Excluded traffic",
+        "Settings",
+    ]
     assert menu.nav(f"/projects/{uuid4()}/")[1]["section"] == "Projects"  # not theirs
 
 

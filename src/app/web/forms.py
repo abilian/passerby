@@ -4,13 +4,14 @@ their fields, the limit on password attempts, and the range picker."""
 from __future__ import annotations
 
 from datetime import datetime, timedelta
-from typing import Annotated, Any
-from urllib.parse import urlencode, urlsplit
+from typing import TYPE_CHECKING, Annotated, Any
+from urllib.parse import parse_qs, urlencode, urlsplit
 
 import pycountry
+from litestar.datastructures import MutableScopeHeaders
 from litestar.enums import RequestEncodingType
 from litestar.middleware.rate_limit import RateLimitConfig
-from litestar.params import Body, QueryParameter
+from litestar.params import Body, CookieParameter, QueryParameter
 
 from app.projects.models import (
     host_of,
@@ -23,8 +24,34 @@ from app.reporting.filters import NO_FILTERS, Filters
 from app.reporting.periods import CALENDAR_RANGES, ROLLING_RANGES, RangeChoice
 from app.web.security import client_key
 
+if TYPE_CHECKING:
+    from litestar.types import Message, Scope
+
 FormBody = Body(media_type=RequestEncodingType.URL_ENCODED)
 RangeKey = Annotated[str, QueryParameter(name="range")]
+# The range last chosen, so that it holds from one project or page to the
+# next: set by remember_range, read where the address names none. Custom
+# dates aren't kept.
+RANGE_COOKIE = "range"
+RememberedRange = Annotated[str, CookieParameter(name=RANGE_COOKIE)]
+# A year: a choice of display, kept as long as it isn't changed.
+RANGE_COOKIE_AGE = 365 * 24 * 3600
+
+
+async def remember_range(message: Message, scope: Scope) -> None:
+    """A `before_send` hook: a page asked for with a preset range (?range=7d)
+    keeps it in a cookie, which the pages asked for without one then use."""
+    if message["type"] != "http.response.start" or scope["type"] != "http":
+        return
+    query = parse_qs(scope["query_string"].decode("latin-1"))
+    chosen = query.get("range", [""])[-1]
+    if chosen in ROLLING_RANGES or chosen in CALENDAR_RANGES:
+        MutableScopeHeaders.from_message(message).add(
+            "set-cookie",
+            f"{RANGE_COOKIE}={chosen}; Path=/; Max-Age={RANGE_COOKIE_AGE}; "
+            "SameSite=Lax; HttpOnly",
+        )
+
 
 # Password attempts (signing in, changing it): 10 a minute per address.
 PASSWORD_ATTEMPTS = RateLimitConfig(

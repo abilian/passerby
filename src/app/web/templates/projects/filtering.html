@@ -1,10 +1,10 @@
 {#- What the filters left out of a project's reports, and why. -#}
 {% extends "base.html" %}
 {% set left_out = report.total - report.counted %}
-{% block page_title %}Filtering · {{ project.name }}{% endblock %}
+{% block page_title %}Excluded traffic · {{ project.name }}{% endblock %}
 {% block pretitle %}<a href="/dashboard/">Projects</a> › <a href="/projects/{{ project.id }}/{{ url_with() }}">{{ project.name }}</a>{% endblock %}
-{% block heading %}Filtering{% endblock %}
-{% block actions %}{{ m.range_picker() }}{% endblock %}
+{% block heading %}Excluded traffic{% endblock %}
+
 
 {# The displayed period, for the forms that re-apply the rules to it. #}
 {% macro period_fields() -%}
@@ -12,6 +12,7 @@
 {%- endmacro %}
 
 {% block body %}
+{{ m.period_bar() }}
 <p class="ads-muted">{{ range.label }}: the visits left out of the reports, and why.</p>
 {% if reapplied is not none %}
 <div class="ads-alert ads-tone-info" role="status"><div class="ads-alert__desc">

@@ -3,7 +3,6 @@
 {% block page_title %}Overview{% endblock %}
 {% block heading %}All projects{% endblock %}
 {% block actions %}
-{{ m.range_picker() }}
 <a class="ads-btn ads-btn--primary" href="/projects/create/">{{ icon("plus") }} New project</a>
 {% endblock %}
 
@@ -21,6 +20,7 @@
 {% endmacro %}
 
 {% block body %}
+{{ m.period_bar() }}
 {% if rows or starred %}
 {% set t = totals %}
 {# Totals for the projects listed, in one band. #}

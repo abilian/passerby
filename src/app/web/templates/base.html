@@ -34,7 +34,7 @@
 {% block topbar_end %}
 {% set needs = sidebar.attention %}
 <a class="ads-btn ads-btn--ghost ads-tip aa-bell" href="/attention/" data-tip="Needs attention" aria-label="Needs attention{{ (': ' ~ needs) if needs }}"{{ ' aria-current="page"' | safe if path == "/attention/" }}>{{ icon("bell") }}{% if needs %}<span class="ads-badge ads-tone-danger aa-bell__count">{{ needs }}</span>{% endif %}</a>
-<button class="ads-btn ads-btn--ghost ads-tip" data-tip="Toggle theme" data-ads-theme aria-label="Toggle theme">{{ icon("moon") }}</button>
+<button class="ads-btn ads-btn--ghost ads-tip" data-tip="Toggle theme" data-ads-theme aria-label="Toggle theme">{{ icon("moon", "ads-icon aa-for-light") }}{{ icon("sun", "ads-icon aa-for-dark") }}</button>
 <details class="ads-dropdown">
   <summary class="ads-cluster ads-gap-sm" aria-label="Account"><span class="ads-avatar ads-avatar--sm">{{ user.username[:2] | upper }}</span></summary>
   <div class="ads-menu">

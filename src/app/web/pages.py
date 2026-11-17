@@ -20,6 +20,7 @@ from app.reporting.periods import chart_position, choose_range, time_buckets
 from app.text import lasted, when
 from app.web.forms import (
     RangeKey,
+    RememberedRange,
     range_context,
 )
 
@@ -56,6 +57,7 @@ class ReportQuery:
 
 def read_report_query(
     range_key: RangeKey = "",
+    remembered: RememberedRange = "",
     start: FromQuery[str] = "",
     end: FromQuery[str] = "",
     metric: FromQuery[Metric] = "visits",
@@ -66,7 +68,9 @@ def read_report_query(
 ) -> ReportQuery:
     """The report's query string, read by Litestar (a dependency: see
     REPORT_QUERY)."""
-    return ReportQuery(range_key, start, end, metric, pages, sources, add, value)
+    return ReportQuery(
+        range_key or remembered, start, end, metric, pages, sources, add, value
+    )
 
 
 # For the routes that show a report: `report_query: ReportQuery` in their
@@ -206,13 +210,14 @@ class DetailsQuery:
 
 def read_details_query(
     range_key: RangeKey = "",
+    remembered: RememberedRange = "",
     start: FromQuery[str] = "",
     end: FromQuery[str] = "",
     q: FromQuery[str] = "",
     # Not `page`: that is the page filter (?page=/pricing).
     p: Annotated[int, Parameter(ge=1)] = 1,
 ) -> DetailsQuery:
-    return DetailsQuery(range_key, start, end, q.strip(), p)
+    return DetailsQuery(range_key or remembered, start, end, q.strip(), p)
 
 
 DETAILS_QUERY = {"details_query": Provide(read_details_query, sync_to_thread=False)}

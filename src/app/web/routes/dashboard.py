@@ -23,7 +23,7 @@ from app.reporting.attention import (
 from app.reporting.periods import choose_range
 from app.reporting.stats import AsyncStatsService, Overview, Summary
 from app.web.auth.guards import auth_guard
-from app.web.forms import RangeKey, range_context
+from app.web.forms import RangeKey, RememberedRange, range_context
 from app.web.ui import Sidebar  # noqa: TC001 - Dishka
 
 if TYPE_CHECKING:
@@ -63,6 +63,8 @@ SORTS: dict[str, Callable[[dict[str, Any]], Any]] = {
     "alerts": lambda row: (worst(row["problems"]), -row["stats"].visits),
 }
 DEFAULT_SORT = "visits"
+# The overview's range until one is chosen: a week, shorter than a report's.
+DASHBOARD_RANGE = "7d"
 
 
 def sort_rows(rows: list[dict[str, Any]], sort: str) -> list[dict[str, Any]]:
@@ -119,7 +121,8 @@ class DashboardController(Controller):
         sidebar: FromDishka[Sidebar],
         stats_service: FromDishka[AsyncStatsService],
         db: FromDishka[AsyncSession],
-        range_key: RangeKey = "7d",
+        range_key: RangeKey = "",
+        remembered: RememberedRange = "",
         start: FromQuery[str] = "",
         end: FromQuery[str] = "",
         sort: FromQuery[str] = DEFAULT_SORT,
@@ -138,7 +141,8 @@ class DashboardController(Controller):
         )
         tz = ZoneInfo(user.timezone)
         now = stats_service.now  # one clock for the period, the alerts, "live"
-        choice = await choose_range(db, projects, range_key, tz, now, start, end)
+        key = range_key or remembered or DASHBOARD_RANGE
+        choice = await choose_range(db, projects, key, tz, now, start, end)
         overview = await stats_service.get_overview(projects, choice.period, tz)
         hidden = await dismissed(db, user, now)
         shown = [p for p in projects if p.id in stars or not starred]

@@ -39,6 +39,7 @@ from app.web.forms import (
     FormBody,
     FormError,
     RangeKey,
+    RememberedRange,
     parse_asn,
     parse_asns,
     parse_domain,
@@ -102,6 +103,7 @@ class FilteringController(Controller):
         project: FromDishka[Project],
         stats_service: FromDishka[AsyncStatsService],
         range_key: RangeKey = "",
+        remembered: RememberedRange = "",
         start: FromQuery[str] = "",
         end: FromQuery[str] = "",
         # A count, as text: Litestar doesn't see `FromQuery` through `int | None`.
@@ -117,7 +119,13 @@ class FilteringController(Controller):
         now = stats_service.now
         tz = ZoneInfo(user.timezone)
         choice = await choose_range(
-            stats_service.session, [project], range_key, tz, now, start, end
+            stats_service.session,
+            [project],
+            range_key or remembered,
+            tz,
+            now,
+            start,
+            end,
         )
         report = await stats_service.get_filtering(project, choice.period)
         context = {

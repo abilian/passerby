@@ -325,6 +325,28 @@ async def test_report_ranges(
     assert label in response.text
 
 
+async def test_the_range_chosen_holds_across_projects(
+    litestar_app, db_session, owner, owner_cookies
+) -> None:
+    first = make_project(db_session, owner, "example.com")
+    second = make_project(db_session, owner, "example.org")
+    current = 'aria-current="true">{}</a>'
+
+    async with AsyncTestClient(app=litestar_app, cookies=owner_cookies) as client:
+        chosen = await client.get(f"/projects/{first.id}/?range=24h")
+        other = await client.get(f"/projects/{second.id}/")
+        overview = await client.get("/dashboard/")
+        await client.get(
+            f"/projects/{first.id}/?range=custom&start=2026-01-01&end=2026-01-02"
+        )
+        after_custom = await client.get(f"/projects/{second.id}/")
+
+    assert "range=24h" in chosen.headers["set-cookie"]
+    assert current.format("24 h") in other.text
+    assert current.format("24 h") in overview.text
+    assert current.format("24 h") in after_custom.text  # custom dates aren't kept
+
+
 async def test_short_ranges_chart_by_hour(
     litestar_app, db_session, owner, owner_cookies
 ) -> None:

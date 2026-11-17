@@ -28,7 +28,7 @@
 {% endmacro %}
 
 {% block body %}
-<p class="ads-muted">What every project leaves out of its reports, on top of its own settings (blocked countries, hosting networks) and of the lists that ship with the application. Visits already recorded change when the rules are re-applied: from a project's Filtering page, or for every project with <code>abilian-analytics rules reapply</code>.</p>
+<p class="ads-muted">What every project leaves out of its reports, on top of its own settings (blocked countries, hosting networks) and of the lists that ship with the application. Visits already recorded change when the rules are re-applied: from a project's Excluded traffic page, or for every project with <code>abilian-analytics rules reapply</code>.</p>
 {% if error %}<div class="ads-alert ads-tone-danger" role="alert"><div class="ads-alert__desc">{{ error }}</div></div>{% endif %}
 
 <div class="ads-grid ads-col-lg">
@@ -67,7 +67,7 @@
   <div class="ads-card">
     <div class="ads-card__head"><div>
       <h2 class="ads-card__title">Hosting networks</h2>
-      <p class="ads-card__subtitle">Besides the {{ num(shipped_networks) }} on the shipped list. Projects' Filtering pages offer to add a counted network.</p>
+      <p class="ads-card__subtitle">Besides the {{ num(shipped_networks) }} on the shipped list. Projects' Excluded traffic pages offer to add a counted network.</p>
     </div></div>
     {% call entries(networks, "None added.") %}
       {% for network in networks %}

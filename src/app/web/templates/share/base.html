@@ -18,9 +18,9 @@
     <div class="ads-pretitle">{% block pretitle %}{% endblock %}</div>
     <h1 class="ads-page-title">{% block heading %}{% endblock %}</h1>
   </div>
-  <div class="ads-cluster ads-gap-sm">{{ m.range_picker() }}</div>
 </div></div>
 <main id="content" class="ads-page-body"><div class="ads-container ads-stack">
+  {{ m.period_bar() }}
   {% block body %}{% endblock %}
   <p class="ads-muted ads-center">A read-only report shared by its owner, from <span class="aa-brandname">Abilian Analytics</span>: privacy-friendly, cookie-free web analytics. <a href="https://db-ip.com">IP Geolocation by DB-IP</a>.</p>
 </div></main>

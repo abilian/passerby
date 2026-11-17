@@ -32,7 +32,7 @@ from app.db import load_models
 
 from .auth import AuthMiddleware
 from .di import get_providers
-from .forms import PASSWORD_ATTEMPTS
+from .forms import PASSWORD_ATTEMPTS, remember_range
 from .routes import ROUTE_HANDLERS
 from .routes.attention import COUNT_STORE
 from .routes.tracker import HIT_RATE_LIMIT
@@ -272,7 +272,7 @@ def create_app(
     app = Litestar(
         openapi_config=openapi_config,
         route_handlers=[*ROUTE_HANDLERS, static_files_router()],
-        before_send=[add_security_headers],
+        before_send=[add_security_headers, remember_range],
         debug=False,
         # Logging is the process's to set up (Myxo's format), not Litestar's.
         logging_config=None,
