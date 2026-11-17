@@ -33,14 +33,15 @@ async def test_watch_a_site_on_its_own_hostname_only(
         elsewhere = await client.post(watch, data={"url": "http://localhost:5432/"})
         sideways = await client.post(watch, data={"url": "ftp://example.com/"})
         await client.post(watch, data={"url": "https://example.com/health"})
-        settings = await client.get(f"/projects/{project.id}/settings/alerts/")
+        settings = await client.get(f"/projects/{project.id}/settings/monitoring/")
 
     assert (elsewhere.status_code, sideways.status_code) == (400, 400)
+    assert "Give an http or https address on example.com." in elsewhere.text
     assert (
         site_of(db_session, "example.com").liveness_url == "https://example.com/health"
     )
-    assert "Checked at https://example.com/health:" in settings.text
-    assert "not checked yet" in settings.text
+    assert "<td>https://example.com/health</td>" in settings.text
+    assert "Waiting for the first check" in settings.text
 
     async with AsyncTestClient(app=litestar_app, cookies=owner_cookies) as client:
         await client.post(f"/projects/{project.id}/sites/{site.id}/unwatch/")

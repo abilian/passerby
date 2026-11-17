@@ -18,6 +18,7 @@ from app.liveness.models import MAX_REASON, Incident, LivenessCheck
 from app.projects.models import Project, Site, StatusEnum
 
 if TYPE_CHECKING:
+    from sqlalchemy import Select
     from sqlalchemy.ext.asyncio import AsyncSession
 
 # Checks are deleted after this long: enough for 30 days' availability.
@@ -96,23 +97,27 @@ async def probe(client: httpx.AsyncClient, url: str) -> Probe:
     )
 
 
+def monitored_sites() -> Select[tuple[Site]]:
+    """The sites the worker checks: monitored, not archived, in an active
+    project."""
+    return (
+        select(Site)
+        .join(Project)
+        .where(
+            Site.liveness_url != "",
+            Site.archived_at.is_(None),
+            Project.status == StatusEnum.ACTIVE,
+        )
+    )
+
+
 async def check_sites(
     db: AsyncSession, client: httpx.AsyncClient, now: datetime
 ) -> list[Change]:
     """Check every watched site of the active projects, all at once; record
     what each answered, and the incidents opened or closed. Checks older than
     CHECKS_KEPT go."""
-    sites = list(
-        await db.scalars(
-            select(Site)
-            .join(Project)
-            .where(
-                Site.liveness_url != "",
-                Site.archived_at.is_(None),
-                Project.status == StatusEnum.ACTIVE,
-            )
-        )
-    )
+    sites = list(await db.scalars(monitored_sites()))
     probes = await asyncio.gather(*(probe(client, s.liveness_url) for s in sites))
     changes = []
     for site, found in zip(sites, probes, strict=True):

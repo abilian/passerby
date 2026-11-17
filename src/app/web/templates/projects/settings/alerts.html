@@ -1,4 +1,4 @@
-{#- A project's settings: where its alerts go, and which of its sites are checked. -#}
+{#- A project's settings: where its alerts go. -#}
 {% extends "projects/settings/_page.html" %}
 {% block settings %}
 <div class="ads-stack">
@@ -10,7 +10,7 @@
       <div class="ads-field">
         <label class="ads-label" for="webhook">Webhook</label>
         <input class="ads-input" id="webhook" name="webhook_url" type="url" value="{{ form.webhook_url }}" placeholder="https://hooks.slack.com/services/…" aria-describedby="webhook-help">
-        <span class="ads-help" id="webhook-help">A Slack or Mattermost incoming webhook, or any address taking JSON. Each problem the bell shows is posted once, when it appears: no traffic for two days, traffic down by half, a surge of left-out visits, a watched site down, and back up. Leave empty for none.</span>
+        <span class="ads-help" id="webhook-help">A Slack or Mattermost incoming webhook, or any address taking JSON. Each problem the bell shows is posted once, when it appears: no traffic for two days, traffic down by half, a surge of left-out visits, a monitored site down, and back up. Leave empty for none.</span>
       </div>
       {% if request.app.state.settings.sends_mail %}
       <label class="ads-switch">
@@ -22,37 +22,5 @@
     </div>
     {{ fields.buttons(request.url.path) }}
   </form>
-
-  {# Uptime: whether each site answers, checked by the worker (app.liveness). #}
-  <div class="ads-card" id="uptime">
-    <div class="ads-card__head"><h2 class="ads-card__title">Uptime</h2></div>
-    <div class="ads-card__body ads-stack ads-gap-sm">
-      <p class="ads-muted">A site checked every 5 minutes: two failures in a row open an incident, sent as an alert and shown on the report. The address must be on the site's own hostname.</p>
-      {% for site in sites if not site.archived_at %}
-      {% set up = uptimes.get(site.id) %}
-      <div class="ads-spread">
-        {% if up %}
-        <div class="ads-cluster ads-gap-sm">
-          <span>Checked at {{ site.liveness_url }}:</span>
-          {% if up.down_since %}<span class="ads-status ads-tone-danger"><span class="ads-status__dot"></span>down since {{ when(up.down_since, user.timezone) }}</span>
-          {% elif up.last and up.last.ok %}<span class="ads-status ads-tone-success"><span class="ads-status__dot"></span>up, {{ up.last.response_ms }} ms</span>
-          {% elif up.last %}<span class="ads-status ads-tone-warning"><span class="ads-status__dot"></span>{{ up.last.reason }}</span>
-          {% else %}<span class="ads-muted">not checked yet</span>{% endif %}
-        </div>
-        <form method="post" action="{{ report }}sites/{{ site.id }}/unwatch/">
-          <button class="ads-btn ads-btn--ghost ads-btn--sm" aria-label="Stop checking {{ site.hostname }}">Stop checking</button>
-        </form>
-        {% else %}
-        <form class="ads-cluster ads-gap-sm aa-notes__form" method="post" action="{{ report }}sites/{{ site.id }}/watch/">
-          <input class="ads-input" name="url" type="url" value="https://{{ site.hostname }}/" required aria-label="Address to check on {{ site.hostname }}">
-          <button class="ads-btn ads-btn--ghost ads-btn--sm">Check it answers</button>
-        </form>
-        {% endif %}
-      </div>
-      {% else %}
-      <p class="ads-muted">None yet: no hit has matched this project's hostnames.</p>
-      {% endfor %}
-    </div>
-  </div>
 </div>
 {% endblock %}

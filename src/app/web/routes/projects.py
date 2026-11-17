@@ -16,10 +16,7 @@ from litestar.datastructures import (
     UploadFile,  # noqa: TC002 - Litestar reads it at runtime
 )
 from litestar.enums import RequestEncodingType
-from litestar.exceptions import (
-    ClientException,
-    NotFoundException,
-)
+from litestar.exceptions import NotFoundException
 from litestar.params import Body, FromPath, FromQuery
 from litestar.response import Redirect, Template
 from sqlalchemy import delete, select, update
@@ -28,7 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession  # noqa: TC002 - Dishka
 from app.accounts.models import User
 from app.alerts.models import PostedAlert, ReportSubscription
 from app.db import utcnow
-from app.housekeeping.health import exemption_checks
+from app.housekeeping.health import exemption_checks, monitoring
 from app.liveness.models import Incident, LivenessCheck
 from app.liveness.status import uptimes, watchable
 from app.projects.icons import (
@@ -187,6 +184,7 @@ SETTINGS = {
     "": "General",
     "tracking": "Tracking",
     "privacy": "Privacy",
+    "monitoring": "Monitoring",
     "alerts": "Alerts",
     "sharing": "Sharing",
 }
@@ -243,6 +241,8 @@ async def settings_page(
         "sites": sites,
         # The watched sites' status, by site.
         "uptimes": {u.site.id: u for u in await uptimes(db, project.id, utcnow())},
+        # Whether the worker checks them at all.
+        "monitoring": await monitoring(db, utcnow()),
         "exemption": exemption_checks(project, sites),
         "share_links": await share_links(db, project),
         "viewers": await project_viewers(db, project),
@@ -686,9 +686,11 @@ class ProjectsController(Controller):
         self,
         site_id: FromPath[UUID],
         project: FromDishka[Project],
+        user: FromDishka[User],
+        sidebar: FromDishka[Sidebar],
         db: FromDishka[AsyncSession],
         data: Annotated[WatchForm, FormBody],
-    ) -> Redirect:
+    ) -> Redirect | Template:
         """Check that the site answers, every few minutes, at an address of
         its own."""
         site = await db.scalar(
@@ -698,10 +700,12 @@ class ProjectsController(Controller):
             raise NotFoundException
         url = data.url.strip()
         if not watchable(url, site.hostname) or len(url) > MAX_WEBHOOK_URL:
-            msg = f"Check an http or https address of {site.hostname}."
-            raise ClientException(msg)
+            return await settings_page(
+                db, user, sidebar, project, "monitoring", status_code=400,
+                error=f"Give an http or https address on {site.hostname}.",
+            )  # fmt: skip
         site.liveness_url = url
-        return Redirect(path=settings_url(project, "alerts") + "#uptime")
+        return Redirect(path=settings_url(project, "monitoring"))
 
     @post("/{project_id:uuid}/sites/{site_id:uuid}/unwatch/")
     @inject
@@ -717,7 +721,7 @@ class ProjectsController(Controller):
             .where(Site.id == site_id, Site.project_id == project.id)
             .values(liveness_url="")
         )
-        return Redirect(path=settings_url(project, "alerts") + "#uptime")
+        return Redirect(path=settings_url(project, "monitoring"))
 
     @post("/{project_id:uuid}/delete/")
     @inject

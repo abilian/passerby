@@ -20,6 +20,8 @@ from app.filtering.rules import (
     instance_rules,
 )
 from app.housekeeping.retention import UNCLAIMED_HOST_RETENTION
+from app.liveness.checks import monitored_sites
+from app.liveness.models import LivenessCheck
 from app.projects.models import Project, Site, StatusEnum, UnclaimedHost
 from app.text import num, when
 from app.tracking.models import DailySalt, Event, Visit
@@ -40,6 +42,9 @@ GEOIP_STALE = timedelta(days=45)
 QUIET = timedelta(days=1)
 # Housekeeping runs with the day's first hit; this much slack before worrying.
 HOUSEKEEPING_SLACK = timedelta(days=2)
+# The jobs check monitored sites every 5 minutes; three turns missed and
+# they have stopped.
+CHECKS_STOPPED = timedelta(minutes=15)
 # The CNIL's 25 months, in days: the longest a consent-exempt project keeps
 # its visits.
 EXEMPT_RETENTION_DAYS = 760
@@ -73,10 +78,44 @@ def geoip_check(kind: Kind, built: datetime | None, now: datetime) -> Check:
             name,
             "warning",
             f"Built {age.days} days ago",
-            "Updates have stopped: is the geoip worker (abilian-analytics geoip "
-            "keep-updated) running?",
+            "Updates have stopped: the app's logs say why (job geoip).",
         )
     return Check(name, "success", f"Built {age.days} days ago", "From DB-IP Lite.")
+
+
+def monitoring_check(monitored: int, last: datetime | None, now: datetime) -> Check:
+    """Whether the jobs check the monitored sites: they run in the app's own
+    process, unless it was started without them (uvicorn alone)."""
+    name = "Monitoring"
+    if not monitored:
+        return Check(name, "neutral", "No site monitored")
+    sites = f"{num(monitored)} site{'s' if monitored > 1 else ''} monitored"
+    if last is None:
+        return Check(
+            name,
+            "warning",
+            f"{sites}, none checked yet",
+            "They are checked within 5 minutes. If this stays, the app runs "
+            "without its jobs: start it with myxo serve layout.toml.",
+        )
+    if now - last > CHECKS_STOPPED:
+        return Check(
+            name,
+            "danger",
+            f"{sites}, last check {when(last, 'UTC')} (UTC)",
+            "Checks have stopped, and so have alerts and email reports: the "
+            "app's logs say why, or it runs without its jobs (start it with "
+            "myxo serve layout.toml).",
+        )
+    return Check(name, "success", f"{sites}, last check {when(last, 'UTC')} (UTC)")
+
+
+async def monitoring(db: AsyncSession, now: datetime) -> Check:
+    monitored = await db.scalar(
+        select(func.count()).select_from(monitored_sites().subquery())
+    )
+    last = await db.scalar(select(func.max(LivenessCheck.checked_at)))
+    return monitoring_check(monitored or 0, last, now)
 
 
 def salt_check(oldest_salt_day: date | None, today: date) -> Check:
@@ -274,6 +313,7 @@ async def instance_checks(
         ),
         geoip_check("country", geoip.built("country"), now),
         geoip_check("asn", geoip.built("asn"), now),
+        await monitoring(db, now),
         salt_check(await oldest(DailySalt.day), now.date()),
         retention_check(
             await oldest(Visit.started_at, Visit.excluded_reason.is_not(None)),

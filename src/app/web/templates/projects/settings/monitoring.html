@@ -1,0 +1,76 @@
+{#- A project's settings: which of its sites the worker checks (app.liveness), how
+    they answered, and where an incident is told. -#}
+{% extends "projects/settings/_page.html" %}
+{% block settings %}
+{% set told = (["the webhook"] if project.webhook_url else []) + (["email"] if project.email_alerts and request.app.state.settings.sends_mail else []) %}
+<div class="ads-stack">
+  <div class="ads-card" id="uptime">
+    <div class="ads-card__head"><div>
+      <h2 class="ads-card__title">Sites</h2>
+      <p class="ads-card__subtitle">Every 5 minutes, this server requests the address of each monitored site. Two failed checks in a row open an incident.</p>
+    </div></div>
+    {% if uptimes and monitoring.tone in ("warning", "danger") %}
+    <div class="ads-card__body"><div class="ads-alert {{ tones[monitoring.tone] }}" role="status"><div class="ads-alert__desc"><strong>{{ monitoring.summary }}.</strong> {{ monitoring.detail }}</div></div></div>
+    {% endif %}
+    {% set live = sites | rejectattr("archived_at") | list %}
+    {% if live %}
+    <div class="ads-table-scroll">
+      <table class="ads-table ads-table--nowrap ads-table--vcenter">
+        <thead><tr><th>Site</th><th>Address checked</th><th>Now</th><th class="ads-end">Answered, 30 days</th><th class="ads-end">Response</th><th class="ads-end">Certificate until</th><th aria-label="Action"></th></tr></thead>
+        <tbody>
+          {% for site in live %}
+          {% set up = uptimes.get(site.id) %}
+          <tr>
+            <td>{{ site.hostname }}</td>
+            {% if up %}
+            <td>{{ site.liveness_url }}</td>
+            <td>
+              {%- if up.down_since %}<span class="ads-status ads-tone-danger"><span class="ads-status__dot"></span>Down since {{ when(up.down_since, user.timezone) }}</span>
+              {%- elif up.last and up.last.ok %}<span class="ads-status ads-tone-success"><span class="ads-status__dot"></span>Up</span>
+              {%- elif up.last %}<span class="ads-status ads-tone-warning"><span class="ads-status__dot"></span>{{ up.last.reason }}</span>
+              {%- else %}<span class="ads-muted">Waiting for the first check</span>{% endif -%}
+            </td>
+            <td class="ads-end">{{ ("%.2f%%" | format(up.availability)) if up.availability is not none else "–" }}</td>
+            <td class="ads-end">{{ ("%.0f ms" | format(up.response_ms)) if up.response_ms is not none else "–" }}</td>
+            <td class="ads-end">{{ when(up.last.cert_expires_at, user.timezone) if up.last and up.last.cert_expires_at else "–" }}</td>
+            <td class="ads-end">
+              <form method="post" action="{{ report }}sites/{{ site.id }}/unwatch/">
+                <button class="ads-btn ads-btn--sm" aria-label="Stop monitoring {{ site.hostname }}">Stop monitoring</button>
+              </form>
+            </td>
+            {% else %}
+            <td colspan="5">
+              <form id="watch-{{ site.id }}" method="post" action="{{ report }}sites/{{ site.id }}/watch/">
+                <input class="ads-input" name="url" type="url" value="https://{{ site.hostname }}/" required aria-label="Address to check on {{ site.hostname }}">
+              </form>
+            </td>
+            <td class="ads-end">
+              <button class="ads-btn ads-btn--sm ads-btn--primary" form="watch-{{ site.id }}" aria-label="Start monitoring {{ site.hostname }}">Start monitoring</button>
+            </td>
+            {% endif %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="ads-card__foot">
+      <p class="ads-help">The address must be on the site's own hostname: its home page, or a lighter page such as <code>/health</code>. A check fails when the site doesn't answer within 10 seconds, or answers with an error. Checks are kept 30 days, incidents for good.</p>
+    </div>
+    {% else %}
+    <div class="ads-card__body"><p class="ads-muted">No site yet: a site appears here once a hit has matched this project's hostnames.</p></div>
+    {% endif %}
+  </div>
+
+  <div class="ads-card">
+    <div class="ads-card__head"><h2 class="ads-card__title">When a site is down</h2></div>
+    <div class="ads-card__body ads-stack ads-gap-sm">
+      <p>An incident shows on the bell and on the project's report, which also gives each monitored site's figures.
+      {% if told %}It is sent to {{ told | join(" and ") }}, and again when the site is back up.{% endif %}</p>
+      {% if not told %}
+      <div class="ads-alert ads-tone-info" role="status"><div class="ads-alert__desc">No alert is sent: set up a webhook{{ " or email" if request.app.state.settings.sends_mail }} on the <a href="{{ report }}settings/alerts/">Alerts</a> page to be told.</div></div>
+      {% endif %}
+      <p class="ads-muted">The checks run on this server. If it goes down too, nothing checks the sites and no alert leaves: run the app apart from the sites it monitors, or watch it from outside.</p>
+    </div>
+  </div>
+</div>
+{% endblock %}

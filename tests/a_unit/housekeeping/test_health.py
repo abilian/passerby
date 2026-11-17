@@ -9,6 +9,7 @@ from app.housekeeping.health import (
     collection_check,
     exemption_checks,
     geoip_check,
+    monitoring_check,
     retention_check,
     salt_check,
 )
@@ -23,7 +24,7 @@ def test_geoip() -> None:
     assert "geoip update" in missing.detail
     stale = geoip_check("asn", NOW - timedelta(days=60), NOW)
     assert stale.tone == "warning"
-    assert "keep-updated" in stale.detail
+    assert "job geoip" in stale.detail
     # Monthly releases: a database from the start of last month is fine.
     assert geoip_check("country", NOW - timedelta(days=40), NOW).tone == "success"
 
@@ -51,6 +52,17 @@ def test_collection() -> None:
     assert collection_check(None, 3, NOW).tone == "warning"
     assert collection_check(NOW - timedelta(hours=2), 3, NOW).tone == "success"
     assert collection_check(NOW - timedelta(days=3), 3, NOW).tone == "warning"
+
+
+def test_monitoring() -> None:
+    """The worker checks every 5 minutes: none yet, or none for a while,
+    means it isn't running."""
+    assert monitoring_check(0, None, NOW).tone == "neutral"
+    assert monitoring_check(2, None, NOW).tone == "warning"
+    assert monitoring_check(2, NOW - timedelta(minutes=5), NOW).tone == "success"
+    stopped = monitoring_check(1, NOW - timedelta(hours=1), NOW)
+    assert stopped.tone == "danger"
+    assert "myxo serve layout.toml" in stopped.detail
 
 
 def test_exemption_checks() -> None:
