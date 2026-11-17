@@ -100,6 +100,33 @@ async def test_heartbeat_then_route_change(litestar_app, db_session, owner) -> N
     assert count(db_session, Event) == 2
 
 
+async def test_what_a_page_view_and_its_heartbeats_measure(
+    litestar_app, db_session, owner
+) -> None:
+    """The visit keeps the screen's class and the language; the page view,
+    the deepest scroll and the latest vitals, and whether it was not found."""
+    make_project(db_session, owner, "*.lab.example.com")
+    first = payload(screen="laptop", language="fr-FR", scroll=40, cls=0.02)
+    later = payload(scroll=25, lcp=1200, inp=180, cls=0.05, notFound=True)
+    forged = payload(eventId="e2", screen="3840x2160", language="<b>", scroll=1e9)
+
+    async with AsyncTestClient(app=litestar_app) as client:
+        for body in (first, later, forged):
+            await client.post("/t", content=body, headers=BROWSER_HEADERS)
+
+    db_session.expire_all()
+    visit = db_session.scalar(select(Visit))
+    page, other = db_session.scalars(select(Event).order_by(Event.client_id))
+    assert (visit.browser_version, visit.screen, visit.language) == (
+        "128",
+        "laptop",
+        "fr",
+    )
+    assert (page.scroll, page.lcp_ms, page.inp_ms, page.cls) == (40, 1200, 180, 0.05)
+    assert page.not_found
+    assert (other.scroll, other.not_found) == (None, False)
+
+
 @pytest.mark.parametrize("body", ["not json", "[]", "{}"])
 async def test_bad_payloads_are_silently_ignored(
     litestar_app, db_session, owner, body: str

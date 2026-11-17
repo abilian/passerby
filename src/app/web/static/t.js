@@ -2,8 +2,16 @@
 //
 // Deliberately not minified, so you can check everything it does:
 // for each page view it sends the page URL, the referrer, the page load
-// time and whether the browser is automated, then a heartbeat every 15
-// seconds while the page is visible (to measure time on page).
+// time, whether the browser is automated, the screen's width as a class
+// (phone, tablet, laptop or desktop: never the width itself) and the
+// browser's language (its first part: "fr", not "fr-CA"). Then a heartbeat
+// every 15 seconds while the page is visible, and one when it is hidden
+// (to measure time on page), with how far down the page was scrolled and
+// the Core Web Vitals measured so far (LCP, INP and CLS: how fast the page
+// showed, answered and settled).
+//
+// Not-found pages: add data-404 to their <html> or <body>, or call
+// window.abilianAnalytics.notFound(), and they are counted as such.
 // It sets no cookies. It stores one thing, and only if the visitor asks:
 // their objection, in the site's local storage (see opting out below).
 //
@@ -57,7 +65,62 @@
 
   var eventId = null;
   var lastPage = null;
+  var firstPage = null; // the page the browser loaded
   var isFirstPage = true;
+  var notFound = false; // the page view said so (notFound())
+
+  // How the page view went, sent with each heartbeat: the deepest scroll,
+  // as a percentage, and the Core Web Vitals. LCP is measured on the page
+  // the browser loaded only: a single-page app's next views have none.
+  var measures;
+  function resetMeasures() {
+    measures = { scroll: 0, lcp: null, inp: null, cls: 0 };
+    shifts = { value: 0, first: 0, last: 0 };
+  }
+  var shifts;
+  resetMeasures();
+
+  function onScroll() {
+    var height = document.documentElement.scrollHeight;
+    if (!height) return;
+    var seen = Math.round(((window.scrollY + window.innerHeight) / height) * 100);
+    measures.scroll = Math.max(measures.scroll, Math.min(seen, 100));
+  }
+
+  function observe(type, options, callback) {
+    try {
+      new PerformanceObserver(function (list) {
+        list.getEntries().forEach(callback);
+      }).observe(Object.assign({ type: type, buffered: true }, options));
+    } catch (e) {} // a browser without this kind of entry measures nothing
+  }
+  observe("largest-contentful-paint", {}, function (entry) {
+    // Before the first page view is sent, or on it: the loaded page's.
+    if (!lastPage || lastPage === firstPage) {
+      measures.lcp = Math.round(entry.startTime);
+    }
+  });
+  // INP: the slowest interaction, as web-vitals counts it on pages with
+  // fewer than 50 of them.
+  observe("event", { durationThreshold: 40 }, function (entry) {
+    if (entry.interactionId) {
+      measures.inp = Math.max(measures.inp || 0, Math.round(entry.duration));
+    }
+  });
+  // CLS: the largest burst of layout shifts (each within 1 s of the one
+  // before, 5 s at most), shifts that follow an input left out.
+  observe("layout-shift", {}, function (entry) {
+    if (entry.hadRecentInput) return;
+    var t = entry.startTime;
+    if (shifts.value && t - shifts.last < 1000 && t - shifts.first < 5000) {
+      shifts.value += entry.value;
+    } else {
+      shifts.value = entry.value;
+      shifts.first = t;
+    }
+    shifts.last = t;
+    measures.cls = Math.max(measures.cls, Math.round(shifts.value * 1000) / 1000);
+  });
 
   function newId() {
     return Math.random().toString(36).slice(2) + Date.now().toString(36);
@@ -70,6 +133,22 @@
     return entries.length ? Math.round(entries[0].domContentLoadedEventEnd) : null;
   }
 
+  function screenClass() {
+    var width = window.screen.width;
+    if (width < 576) return "phone";
+    if (width < 992) return "tablet";
+    if (width < 1440) return "laptop";
+    return "desktop";
+  }
+
+  function marked404() {
+    return (
+      notFound ||
+      document.documentElement.hasAttribute("data-404") ||
+      (!!document.body && document.body.hasAttribute("data-404"))
+    );
+  }
+
   function send(referrer, withLoadTime) {
     post({
       url: location.href,
@@ -79,6 +158,13 @@
       eventId: eventId,
       // The page shows the opt-out switch: the project's settings say so.
       optOutShown: !!document.querySelector("[data-aa-optout]"),
+      screen: screenClass(),
+      language: navigator.language || "",
+      notFound: marked404(),
+      scroll: measures.scroll,
+      lcp: measures.lcp,
+      inp: measures.inp,
+      cls: measures.cls,
     });
   }
 
@@ -122,8 +208,13 @@
     var page = location.origin + location.pathname + location.search;
     if (page === lastPage) return;
     var referrer = lastPage || document.referrer;
+    if (eventId) send("", false); // the last word on the page left
+    if (lastPage) resetMeasures();
     lastPage = page;
+    if (isFirstPage) firstPage = page;
+    notFound = false;
     eventId = newId();
+    onScroll();
     send(referrer, isFirstPage);
     isFirstPage = false;
   }
@@ -184,6 +275,12 @@
   function heartbeat() {
     if (document.visibilityState === "visible" && eventId) send("", false);
   }
+  // Hidden: the tab changed or closed, perhaps for good. The last heartbeat
+  // carries what was measured until then.
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "hidden" && eventId) send("", false);
+  });
+  window.addEventListener("scroll", onScroll, { passive: true });
 
   if (script.getAttribute("data-auto-track") !== "false") {
     ["pushState", "replaceState"].forEach(function (name) {
@@ -251,6 +348,10 @@
   window.abilianAnalytics = {
     pageview: pageview,
     track: track,
+    notFound: function () {
+      notFound = true;
+      if (eventId) send("", false);
+    },
     optOut: function () {
       return setOptedOut(true);
     },

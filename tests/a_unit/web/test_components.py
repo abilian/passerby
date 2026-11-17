@@ -32,7 +32,13 @@ from app.web.repositories import (
     AsyncUserRepository,
     AsyncVisitRepository,
 )
-from app.web.routes.tracker import PIXEL_GIF, parse_body, parse_load_time
+from app.web.routes.tracker import (
+    PIXEL_GIF,
+    parse_body,
+    parse_language,
+    parse_load_time,
+    parse_measures,
+)
 from app.web.security import get_client_ip
 
 if TYPE_CHECKING:
@@ -67,6 +73,28 @@ class TestTrackerHelpers:
     )
     def test_parse_body(self, raw: bytes, expected: dict | None) -> None:
         assert parse_body(raw) == expected
+
+    @pytest.mark.parametrize(
+        ("value", "expected"),
+        [("fr-CA", "fr"), ("EN", "en"), ("haw", "haw"), ("", ""), ("x-klingon", ""),
+         ("<script>", ""), (42, "")],
+    )  # fmt: skip
+    def test_parse_language(self, value: object, expected: str) -> None:
+        assert parse_language(value) == expected
+
+    def test_parse_measures(self) -> None:
+        sent = parse_measures({"scroll": 62.6, "lcp": 1830, "inp": 0, "cls": 0.08})
+        nothing = parse_measures({"scroll": 140, "lcp": 0, "inp": -1, "cls": True})
+
+        assert (sent.scroll, sent.lcp_ms, sent.inp_ms, sent.cls) == (
+            63,
+            1830.0,
+            0.0,
+            0.08,
+        )
+        assert (nothing.scroll, nothing.lcp_ms, nothing.inp_ms, nothing.cls) == (
+            None, None, None, None,
+        )  # fmt: skip
 
     def test_pixel_is_a_gif(self) -> None:
         assert PIXEL_GIF.startswith(b"GIF89a")

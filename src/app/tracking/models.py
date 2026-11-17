@@ -59,6 +59,16 @@ class Visit(UUIDAuditBase):
 
     browser: Mapped[str] = mapped_column(default="")
     os: Mapped[str] = mapped_column(default="")
+    # Major versions only ("131", "15"): empty when the user agent has none.
+    browser_version: Mapped[str] = mapped_column(
+        String(8), default="", server_default=""
+    )
+    os_version: Mapped[str] = mapped_column(String(8), default="", server_default="")
+    # From the tracker: the screen's width as a class (ingest.SCREEN_CLASSES),
+    # never the width itself, and the browser's language as its first subtag.
+    # Empty for the pixel, imports, and visits from before 0.5.
+    screen: Mapped[str] = mapped_column(String(7), default="", server_default="")
+    language: Mapped[str] = mapped_column(String(3), default="", server_default="")
     device_type: Mapped[DeviceType] = mapped_column(
         string_enum(DeviceType, length=7), default=DeviceType.OTHER
     )
@@ -143,6 +153,15 @@ class Event(UUIDAuditBase):
         String(255), default="", server_default=""
     )
     load_time: Mapped[float | None] = mapped_column(default=None)
+    # Sent with the heartbeats, the latest kept: how far down the page was
+    # read (a percentage, the deepest), and the Core Web Vitals (LCP and INP
+    # in milliseconds, CLS unitless). None when the browser measured nothing.
+    scroll: Mapped[int | None] = mapped_column(default=None)
+    lcp_ms: Mapped[float | None] = mapped_column(default=None)
+    inp_ms: Mapped[float | None] = mapped_column(default=None)
+    cls: Mapped[float | None] = mapped_column(default=None)
+    # The page said it was a "not found" page (`data-404`, or notFound()).
+    not_found: Mapped[bool] = mapped_column(default=False, server_default="0")
 
     name: Mapped[str] = mapped_column(default="")
     properties: Mapped[dict[str, Any]] = mapped_column(default=dict)

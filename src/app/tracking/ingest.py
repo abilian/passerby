@@ -60,6 +60,9 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 MAX_URL_LENGTH = 2048
+# The screen classes the tracker sends, by the screen's width: under 576,
+# 992 and 1440 CSS pixels, and wider.
+SCREEN_CLASSES = frozenset({"phone", "tablet", "laptop", "desktop"})
 # Anyone can send hits naming any hostname: past this many listed, new
 # unclaimed hostnames are ignored (known ones are still counted).
 MAX_UNCLAIMED_HOSTS = 1000
@@ -91,6 +94,25 @@ IPAddress = ipaddress.IPv4Address | ipaddress.IPv6Address
 
 
 @dataclass(frozen=True)
+class PageMeasures:
+    """What a page view's heartbeats measure: the deepest scroll, as a
+    percentage, and the Core Web Vitals so far. None: not measured."""
+
+    scroll: int | None = None
+    lcp_ms: float | None = None
+    inp_ms: float | None = None
+    cls: float | None = None
+
+    def apply(self, event: Event) -> None:
+        """Keep what this hit measured; the scroll only grows."""
+        if self.scroll is not None:
+            event.scroll = max(event.scroll or 0, self.scroll)
+        for name in ("lcp_ms", "inp_ms", "cls"):
+            if (value := getattr(self, name)) is not None:
+                setattr(event, name, value)
+
+
+@dataclass(frozen=True)
 class Hit:
     """A hit as received, before any lookup."""
 
@@ -112,6 +134,18 @@ class Hit:
     # its properties; empty for a page view or a heartbeat.
     event_name: str = ""
     properties: dict[str, str] = field(default_factory=dict)
+    # From the tracker, checked by its route: for a new visit, the screen's
+    # class and the browser's language; for a page view and its heartbeats,
+    # how it went (the latest values are kept).
+    screen: str = ""
+    language: str = ""
+    not_found: bool = False
+    page: PageMeasures = PageMeasures()
+
+
+def major(version: tuple[int | str, ...]) -> str:
+    """A user agent's major version, as text: "" when it has none."""
+    return str(version[0])[:8] if version else ""
 
 
 def is_dnt_enabled(headers: Mapping[str, str]) -> bool:
@@ -253,6 +287,8 @@ class Ingestor:
             )
         if event is not None:  # a heartbeat
             event.last_seen_at = now
+            event.not_found = event.not_found or hit.not_found
+            hit.page.apply(event)
         else:
             # Any event after the first, a custom one too, makes the visit
             # more than a bounce.
@@ -261,6 +297,8 @@ class Ingestor:
             )
             self.db.add(event)
             if event.type is EventType.PAGEVIEW:
+                event.not_found = hit.not_found
+                hit.page.apply(event)
                 visit.exit_path = event.path
                 if visit.entry_path is None:
                     visit.entry_path, visit.entry_query = event.path, event.query
@@ -347,6 +385,10 @@ class Ingestor:
             last_seen_at=now,
             browser=ua.browser.family or "",
             os=ua.os.family or "",
+            browser_version=major(ua.browser.version),
+            os_version=major(ua.os.version),
+            screen=hit.screen,
+            language=hit.language,
             device_type=get_device_type(ua),
             country=facts.country,
             asn=facts.asn,

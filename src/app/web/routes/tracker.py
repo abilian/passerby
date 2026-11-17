@@ -6,6 +6,7 @@ import base64
 import json
 import logging
 import math
+import re
 from typing import TYPE_CHECKING, Any
 
 from dishka.integrations.litestar import FromDishka, inject
@@ -18,7 +19,14 @@ from app.config import Settings  # noqa: TC001 - Dishka
 from app.db import utcnow
 from app.housekeeping.retention import purge
 from app.tracking.geoip import GeoIP  # noqa: TC001 - Dishka
-from app.tracking.ingest import Hit, Ingestor, Outcome, is_dnt_enabled
+from app.tracking.ingest import (
+    SCREEN_CLASSES,
+    Hit,
+    Ingestor,
+    Outcome,
+    PageMeasures,
+    is_dnt_enabled,
+)
 from app.web.security import client_key, get_client_ip
 from app.web.static_files import StaticFile
 
@@ -38,6 +46,12 @@ MAX_BODY_BYTES = 8192
 MAX_LOAD_TIME_MS = 10 * 60 * 1000
 # A custom event's name and properties, as kept: a few short strings. More
 # would be a log, not an analytics event (and a place for personal data).
+# The Core Web Vitals kept: a minute, at most, for LCP and INP; CLS has no
+# unit, and past 10 the page is unusable anyway.
+MAX_VITAL_MS = 60 * 1000
+MAX_CLS = 10.0
+# A language's first subtag (ISO 639): "fr", "en", "haw".
+LANGUAGE = re.compile(r"[a-z]{2,3}")
 MAX_EVENT_NAME = 64
 MAX_PROPERTIES = 10
 MAX_PROPERTY_KEY = 32
@@ -89,15 +103,39 @@ def event_properties(value: object) -> dict[str, str]:
     return properties
 
 
-def parse_load_time(value: object) -> float | None:
-    """The page's load time in milliseconds, if the tracker sent a plausible
-    one: a finite number of at most MAX_LOAD_TIME_MS. JSON booleans are ints
-    to Python, and `Infinity` parses: either would skew the averages."""
+def parse_number(value: object, maximum: float) -> float | None:
+    """A measure the tracker sent, if plausible: a finite number from 0 to
+    `maximum`. JSON booleans are ints to Python, and `Infinity` parses:
+    either would skew the averages."""
     if isinstance(value, bool) or not isinstance(value, int | float):
         return None
-    return (
-        float(value) if math.isfinite(value) and 0 < value <= MAX_LOAD_TIME_MS else None
+    return float(value) if math.isfinite(value) and 0 <= value <= maximum else None
+
+
+def parse_load_time(value: object) -> float | None:
+    """The page's load time in milliseconds: none for 0, which the browser
+    gives before the page has loaded."""
+    return parse_number(value, MAX_LOAD_TIME_MS) or None
+
+
+def parse_measures(body: dict[str, Any]) -> PageMeasures:
+    """What a heartbeat measured: the deepest scroll, a whole percentage,
+    and the Core Web Vitals so far."""
+    scroll = parse_number(body.get("scroll"), 100)
+    return PageMeasures(
+        scroll=round(scroll) if scroll is not None else None,
+        lcp_ms=parse_number(body.get("lcp"), MAX_VITAL_MS) or None,
+        inp_ms=parse_number(body.get("inp"), MAX_VITAL_MS),
+        cls=parse_number(body.get("cls"), MAX_CLS),
     )
+
+
+def parse_language(value: object) -> str:
+    """The first subtag of a browser's language ("fr" from "fr-CA"), or ""."""
+    if not isinstance(value, str):
+        return ""
+    first = value.split("-", 1)[0].strip().lower()
+    return first if LANGUAGE.fullmatch(first) else ""
 
 
 def build_hit(request: Request, body: dict[str, Any], origin: str | None) -> Hit:
@@ -118,6 +156,10 @@ def build_hit(request: Request, body: dict[str, Any], origin: str | None) -> Hit
         optout_shown=body.get("optOutShown") is True,
         event_name=event_name,
         properties=event_properties(body.get("props")) if event_name else {},
+        screen=screen if (screen := _str(body, "screen")) in SCREEN_CLASSES else "",
+        language=parse_language(body.get("language")),
+        not_found=body.get("notFound") is True,
+        page=parse_measures(body),
     )
 
 

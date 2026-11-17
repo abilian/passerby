@@ -5,6 +5,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **The tracker measures more**, for the reports of 0.5: the Core Web Vitals (LCP, INP, CLS) and how far each page is scrolled, sent with the heartbeats and once more when the page is hidden; the screen's width as a class (phone, tablet, laptop, desktop) and the browser's language. Visits keep the browser's and system's major versions. A page marked `data-404`, or that calls `abilianAnalytics.notFound()`, counts as not found. The privacy notice says so.
+
 ### Changed
 
 - **One process** runs the web app and the background jobs, on [Myxo](https://myxo.lab.abilian.com): `myxo serve layout.toml`. The jobs keep their schedules in the app's database, so each runs once per period. The `worker` process, and the `worker` and `geoip keep-updated` commands, are gone. Before each start, `myxo migrate layout.toml` creates Myxo's tables (on Hop3, `hop3.toml` runs it); `make run` starts both, restarted when a file changes.
