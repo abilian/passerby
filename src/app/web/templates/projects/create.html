@@ -1,0 +1,17 @@
+{#- A new project: its name, hostnames and privacy; the rest is in its settings once created. -#}
+{% extends "base.html" %}
+{% import "projects/settings/_fields.html" as fields with context %}
+{% block page_title %}New project{% endblock %}
+{% block pretitle %}<a href="/dashboard/">Projects</a>{% endblock %}
+{% block heading %}New project{% endblock %}
+
+{% block body %}
+{% if error %}<div class="ads-alert ads-tone-danger" role="alert"><div class="ads-alert__desc">{{ error }}</div></div>{% endif %}
+<div class="ads-with-aside">
+  <form class="ads-stack" method="post" action="/projects/create/">
+    {{ fields.general(form) }}
+    {{ fields.privacy(form, fields.buttons("/dashboard/", "Create project")) }}
+  </form>
+  <aside class="ads-stack">{{ fields.tracking_code() }}</aside>
+</div>
+{% endblock %}

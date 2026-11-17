@@ -158,10 +158,10 @@ def sidebar(**roles: bool) -> Sidebar:
 
 def test_the_menu_by_role() -> None:
     def sections(menu: Sidebar) -> list[str | None]:
-        return [group["section"] for group in menu.nav()]
+        return [group["section"] for group in menu.nav("/dashboard/")]
 
     def admin_labels(menu: Sidebar) -> list[str]:
-        return [entry["label"] for entry in menu.nav()[-1]["items"]]
+        return [entry["label"] for entry in menu.nav("/dashboard/")[-1]["items"]]
 
     assert sections(sidebar()) == [None, "Projects"]
     theirs = Project(id=uuid4(), name="Theirs", icon_version="")
@@ -175,20 +175,41 @@ def test_the_menu_by_role() -> None:
 
 
 def test_projects_in_the_menu_show_their_favicon() -> None:
-    lab, docs, new = sidebar().nav()[1]["items"]
+    lab, docs, new = sidebar().nav("/dashboard/")[1]["items"]
 
     assert lab["image"].endswith("/icon/abc")
     assert docs["image"] == ""  # its initial, then
     assert new["href"] == "/projects/create/"
 
 
-def test_a_project_page_belongs_to_its_project() -> None:
+def test_a_project_page_belongs_to_its_menu_entry() -> None:
     project = "/projects/0b9e8c1e-5d1c-4c7a-9a52-3f1e2d4c5b6a/"
 
-    assert Sidebar.current(project + "filtering/") == project
+    assert Sidebar.current(project + "filtering/") == project + "filtering/"
+    assert Sidebar.current(project + "settings/privacy/") == project + "settings/"
+    assert Sidebar.current(project + "all/pages/") == project
     assert Sidebar.current(project) == project
     assert Sidebar.current("/projects/create/") == "/projects/create/"
     assert Sidebar.current("/admin/users/") == "/admin/users/"
+
+
+def test_the_menu_lists_the_pages_of_ones_own_project() -> None:
+    menu = sidebar()
+    lab = menu.projects[0]
+    exempt = Project(id=uuid4(), name="Exempt", consent_exempt=True)
+    menu.archived.append(exempt)
+
+    def pages(path: str) -> list[str]:
+        return [entry["label"] for entry in menu.nav(path)[1]["items"]]
+
+    assert pages(f"/projects/{lab.id}/settings/alerts/") == [
+        "Report",
+        "Visits",
+        "Filtering",
+        "Settings",
+    ]
+    assert pages(f"/projects/{exempt.id}/") == ["Report", "Filtering", "Settings"]
+    assert menu.nav(f"/projects/{uuid4()}/")[1]["section"] == "Projects"  # not theirs
 
 
 @pytest.mark.parametrize(

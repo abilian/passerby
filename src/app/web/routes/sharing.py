@@ -25,7 +25,7 @@ from app.web.auth.guards import (
 from app.web.forms import (
     FormBody,
 )
-from app.web.routes.projects import project_form, settings_page
+from app.web.routes.projects import settings_page, settings_url
 from app.web.ui import Sidebar  # noqa: TC001 - Dishka
 
 
@@ -60,7 +60,7 @@ class SharingController(Controller):
                 label=data.label.strip()[:100],
             )
         )
-        return Redirect(path=f"/projects/{project.id}/settings/#sharing")
+        return Redirect(path=settings_url(project, "sharing") + "#sharing")
 
     @post("/{project_id:uuid}/viewers/")
     @inject
@@ -73,7 +73,7 @@ class SharingController(Controller):
         data: Annotated[ViewerForm, FormBody],
     ) -> Redirect | Template:
         """Let someone with an account read the project's report."""
-        settings = f"/projects/{project.id}/settings/"
+        settings = settings_url(project, "sharing")
         email = normalize_email(data.email)
         viewer = await db.scalar(select(User).where(User.email == email))
         if viewer is None:
@@ -82,7 +82,7 @@ class SharingController(Controller):
                 "under Administration > Users."
             )
             return await settings_page(
-                db, user, sidebar, project, project_form(project),
+                db, user, sidebar, project, "sharing",
                 viewer_error=error, status_code=400,
             )  # fmt: skip
         if viewer.id != user.id and not await db.scalar(
@@ -108,7 +108,7 @@ class SharingController(Controller):
                 ProjectViewer.id == viewer_id, ProjectViewer.project_id == project.id
             )
         )
-        return Redirect(path=f"/projects/{project.id}/settings/#access")
+        return Redirect(path=settings_url(project, "sharing") + "#access")
 
     @post("/{project_id:uuid}/share/{link_id:uuid}/delete")
     @inject
@@ -124,4 +124,4 @@ class SharingController(Controller):
                 ShareLink.id == link_id, ShareLink.project_id == project.id
             )
         )
-        return Redirect(path=f"/projects/{project.id}/settings/#sharing")
+        return Redirect(path=settings_url(project, "sharing") + "#sharing")

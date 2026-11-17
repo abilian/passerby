@@ -20,7 +20,7 @@ from tests.c_e2e.conftest import add_visit, as_device, make_project
 
 pytestmark = pytest.mark.anyio
 
-PASSWORD = re.compile(r'aria-label="Password of [^"]+"[^>]*value="([^"]+)"')
+PASSWORD = re.compile(r'aria-label="Password of [^"]+">([^<]+)<')
 
 
 def stored(db_session, email: str) -> User:

@@ -81,3 +81,12 @@
   {% endfor %}
 </ul>
 {% endmacro %}
+
+{# Text to copy, not to edit: a snippet, a link, a token. As code, with a
+   button putting it on the clipboard (app.js). #}
+{% macro copyable(text, label) %}
+<div class="aa-copy">
+  <pre class="aa-code" aria-label="{{ label }}">{{ text }}</pre>
+  <button type="button" class="ads-btn ads-btn--ghost ads-btn--sm" data-aa-copy aria-label="Copy the {{ label | lower }}">{{ icon("copy") }} Copy</button>
+</div>
+{% endmacro %}

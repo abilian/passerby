@@ -34,6 +34,10 @@ async def test_every_page_passes_the_document_checks(
         f"{p}/details/pages/",
         f"{p}/filtering/",
         f"{p}/settings/",
+        f"{p}/settings/tracking/",
+        f"{p}/settings/privacy/",
+        f"{p}/settings/alerts/",
+        f"{p}/settings/sharing/",
         f"{p}/visits/",
     ]
 

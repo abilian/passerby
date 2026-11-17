@@ -48,13 +48,13 @@ async def test_a_viewer_reads_the_report_and_nothing_else(
     async with AsyncTestClient(app=litestar_app) as client:
         as_device(client, owner_cookies)
         await client.post(base + "viewers/", data={"email": "Client@Example.com "})
-        settings = await client.get(base + "settings/")
+        settings = await client.get(base + "settings/sharing/")
         as_device(client, client_cookies)
         overview = await client.get("/dashboard/")
         report = await client.get(base + "?range=24h")
         closed = [
             (await client.get(base + page)).status_code
-            for page in ("settings/", "visits/", "filtering/")
+            for page in ("settings/", "settings/privacy/", "visits/", "filtering/")
         ]
 
     assert [v.user_id for v in viewers(db_session)] == [client_user.id]
@@ -64,7 +64,7 @@ async def test_a_viewer_reads_the_report_and_nothing_else(
     assert report.status_code == 200
     assert "/pricing" in report.text
     assert base + "settings/" not in report.text
-    assert closed == [403, 403, 403]
+    assert closed == [403, 403, 403, 403]
 
 
 async def test_remove_a_viewer(

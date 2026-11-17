@@ -64,3 +64,13 @@ document.addEventListener("click", function (event) {
     input.value = value;
   });
 });
+
+// A copy button (`data-aa-copy`) puts the text before it on the clipboard.
+document.addEventListener("click", function (event) {
+  var button = event.target.closest("[data-aa-copy]");
+  if (!button) return;
+  navigator.clipboard.writeText(button.previousElementSibling.textContent).then(function () {
+    button.lastChild.textContent = " Copied";
+    setTimeout(function () { button.lastChild.textContent = " Copy"; }, 2000);
+  });
+});

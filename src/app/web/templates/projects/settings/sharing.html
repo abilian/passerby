@@ -1,0 +1,49 @@
+{#- A project's settings: who may read its report, with an account or a link. -#}
+{% extends "projects/settings/_page.html" %}
+{% block settings %}
+<div class="ads-split">
+    {# Viewers: people with an account who may read the report, and nothing else. #}
+    <div class="ads-card" id="access">
+      <div class="ads-card__head"><h2 class="ads-card__title">People with access</h2></div>
+      <div class="ads-card__body ads-stack ads-gap-sm">
+        <p class="ads-muted">They see this project's report when they sign in, read-only, as with a share link.</p>
+        {% if viewer_error %}<div class="ads-alert ads-tone-danger" role="alert"><div class="ads-alert__desc">{{ viewer_error }}</div></div>{% endif %}
+        {% for viewer_id, email in viewers %}
+        <div class="ads-spread">
+          <span>{{ email }}</span>
+          <form method="post" action="/projects/{{ project.id }}/viewers/{{ viewer_id }}/delete">
+            <button class="ads-btn ads-btn--ghost ads-btn--sm" aria-label="Remove {{ email }}">Remove</button>
+          </form>
+        </div>
+        {% endfor %}
+        <form class="ads-cluster ads-gap-sm" method="post" action="/projects/{{ project.id }}/viewers/">
+          <input class="ads-input" name="email" type="email" required placeholder="Their account's email" aria-label="Email of the person to add">
+          <button class="ads-btn ads-btn--sm">{{ icon("user-plus") }} Add person</button>
+        </form>
+      </div>
+    </div>
+    {# Share links: the report, read-only, for people without an account. #}
+    <div class="ads-card" id="sharing">
+      <div class="ads-card__head"><h2 class="ads-card__title">Share links</h2></div>
+      <div class="ads-card__body ads-stack ads-gap-sm">
+        <p class="ads-muted">Anyone with a link sees this project's report, read-only: figures and breakdowns, not the visit log or the settings. Revoke a link to close it.</p>
+        {% for link in share_links %}
+        <div class="ads-stack ads-gap-sm">
+          <div class="ads-spread">
+            <strong>{{ link.label or "Untitled link" }}</strong>
+            <form method="post" action="/projects/{{ project.id }}/share/{{ link.id }}/delete"
+                  onsubmit="return confirm('Revoke this link? Whoever has it will no longer see the report.')">
+              <button class="ads-btn ads-btn--ghost ads-btn--sm">Revoke</button>
+            </form>
+          </div>
+          {{ m.copyable(request.base_url ~ "share/" ~ link.token ~ "/", "Link for " ~ (link.label or "untitled")) }}
+        </div>
+        {% endfor %}
+        <form class="ads-cluster ads-gap-sm" method="post" action="/projects/{{ project.id }}/share/">
+          <input class="ads-input" name="label" placeholder="For whom: the client, the board…" aria-label="Who the link is for" maxlength="100">
+          <button class="ads-btn ads-btn--sm">{{ icon("share") }} New link</button>
+        </form>
+      </div>
+    </div>
+</div>
+{% endblock %}

@@ -28,7 +28,7 @@ async def test_share_then_revoke(
         as_device(client, owner_cookies)
         await client.post(f"/projects/{project.id}/share/", data={"label": "Client"})
         [link] = links(db_session)
-        settings = await client.get(f"/projects/{project.id}/settings/")
+        settings = await client.get(f"/projects/{project.id}/settings/sharing/")
         as_device(client, {})  # someone without an account
         shared = await client.get(f"/share/{link.token}/?range=24h")
         as_device(client, owner_cookies)

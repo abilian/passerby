@@ -14,7 +14,7 @@
 <div class="ads-alert ads-tone-warning" role="status">
   <div class="ads-stack ads-gap-sm">
     <div class="ads-alert__desc">The password of <strong>{{ password_for.email }}</strong>, shown once: pass it on, and have them change it on their account page.</div>
-    <input class="ads-input" readonly aria-label="Password of {{ password_for.email }}" onfocus="this.select()" value="{{ password }}">
+    {{ m.copyable(password, "Password of " ~ password_for.email) }}
   </div>
 </div>
 {% endif %}

@@ -321,3 +321,21 @@
 .aa-notes__form { flex-wrap: nowrap; }
 .aa-notes__form .ads-input { width: auto; }
 .aa-notes__form .ads-input[name="text"] { flex: 1; min-width: 0; }
+
+/* Text to copy (_macros.copyable): code on the sunken ground, as ADS draws a
+   log, wrapped to the width; its button beside it. */
+.aa-copy { display: flex; align-items: flex-start; gap: var(--ads-space-2); }
+.aa-code {
+  flex: 1; min-width: 0; margin: 0;
+  padding: var(--ads-space-2) var(--ads-space-3);
+  white-space: pre-wrap; overflow-wrap: anywhere;
+  max-height: 16rem; overflow: auto;
+  background: var(--ads-sunken); border-radius: var(--ads-radius);
+}
+
+/* A form's buttons at its foot, on the right: Cancel, then Save. */
+.aa-buttons { justify-content: flex-end; }
+
+/* A small button's icon at the small line's size: at its own 24px it makes
+   the button taller than one without an icon (ADS request 32). */
+.ads-btn--sm > .ads-icon { width: var(--ads-line-sm); height: var(--ads-line-sm); }

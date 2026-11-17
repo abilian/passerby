@@ -5,12 +5,13 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from typing import Annotated, Any
+from pathlib import PurePosixPath
+from typing import TYPE_CHECKING, Annotated, Any
 from uuid import UUID  # noqa: TC003 - Litestar reads it at runtime
 
 from advanced_alchemy.filters import OrderBy
 from dishka.integrations.litestar import FromDishka, inject
-from litestar import Controller, Response, get, post
+from litestar import Controller, Request, Response, get, post
 from litestar.datastructures import (
     UploadFile,  # noqa: TC002 - Litestar reads it at runtime
 )
@@ -72,21 +73,42 @@ from app.web.repositories import (
 )
 from app.web.ui import Sidebar  # noqa: TC001 - Dishka
 
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
 
 @dataclass
-class ProjectForm:
-    """The create and settings forms. Checkboxes are absent when unticked."""
+class GeneralForm:
+    """The project's name and hostnames."""
 
     name: str
     patterns: str = ""
+
+
+@dataclass
+class PrivacyForm:
+    """What is recorded, and kept how long. Checkboxes are absent when
+    unticked."""
+
     respect_dnt: str = ""
     consent_exempt: str = ""
     ignored_ips: str = ""
     blocked_countries: str = ""
     excluded_asns: str = ""
     retention_days: str = ""
+
+
+@dataclass
+class AlertsForm:
+    """Where the project's alerts go."""
+
     webhook_url: str = ""
     email_alerts: str = ""
+
+
+@dataclass
+class NewProjectForm(PrivacyForm, GeneralForm):
+    """A new project: its name and hostnames, and its privacy."""
 
 
 @dataclass
@@ -113,9 +135,9 @@ def suggested_patterns(hostname: str) -> list[str]:
     ]
 
 
-async def apply_form(db: AsyncSession, project: Project, form: ProjectForm) -> None:
-    """Validate the whole form, then copy it onto the project; on FormError
-    the project is left as it was."""
+async def apply_general(db: AsyncSession, project: Project, form: GeneralForm) -> None:
+    """Validate the name and hostnames, then copy them onto the project; on
+    FormError the project is left as it was."""
     name = form.name.strip()
     if not name:
         msg = "The name is required."
@@ -129,43 +151,70 @@ async def apply_form(db: AsyncSession, project: Project, form: ProjectForm) -> N
     if taken_list := list(taken):
         msg = f"Already claimed by another project: {', '.join(taken_list)}"
         raise FormError(msg)
-
-    ignored_ips = parse_networks(form.ignored_ips)
-    blocked_countries = parse_countries(form.blocked_countries)
-    excluded_asns = parse_asns(form.excluded_asns)
-    retention_days = parse_retention(form.retention_days)
-    webhook_url = parse_webhook(form.webhook_url)
-
     project.name = name
-    project.respect_dnt = bool(form.respect_dnt)
-    project.consent_exempt = bool(form.consent_exempt)
-    project.ignored_ips = ignored_ips
-    project.blocked_countries = blocked_countries
-    project.excluded_asns = excluded_asns
-    project.retention_days = retention_days
-    project.email_alerts = bool(form.email_alerts)
-    if webhook_url != project.webhook_url:  # a new address: its old error is moot
-        project.webhook_url, project.webhook_error = webhook_url, ""
     existing = {p.pattern: p for p in project.host_patterns}
     project.host_patterns = [
         existing.get(pattern) or HostPattern(pattern=pattern) for pattern in patterns
     ]
 
 
-def project_form(project: Project) -> ProjectForm:
-    """The settings form, filled in with the project's settings."""
-    return ProjectForm(
-        name=project.name,
-        patterns="\n".join(p.pattern for p in project.host_patterns),
-        respect_dnt="on" if project.respect_dnt else "",
-        consent_exempt="on" if project.consent_exempt else "",
-        ignored_ips=project.ignored_ips,
-        blocked_countries=project.blocked_countries,
-        excluded_asns=project.excluded_asns,
-        retention_days=str(project.retention_days or ""),
-        webhook_url=project.webhook_url,
-        email_alerts="on" if project.email_alerts else "",
-    )
+def apply_privacy(project: Project, form: PrivacyForm) -> None:
+    """Validate the privacy settings, then copy them onto the project."""
+    ignored_ips = parse_networks(form.ignored_ips)
+    blocked_countries = parse_countries(form.blocked_countries)
+    excluded_asns = parse_asns(form.excluded_asns)
+    retention_days = parse_retention(form.retention_days)
+    project.respect_dnt = bool(form.respect_dnt)
+    project.consent_exempt = bool(form.consent_exempt)
+    project.ignored_ips = ignored_ips
+    project.blocked_countries = blocked_countries
+    project.excluded_asns = excluded_asns
+    project.retention_days = retention_days
+
+
+def apply_alerts(project: Project, form: AlertsForm) -> None:
+    """Validate the alerts' channels, then copy them onto the project."""
+    webhook_url = parse_webhook(form.webhook_url)
+    project.email_alerts = bool(form.email_alerts)
+    if webhook_url != project.webhook_url:  # a new address: its old error is moot
+        project.webhook_url, project.webhook_error = webhook_url, ""
+
+
+# The settings' pages, by their address under /settings/ (the first's is
+# none), with their titles; and the form of those that have one, filled in
+# with the project's settings.
+SETTINGS = {
+    "": "General",
+    "tracking": "Tracking",
+    "privacy": "Privacy",
+    "alerts": "Alerts",
+    "sharing": "Sharing",
+}
+FORMS: dict[str, Callable[[Project], Any]] = {
+    "": lambda p: GeneralForm(
+        name=p.name, patterns="\n".join(h.pattern for h in p.host_patterns)
+    ),
+    "privacy": lambda p: PrivacyForm(
+        respect_dnt="on" if p.respect_dnt else "",
+        consent_exempt="on" if p.consent_exempt else "",
+        ignored_ips=p.ignored_ips,
+        blocked_countries=p.blocked_countries,
+        excluded_asns=p.excluded_asns,
+        retention_days=str(p.retention_days or ""),
+    ),
+    "alerts": lambda p: AlertsForm(
+        webhook_url=p.webhook_url, email_alerts="on" if p.email_alerts else ""
+    ),
+}
+
+
+def settings_url(project: Project, section: str = "") -> str:
+    return f"/projects/{project.id}/settings/" + (f"{section}/" if section else "")
+
+
+def saved(project: Project, section: str) -> Redirect:
+    """Back to the settings' page, which says they are saved."""
+    return Redirect(path=settings_url(project, section), query_params={"saved": "1"})
 
 
 async def settings_page(
@@ -173,19 +222,24 @@ async def settings_page(
     user: User,
     sidebar: Sidebar,
     project: Project,
-    form: ProjectForm,
+    section: str,
+    form: Any = None,
     *,
     status_code: int = 200,
     **messages: str,
 ) -> Template:
-    """The project's settings, with the form as given, and what went wrong
-    or was refused (`error`, `icon_error`, `viewer_error`, `goal_error`)."""
+    """One page of the project's settings, with its form as given (or as
+    saved), and what went wrong or was refused (`error`, `icon_error`,
+    `viewer_error`, `goal_error`)."""
+    # ponytail: each page loads what any page shows; a few small queries.
     sites = await project_sites(db, project)
     context = {
         "user": user,
         "sidebar": sidebar,
         "project": project,
-        "form": form,
+        "section": section,
+        "sections": SETTINGS,
+        "form": form or (FORMS[section](project) if section in FORMS else None),
         "sites": sites,
         # The watched sites' status, by site.
         "uptimes": {u.site.id: u for u in await uptimes(db, project.id, utcnow())},
@@ -201,7 +255,11 @@ async def settings_page(
         ),
         **messages,
     }
-    return Template("projects/form.html", context=context, status_code=status_code)
+    return Template(
+        f"projects/settings/{section or 'general'}.html",
+        context=context,
+        status_code=status_code,
+    )
 
 
 async def unclaimed_page(
@@ -342,9 +400,9 @@ class ProjectsController(Controller):
     async def create_form(
         self, user: FromDishka[User], sidebar: FromDishka[Sidebar]
     ) -> Template:
-        form = ProjectForm(name="", respect_dnt="on", consent_exempt="on")
+        form = NewProjectForm(name="", respect_dnt="on", consent_exempt="on")
         return Template(
-            "projects/form.html",
+            "projects/create.html",
             context={"user": user, "sidebar": sidebar, "form": form},
         )
 
@@ -356,14 +414,15 @@ class ProjectsController(Controller):
         user: FromDishka[User],
         db: FromDishka[AsyncSession],
         icons: FromDishka[IconFetcher],
-        data: Annotated[ProjectForm, FormBody],
+        data: Annotated[NewProjectForm, FormBody],
     ) -> Redirect | Template:
         project = Project(name="", owner_id=user.id, host_patterns=[])
         try:
-            await apply_form(db, project, data)
+            apply_privacy(project, data)
+            await apply_general(db, project, data)
         except FormError as e:
             context = {"user": user, "sidebar": sidebar, "form": data, "error": str(e)}
-            return Template("projects/form.html", context=context, status_code=400)
+            return Template("projects/create.html", context=context, status_code=400)
         # Before any write: the fetch takes up to 10 s, and an open write
         # transaction would hold the tracker's writes back meanwhile (SQLite).
         await icons.refresh(project)
@@ -407,7 +466,7 @@ class ProjectsController(Controller):
         else:
             project.host_patterns.append(HostPattern(pattern=data.pattern))
             await db.delete(host)
-            return Redirect(path=f"/projects/{project.id}/settings/")
+            return Redirect(path=settings_url(project))
         return await unclaimed_page(user, sidebar, host_repo, error, status_code=400)
 
     @post("/unclaimed/{host_id:uuid}/dismiss/", guards=[staff_guard])
@@ -445,38 +504,80 @@ class ProjectsController(Controller):
         page = f"/projects/{project.id}/"
         return Redirect(path=data.next if data.next.startswith(page) else page)
 
-    @get("/{project_id:uuid}/settings/")
+    # Static paths: a page with a form shares its path with the form's POST.
+    @get([f"/{{project_id:uuid}}/settings/{s}{'/' if s else ''}" for s in SETTINGS])
     @inject
     async def settings_form(
         self,
+        request: Request,
         user: FromDishka[User],
         sidebar: FromDishka[Sidebar],
         project: FromDishka[Project],
         db: FromDishka[AsyncSession],
     ) -> Template:
-        return await settings_page(db, user, sidebar, project, project_form(project))
+        page = PurePosixPath(request.url.path).name  # "settings" for General's
+        section = "" if page == "settings" else page
+        return await settings_page(db, user, sidebar, project, section)
 
     @post("/{project_id:uuid}/settings/")
     @inject
-    async def update_settings(
+    async def update_general(
         self,
         sidebar: FromDishka[Sidebar],
         user: FromDishka[User],
         project: FromDishka[Project],
         db: FromDishka[AsyncSession],
         icons: FromDishka[IconFetcher],
-        data: Annotated[ProjectForm, FormBody],
+        data: Annotated[GeneralForm, FormBody],
     ) -> Redirect | Template:
         hostnames = [p.pattern for p in project.host_patterns]
         try:
-            await apply_form(db, project, data)
+            await apply_general(db, project, data)
         except FormError as e:
             return await settings_page(
-                db, user, sidebar, project, data, error=str(e), status_code=400
+                db, user, sidebar, project, "", data, error=str(e), status_code=400
             )
         if [p.pattern for p in project.host_patterns] != hostnames:
             await icons.refresh(project)
-        return Redirect(path=f"/projects/{project.id}/")
+        return saved(project, "")
+
+    @post("/{project_id:uuid}/settings/privacy/")
+    @inject
+    async def update_privacy(
+        self,
+        sidebar: FromDishka[Sidebar],
+        user: FromDishka[User],
+        project: FromDishka[Project],
+        db: FromDishka[AsyncSession],
+        data: Annotated[PrivacyForm, FormBody],
+    ) -> Redirect | Template:
+        try:
+            apply_privacy(project, data)
+        except FormError as e:
+            return await settings_page(
+                db, user, sidebar, project, "privacy", data,
+                error=str(e), status_code=400,
+            )  # fmt: skip
+        return saved(project, "privacy")
+
+    @post("/{project_id:uuid}/settings/alerts/")
+    @inject
+    async def update_alerts(
+        self,
+        sidebar: FromDishka[Sidebar],
+        user: FromDishka[User],
+        project: FromDishka[Project],
+        db: FromDishka[AsyncSession],
+        data: Annotated[AlertsForm, FormBody],
+    ) -> Redirect | Template:
+        try:
+            apply_alerts(project, data)
+        except FormError as e:
+            return await settings_page(
+                db, user, sidebar, project, "alerts", data,
+                error=str(e), status_code=400,
+            )  # fmt: skip
+        return saved(project, "alerts")
 
     @get("/{project_id:uuid}/icon/{version:str}")
     @inject
@@ -514,16 +615,14 @@ class ProjectsController(Controller):
         data: Annotated[UploadFile, Body(media_type=RequestEncodingType.MULTI_PART)],
     ) -> Redirect | Template:
         """Replace the project's icon with an image of the owner's."""
-        settings = f"/projects/{project.id}/settings/"
         try:
             icon = as_icon(await data.read(MAX_ICON_BYTES + 1))
         except IconError as e:
             return await settings_page(
-                db, user, sidebar, project, project_form(project),
-                icon_error=str(e), status_code=400,
-            )  # fmt: skip
+                db, user, sidebar, project, "", icon_error=str(e), status_code=400
+            )
         set_icon(project, icon, uploaded=True)
-        return Redirect(path=settings)
+        return Redirect(path=settings_url(project))
 
     @post("/{project_id:uuid}/icon/fetch/")
     @inject
@@ -533,21 +632,21 @@ class ProjectsController(Controller):
         """Go back to the site's favicon, fetched again."""
         project.icon_uploaded = False
         await icons.refresh(project)
-        return Redirect(path=f"/projects/{project.id}/settings/")
+        return Redirect(path=settings_url(project))
 
     @post("/{project_id:uuid}/archive/")
     @inject
     async def archive(self, project: FromDishka[Project]) -> Redirect:
         """Stop recording the project's hits, and keep its data."""
         project.status = StatusEnum.ARCHIVED
-        return Redirect(path=f"/projects/{project.id}/settings/")
+        return Redirect(path=settings_url(project))
 
     @post("/{project_id:uuid}/restore/")
     @inject
     async def restore(self, project: FromDishka[Project]) -> Redirect:
         """Record the project's hits again."""
         project.status = StatusEnum.ACTIVE
-        return Redirect(path=f"/projects/{project.id}/settings/")
+        return Redirect(path=settings_url(project))
 
     @post("/{project_id:uuid}/sites/{site_id:uuid}/archive/")
     @inject
@@ -563,7 +662,7 @@ class ProjectsController(Controller):
             .where(Site.id == site_id, Site.project_id == project.id)
             .values(archived_at=utcnow())
         )
-        return Redirect(path=f"/projects/{project.id}/settings/#sites")
+        return Redirect(path=settings_url(project) + "#sites")
 
     @post("/{project_id:uuid}/sites/{site_id:uuid}/restore/")
     @inject
@@ -579,7 +678,7 @@ class ProjectsController(Controller):
             .where(Site.id == site_id, Site.project_id == project.id)
             .values(archived_at=None)
         )
-        return Redirect(path=f"/projects/{project.id}/settings/#sites")
+        return Redirect(path=settings_url(project) + "#sites")
 
     @post("/{project_id:uuid}/sites/{site_id:uuid}/watch/")
     @inject
@@ -602,7 +701,7 @@ class ProjectsController(Controller):
             msg = f"Check an http or https address of {site.hostname}."
             raise ClientException(msg)
         site.liveness_url = url
-        return Redirect(path=f"/projects/{project.id}/settings/#sites")
+        return Redirect(path=settings_url(project, "alerts") + "#uptime")
 
     @post("/{project_id:uuid}/sites/{site_id:uuid}/unwatch/")
     @inject
@@ -618,7 +717,7 @@ class ProjectsController(Controller):
             .where(Site.id == site_id, Site.project_id == project.id)
             .values(liveness_url="")
         )
-        return Redirect(path=f"/projects/{project.id}/settings/#sites")
+        return Redirect(path=settings_url(project, "alerts") + "#uptime")
 
     @post("/{project_id:uuid}/delete/")
     @inject

@@ -13,6 +13,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`abilian-analytics worker`** runs the background jobs, each at its interval; a failing job is retried at its next turn without stopping the others. On Hop3, the `geoip` worker becomes `worker`.
 - **Notes on the chart**: a dated text, added from a project's report, marked on its chart with a dashed line. Share links and viewers see them.
 
+### Changed
+
+- **A project's settings** are five pages, each saved separately: General, Tracking, Privacy, Alerts and Sharing. Checking that a site answers moved from the Sites card to the Alerts page. A new project's page asks for its name, hostnames and privacy settings only. Each form ends with Cancel and Save buttons. Snippets, links, tokens and the privacy notice show as code with a Copy button, no longer as read-only fields.
+- **The menu** lists the current project's pages under the project's name: Report, Visits, Filtering and Settings.
+
 ## [0.4.0] - 2026-11-16
 
 ### Added

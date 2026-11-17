@@ -17,7 +17,7 @@
 {% block brand_mark %}<span class="ads-brand__mark"><img src="{{ static }}/abilian-mark.png" alt=""></span>{% endblock %}
 {% block brand_name %}<span class="aa-brandname">Abilian Analytics</span>{% endblock %}
 
-{% block nav %}{{ ads_nav.menu(sidebar.nav(), sidebar.current(path)) }}{% endblock %}
+{% block nav %}{{ ads_nav.menu(sidebar.nav(path), sidebar.current(path)) }}{% endblock %}
 
 {% block topbar_start %}
 <form class="ads-input-icon" method="get" action="/projects/search/" role="search">

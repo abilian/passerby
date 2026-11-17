@@ -64,7 +64,7 @@ async def test_a_refused_password_change(
     assert stored(db_session).check_password("owner-password")
 
 
-TOKEN = re.compile(r'aria-label="Your new API token"[^>]*value="([^"]+)"')
+TOKEN = re.compile(r'aria-label="Your new API token">([^<]+)<')
 
 
 async def api_me(client: AsyncTestClient, token: str) -> int:

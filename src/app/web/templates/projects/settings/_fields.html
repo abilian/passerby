@@ -1,0 +1,91 @@
+{#- The settings' cards shared by a new project's page and the settings' pages:
+    their fields, filled from `form`. `buttons` go in the last card's foot. -#}
+
+{% import "_macros.html" as m with context %}
+
+{#- A form's buttons, at its foot: Cancel (to `cancel`, the edits dropped), then Save. -#}
+{% macro buttons(cancel, label="Save") %}
+<div class="ads-card__foot aa-buttons">
+  <a class="ads-btn ads-btn--sm" href="{{ cancel }}">Cancel</a>
+  <button class="ads-btn ads-btn--sm ads-btn--primary">{{ icon("device-floppy") }} {{ label }}</button>
+</div>
+{% endmacro %}
+
+{% macro general(form, buttons="") %}
+<div class="ads-card">
+  <div class="ads-card__head"><h2 class="ads-card__title">Project</h2></div>
+  <div class="ads-card__body ads-stack">
+    <div class="ads-field">
+      <label class="ads-label ads-label--required" for="name">Name</label>
+      <input class="ads-input" id="name" name="name" value="{{ form.name }}" required>
+    </div>
+    <div class="ads-field">
+      <label class="ads-label ads-label--required" for="patterns">Hostnames</label>
+      <textarea class="ads-textarea" id="patterns" name="patterns" rows="3" placeholder="example.com&#10;*.example.com" aria-describedby="patterns-help" required>{{ form.patterns }}</textarea>
+      <span class="ads-help" id="patterns-help">One per line. <code>example.com</code> also covers <code>www.example.com</code>; <code>*.example.com</code> covers every subdomain. A matching hostname becomes a site of this project on its first visit.</span>
+    </div>
+  </div>
+  {{ buttons }}
+</div>
+{% endmacro %}
+
+{% macro privacy(form, buttons="") %}
+<div class="ads-card">
+  <div class="ads-card__head"><h2 class="ads-card__title">Privacy</h2></div>
+  <div class="ads-card__body ads-stack">
+    <label class="ads-switch">
+      <input type="checkbox" name="respect_dnt"{{ " checked" if form.respect_dnt }}>
+      <span class="ads-switch__track"></span>
+      Ignore visitors who send Do Not Track or Global Privacy Control
+    </label>
+    <label class="ads-switch">
+      <input type="checkbox" name="consent_exempt"{{ " checked" if form.consent_exempt }} aria-describedby="exempt-help">
+      <span class="ads-switch__track"></span>
+      Consent-exempt mode
+    </label>
+    <span class="ads-help" id="exempt-help">Collects and shows only what the CNIL's exemption from consent allows, so the sites need no consent banner for this measurement: no campaign parameters, referrers reduced to their site, no visit log, and no figure under {{ min_visits }} visits. Visits already recorded keep their details.</span>
+    <div class="ads-field">
+      <label class="ads-label" for="ignored">Ignored networks</label>
+      <input class="ads-input" id="ignored" name="ignored_ips" value="{{ form.ignored_ips }}" placeholder="203.0.113.0/24, 2001:db8::/32" aria-describedby="ignored-help">
+      <span class="ads-help" id="ignored-help">Comma-separated. Visits from these networks (your office) are not recorded at all.</span>
+    </div>
+  </div>
+</div>
+
+<div class="ads-card">
+  <div class="ads-card__head"><div>
+    <h2 class="ads-card__title">Filtering and retention</h2>
+    <p class="ads-card__subtitle">Bots, automated browsers, hosting networks and referrer spam are always left out of the reports.</p>
+  </div></div>
+  <div class="ads-card__body ads-stack">
+    <div class="ads-field">
+      <label class="ads-label" for="countries">Blocked countries</label>
+      <input class="ads-input" id="countries" name="blocked_countries" value="{{ form.blocked_countries }}" placeholder="CN, RU" aria-describedby="countries-help">
+      <span class="ads-help" id="countries-help">Comma-separated ISO codes. Their visits are recorded but left out of the reports, and listed under Filtering.</span>
+    </div>
+    <div class="ads-field">
+      <label class="ads-label" for="networks">Hosting networks to leave out</label>
+      <input class="ads-input" id="networks" name="excluded_asns" value="{{ form.excluded_asns }}" placeholder="AS200651, AS56655" aria-describedby="networks-help">
+      <span class="ads-help" id="networks-help">Network numbers, comma-separated, of hosting providers the shipped list misses. The Filtering page shows which networks visits came from.</span>
+    </div>
+    <div class="ads-field">
+      <label class="ads-label" for="retention">Keep visits for (days)</label>
+      <input class="ads-input" id="retention" name="retention_days" type="number" min="1" value="{{ form.retention_days }}" placeholder="Forever" aria-describedby="retention-help">
+      <span class="ads-help" id="retention-help">Older visits are deleted every day; leave empty to keep everything. Visits left out of the reports are deleted sooner, after a delay set for the whole server.</span>
+    </div>
+  </div>
+  {{ buttons }}
+</div>
+{% endmacro %}
+
+{% macro tracking_code() %}
+<div class="ads-card">
+  <div class="ads-card__head"><h2 class="ads-card__title">Tracking code</h2></div>
+  <div class="ads-card__body ads-stack ads-gap-sm">
+    <p class="ads-muted">The same snippet for every site of every project. Hits count for a project when the page's hostname matches one of its hostnames.</p>
+    {{ m.copyable('<script defer src="' ~ request.base_url ~ 't.js"></script>', "Tracking code") }}
+    <p class="ads-muted">On each site's privacy page, this element shows a checkbox with which visitors stop being counted:</p>
+    {{ m.copyable('<div data-aa-optout></div>', "Opt-out switch") }}
+  </div>
+</div>
+{% endmacro %}

@@ -1,0 +1,31 @@
+{#- A project's settings: the tracking code, and the goals the report counts. -#}
+{% extends "projects/settings/_page.html" %}
+{% block settings %}
+<div class="ads-stack">
+  {{ fields.tracking_code() }}
+  {# Goals: what the report counts as a success. #}
+  <div class="ads-card" id="goals">
+    <div class="ads-card__head"><h2 class="ads-card__title">Goals</h2></div>
+    <div class="ads-card__body ads-stack ads-gap-sm">
+      <p class="ads-muted">The report counts the visits that reached each goal: saw a page, or sent an event. A page ending with <code>*</code> covers every page under it, as <code>/docs/*</code>.</p>
+      {% if goal_error %}<div class="ads-alert ads-tone-danger" role="alert"><div class="ads-alert__desc">{{ goal_error }}</div></div>{% endif %}
+      {% for goal in goals %}
+      <div class="ads-spread">
+        <span>{{ "Page" if goal.kind == "page" else "Event" }} <code>{{ goal.value }}</code></span>
+        <form method="post" action="/projects/{{ project.id }}/goals/{{ goal.id }}/delete">
+          <button class="ads-btn ads-btn--ghost ads-btn--sm" aria-label="Remove the goal {{ goal.value }}">Remove</button>
+        </form>
+      </div>
+      {% endfor %}
+      <form class="ads-cluster ads-gap-sm" method="post" action="/projects/{{ project.id }}/goals/">
+        <select class="ads-select" name="kind" aria-label="Kind of goal">
+          <option value="page">Page</option>
+          <option value="event">Event</option>
+        </select>
+        <input class="ads-input" name="value" required maxlength="255" placeholder="/pricing, /docs/*, Signup" aria-label="Page or event name">
+        <button class="ads-btn ads-btn--sm">{{ icon("plus") }} Add goal</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

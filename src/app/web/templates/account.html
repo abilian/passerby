@@ -43,7 +43,7 @@
       <p class="ads-muted">The read-only API (<a href="/docs">documentation</a>) takes it as <code>Authorization: Bearer …</code>. One token at a time: a new one replaces the old.</p>
       {% if token %}
       <div class="ads-alert ads-tone-warning" role="status"><div class="ads-alert__desc">Copy it now: it is shown once, and only its fingerprint is kept.</div></div>
-      <input class="ads-input" readonly aria-label="Your new API token" onfocus="this.select()" value="{{ token }}">
+      {{ m.copyable(token, "Your new API token") }}
       {% endif %}
       {% if user.api_token_hash %}
       <p>A token is active, until {{ when(user.api_token_expires_at, user.timezone) }}.</p>

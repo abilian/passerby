@@ -18,7 +18,7 @@ from app.projects.models import Project  # noqa: TC001 - Dishka
 from app.reporting.models import PREFIX_MARK, Goal, GoalKind
 from app.web.auth.guards import auth_guard
 from app.web.forms import FormBody, FormError
-from app.web.routes.projects import project_form, settings_page
+from app.web.routes.projects import settings_page, settings_url
 from app.web.routes.tracker import MAX_EVENT_NAME
 from app.web.ui import Sidebar  # noqa: TC001 - Dishka
 
@@ -81,7 +81,7 @@ class GoalsController(Controller):
             await check_room(db, project)
         except FormError as e:
             return await settings_page(
-                db, user, sidebar, project, project_form(project),
+                db, user, sidebar, project, "tracking",
                 goal_error=str(e), status_code=400,
             )  # fmt: skip
         if not await db.scalar(
@@ -90,7 +90,7 @@ class GoalsController(Controller):
             )
         ):
             db.add(Goal(project_id=project.id, kind=kind, value=value))
-        return Redirect(path=f"/projects/{project.id}/settings/#goals")
+        return Redirect(path=settings_url(project, "tracking") + "#goals")
 
     @post("/{project_id:uuid}/goals/{goal_id:uuid}/delete")
     @inject
@@ -104,4 +104,4 @@ class GoalsController(Controller):
         await db.execute(
             delete(Goal).where(Goal.id == goal_id, Goal.project_id == project.id)
         )
-        return Redirect(path=f"/projects/{project.id}/settings/#goals")
+        return Redirect(path=settings_url(project, "tracking") + "#goals")

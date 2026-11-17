@@ -1,0 +1,23 @@
+{#- The frame of a project's settings' pages: the tabs between them, what went
+    wrong or was saved. A form's Save button is at its foot; what has its own
+    button (add, remove, archive) takes effect at once.
+
+    Context: `project`, `section` (this page's, "" for General), `sections`
+    (address: title), `form` (None on a page without one), `error`. -#}
+{% extends "base.html" %}
+{% import "projects/settings/_fields.html" as fields with context %}
+{% set report = "/projects/" ~ project.id ~ "/" %}
+{% block page_title %}{{ project.name }} settings: {{ sections[section] }}{% endblock %}
+{% block pretitle %}<a href="/dashboard/">Projects</a> › <a href="{{ report }}">{{ project.name }}</a>{% endblock %}
+{% block heading %}Settings{% endblock %}
+
+{% block body %}
+<nav class="ads-tabs" aria-label="Settings">
+  {% for address, title in sections.items() %}
+  <a class="ads-tab" href="{{ report }}settings/{{ (address ~ '/') if address }}"{{ ' aria-current="page"' | safe if address == section }}>{{ title }}</a>
+  {% endfor %}
+</nav>
+{% if error %}<div class="ads-alert ads-tone-danger" role="alert"><div class="ads-alert__desc">{{ error }}</div></div>
+{% elif request.query_params.get("saved") %}<div class="ads-alert ads-tone-success" role="status"><div class="ads-alert__desc">Saved.</div></div>{% endif %}
+{% block settings %}{% endblock %}
+{% endblock %}

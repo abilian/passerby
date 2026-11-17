@@ -60,11 +60,9 @@ async def test_alerts_by_email_from_the_settings(
     project = make_project(db_session, owner, "example.com")
 
     async with AsyncTestClient(app=mailing_app, cookies=owner_cookies) as client:
-        page = await client.get(f"/projects/{project.id}/settings/")
-        await client.post(
-            f"/projects/{project.id}/settings/",
-            data={"name": "Lab", "patterns": "example.com", "email_alerts": "on"},
-        )
+        alerts = f"/projects/{project.id}/settings/alerts/"
+        page = await client.get(alerts)
+        await client.post(alerts, data={"email_alerts": "on"})
 
     assert f"Email them to me too, at {owner.email}" in page.text
     db_session.expire_all()
@@ -76,7 +74,7 @@ async def test_no_mail_no_offer(litestar_app, db_session, owner, owner_cookies) 
 
     async with AsyncTestClient(app=litestar_app, cookies=owner_cookies) as client:
         account = await client.get("/account/")
-        settings = await client.get(f"/projects/{project.id}/settings/")
+        settings = await client.get(f"/projects/{project.id}/settings/alerts/")
 
     assert "Email reports" not in account.text
     assert "Email them to me" not in settings.text

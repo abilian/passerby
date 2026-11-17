@@ -140,19 +140,21 @@ async def test_a_pattern_cannot_be_claimed_twice(
 async def test_update_settings(litestar_app, db_session, owner, owner_cookies) -> None:
     project = make_project(db_session, owner, "old.example.com", "keep.example.com")
 
+    settings = f"/projects/{project.id}/settings/"
+
     async with AsyncTestClient(app=litestar_app, cookies=owner_cookies) as client:
-        response = await client.post(
-            f"/projects/{project.id}/settings/",
-            data={
-                "name": "Renamed",
-                "patterns": "keep.example.com\nnew.example.com",
-                "ignored_ips": "10.0.0.0/8",
-                "retention_days": "400",
-            },
+        general = await client.post(
+            settings,
+            data={"name": "Renamed", "patterns": "keep.example.com\nnew.example.com"},
             follow_redirects=False,
         )
+        privacy = await client.post(
+            settings + "privacy/",
+            data={"ignored_ips": "10.0.0.0/8", "retention_days": "400"},
+        )
 
-    assert response.status_code in {301, 302, 303}
+    assert general.headers["location"] == settings + "?saved=1"
+    assert "Saved." in privacy.text  # back on the privacy page
     db_session.expire_all()
     project = db_session.get(Project, project.id)
     assert project.name == "Renamed"
@@ -170,13 +172,14 @@ async def test_failed_update_changes_nothing(
 
     async with AsyncTestClient(app=litestar_app, cookies=owner_cookies) as client:
         response = await client.post(
-            f"/projects/{project.id}/settings/",
-            data={"name": "Renamed", "patterns": "example.com", "ignored_ips": "x"},
+            f"/projects/{project.id}/settings/privacy/",
+            data={"ignored_ips": "x", "retention_days": "400"},
         )
 
     assert response.status_code == 400
     db_session.expire_all()
-    assert db_session.get(Project, project.id).name == "Lab"
+    project = db_session.get(Project, project.id)
+    assert (project.respect_dnt, project.retention_days) == (True, None)
 
 
 async def test_a_webhook_for_alerts(
@@ -185,17 +188,17 @@ async def test_a_webhook_for_alerts(
     """Saved from the settings, checked; its last failure shown until a new
     address replaces it."""
     project = make_project(db_session, owner, "example.com")
-    settings = f"/projects/{project.id}/settings/"
+    settings = f"/projects/{project.id}/settings/alerts/"
     hook = "https://hooks.slack.com/services/T0/B0/x"
 
     async with AsyncTestClient(app=litestar_app, cookies=owner_cookies) as client:
         refused = await client.post(
             settings,
-            data={"name": "Lab", "patterns": "example.com", "webhook_url": "ftp://x"},
+            data={"webhook_url": "ftp://x"},
         )
         await client.post(
             settings,
-            data={"name": "Lab", "patterns": "example.com", "webhook_url": hook},
+            data={"webhook_url": hook},
         )
         db_session.expire_all()
         project = db_session.get(Project, project.id)
@@ -207,7 +210,7 @@ async def test_a_webhook_for_alerts(
         failing = await client.get(settings)
         await client.post(
             settings,
-            data={"name": "Lab", "patterns": "example.com", "webhook_url": hook + "y"},
+            data={"webhook_url": hook + "y"},
         )
 
     assert refused.status_code == 400
@@ -244,7 +247,7 @@ async def test_settings_show_the_tracking_code(
     project = make_project(db_session, owner, "example.com")
 
     async with AsyncTestClient(app=litestar_app, cookies=owner_cookies) as client:
-        response = await client.get(f"/projects/{project.id}/settings/")
+        response = await client.get(f"/projects/{project.id}/settings/tracking/")
 
     assert response.status_code == 200
     assert '<script defer src="http://testserver.local/t.js"></script>' in (
@@ -703,15 +706,15 @@ async def test_a_refused_settings_form_changes_nothing(
 
     async with AsyncTestClient(app=litestar_app, cookies=owner_cookies) as client:
         response = await client.post(
-            f"/projects/{project.id}/settings/",
-            data={"name": "Renamed", "patterns": "example.com", "ignored_ips": "x"},
+            f"/projects/{project.id}/settings/privacy/",
+            data={"retention_days": "400", "ignored_ips": "x"},
         )
 
     assert response.status_code == 400
     assert "Invalid IP network list" in response.text
-    assert 'value="Renamed"' in response.text
+    assert 'value="400"' in response.text
     db_session.expire_all()
-    assert db_session.get(Project, project.id).name == "Lab"
+    assert db_session.get(Project, project.id).retention_days is None
 
 
 async def test_leave_out_a_counted_network(
@@ -901,16 +904,21 @@ async def test_settings_show_the_opt_out_switch(
     db_session.commit()
 
     async with AsyncTestClient(app=litestar_app, cookies=owner_cookies) as client:
-        page = await client.get(f"/projects/{project.id}/settings/")
+        settings = f"/projects/{project.id}/settings/"
+        page = await client.get(settings)
+        tracking = await client.get(settings + "tracking/")
+        privacy = await client.get(settings + "privacy/")
 
-    assert "value='<div data-aa-optout></div>'" in page.text
+    assert 'aria-label="Opt-out switch">&lt;div data-aa-optout&gt;&lt;/div&gt;' in (
+        tracking.text
+    )
     assert (
         'Opt-out switch on <a href="https://www.example.com/privacy">/privacy</a>'
         in page.text
     )
     assert page.text.count("Opt-out switch not seen yet") == 1  # the shop
     # The consent exemption's check names the site without it.
-    assert "Not seen on shop.example.com" in page.text
+    assert "Not seen on shop.example.com" in privacy.text
 
 
 @pytest.mark.parametrize(
@@ -929,10 +937,10 @@ async def test_the_privacy_notice_follows_the_settings(
     db_session.commit()
 
     async with AsyncTestClient(app=litestar_app, cookies=owner_cookies) as client:
-        page = await client.get(f"/projects/{project.id}/settings/")
+        page = await client.get(f"/projects/{project.id}/settings/privacy/")
 
-    english = page.text.split('id="notice-en"')[1].split("</textarea>")[0]
-    french = page.text.split('id="notice-fr"')[1].split("</textarea>")[0]
+    english = page.text.split('"Privacy notice in English">')[1].split("</pre>")[0]
+    french = page.text.split('"Privacy notice in French">')[1].split("</pre>")[0]
     assert kept in english
     assert conservees in french
     assert ("Global Privacy Control" in english) is dnt
@@ -1184,7 +1192,7 @@ async def test_campaigns_in_full(
 async def test_goals(litestar_app, db_session, owner, owner_cookies) -> None:
     project = make_project(db_session, owner, "example.com")
     add_visit(db_session, project, "example.com", "/docs/install")
-    settings = f"/projects/{project.id}/settings/"
+    settings = f"/projects/{project.id}/settings/tracking/"
 
     async with AsyncTestClient(app=litestar_app, cookies=owner_cookies) as client:
         added = await client.post(

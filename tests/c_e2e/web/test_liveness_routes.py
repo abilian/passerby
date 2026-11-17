@@ -33,7 +33,7 @@ async def test_watch_a_site_on_its_own_hostname_only(
         elsewhere = await client.post(watch, data={"url": "http://localhost:5432/"})
         sideways = await client.post(watch, data={"url": "ftp://example.com/"})
         await client.post(watch, data={"url": "https://example.com/health"})
-        settings = await client.get(f"/projects/{project.id}/settings/")
+        settings = await client.get(f"/projects/{project.id}/settings/alerts/")
 
     assert (elsewhere.status_code, sideways.status_code) == (400, 400)
     assert (

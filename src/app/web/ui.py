@@ -34,7 +34,11 @@ STATIC_DIR = Path(__file__).parent / "static"
 STATIC_URL = "/static"
 
 
-PROJECT_PAGE = re.compile(r"/projects/[0-9a-f-]{36}/")
+# A project's page, and the part of it the menu names: its report (tables in
+# full included), visits, filtering or settings.
+PROJECT_PAGE = re.compile(
+    r"/projects/(?P<id>[0-9a-f-]{36})/((visits|filtering|settings)/)?"
+)
 
 
 @dataclass(frozen=True)
@@ -50,9 +54,11 @@ class Sidebar:
     shared: list[Project] = field(default_factory=list)
     attention: int = 0
 
-    def nav(self) -> list[dict[str, Any]]:
-        """The menu, as the design system's nav macro takes it. A project's
-        favicon stands for it; one without shows its initial when folded."""
+    def nav(self, path: str) -> list[dict[str, Any]]:
+        """The menu, as the design system's nav macro takes it, on the page
+        at `path`: on one of the user's own projects, the project's pages
+        first. A project's favicon stands for it; one without shows its
+        initial when folded."""
 
         def entries(projects: list[Project]) -> list[dict[str, str]]:
             return [
@@ -78,8 +84,12 @@ class Sidebar:
                     }
                 ],
             },
-            {"section": "Projects", "items": [*entries(self.projects), new]},
         ]
+        match = PROJECT_PAGE.match(path)
+        own = {str(p.id): p for p in (*self.projects, *self.archived)}
+        if match and (project := own.get(match["id"])):
+            groups.append({"section": project.name, "items": project_pages(project)})
+        groups.append({"section": "Projects", "items": [*entries(self.projects), new]})
         if self.shared:
             groups.append({"section": "Shared with you", "items": entries(self.shared)})
         if self.archived:
@@ -116,6 +126,22 @@ class Sidebar:
         """The menu entry a page belongs to: a project's pages, the project."""
         match = PROJECT_PAGE.match(path)
         return match.group(0) if match else path
+
+
+def project_pages(project: Project) -> list[dict[str, str]]:
+    """A project's pages, as its owner reaches them from the menu; no visit
+    log in consent-exempt mode."""
+    base = f"/projects/{project.id}/"
+    pages = [
+        ("", "Report", "chart-bar"),
+        *([] if project.consent_exempt else [("visits/", "Visits", "list-check")]),
+        ("filtering/", "Filtering", "filter"),
+        ("settings/", "Settings", "settings"),
+    ]
+    return [
+        {"href": base + page, "label": label, "icon": icon}
+        for page, label, icon in pages
+    ]
 
 
 TONES = {
