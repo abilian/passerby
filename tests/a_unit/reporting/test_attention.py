@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 from app.reporting.attention import Problem, project_problems, worst
@@ -95,6 +96,20 @@ def test_many_bots_as_usual_are_no_surge() -> None:
     )
     assert project_problems(figures(excluded=15), NOW, "UTC") == []  # too few
     assert project_problems(figures(excluded=19, excluded_before=5), NOW, "UTC") == []
+
+
+def test_addresses_not_found() -> None:
+    """Counted from 10 views in the week, as one problem per project."""
+    one = replace(figures(), not_found=(("/old", 12), ("/typo", 9)))
+    two = replace(figures(), not_found=(("/old", 40), ("/gone", 10)))
+
+    [problem] = project_problems(one, NOW, "UTC")
+
+    assert (problem.kind, problem.title) == ("not-found", "/old not found")
+    assert problem.detail.startswith("12 views of /old;")
+    assert titles(project_problems(two, NOW, "UTC")) == ["2 addresses not found"]
+    few = replace(figures(), not_found=(("/typo", 9),))
+    assert project_problems(few, NOW, "UTC") == []
 
 
 def test_problem_keys() -> None:

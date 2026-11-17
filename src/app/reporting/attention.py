@@ -31,7 +31,7 @@ if TYPE_CHECKING:
     from app.reporting.stats import AsyncStatsService, Overview
 
 Tone = Literal["danger", "warning", "info"]
-Kind = Literal["silence", "drop", "surge", "down", "certificate"]
+Kind = Literal["silence", "drop", "surge", "not-found", "down", "certificate"]
 
 # A project with no counted visit for this long has probably lost its tracker.
 # Past the second limit it isn't news any more: the project is abandoned, and
@@ -46,6 +46,8 @@ DROP_MIN_VISITS = 20
 # visits left out says nothing: most sites get as many bots as people.
 SURGE_UP_PCT = 100
 SURGE_MIN_VISITS = 20
+# An address marked not found, viewed this often: a broken link to fix.
+NOT_FOUND_VIEWS = 10
 # How long "Dismiss all" hides the problems it dismissed. One still there
 # after that shows again.
 DISMISS_FOR = timedelta(days=7)
@@ -117,6 +119,25 @@ def project_problems(figures: Overview, now: datetime, tz: str) -> list[Problem]
             asn, org, _ = network
             detail += f"; mostly AS{asn} ({org})" if org else f"; mostly AS{asn}"
         problems.append(Problem("surge", "info", title, detail))
+
+    if broken := [
+        (path, views) for path, views in figures.not_found if views >= NOT_FOUND_VIEWS
+    ]:
+        path, views = broken[0]
+        title = (
+            f"{path} not found"
+            if len(broken) == 1
+            else f"{len(broken)} addresses not found"
+        )
+        problems.append(
+            Problem(
+                "not-found",
+                "warning",
+                title,
+                f"{num(views)} views of {path}; the report's Not found card says "
+                "which links lead there",
+            )
+        )
     return problems
 
 

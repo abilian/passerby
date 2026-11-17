@@ -50,6 +50,8 @@ if TYPE_CHECKING:
 
 UTC_ZONE = ZoneInfo("UTC")
 RESULTS_LIMIT = 10
+# The places that sent people to an address not found, listed with it.
+SOURCES = 3
 # Rows on a page of a table's details.
 BREAKDOWN_PAGE = 100
 # The report's tables that have a page of details.
@@ -152,6 +154,7 @@ class Report(Headline):
     pages: Table = field(default_factory=list)
     # How the views of `pages` went, by page.
     engagement: dict[str, Engagement] = field(default_factory=dict)
+    not_found: list[NotFound] = field(default_factory=list)
     entry_pages: Table = field(default_factory=list)
     exit_pages: Table = field(default_factory=list)
     campaigns: Table = field(default_factory=list)
@@ -201,6 +204,17 @@ class Engagement:
 
 
 @dataclass(frozen=True)
+class NotFound:
+    """An address marked not found: its views, and where the most of them
+    came from (`sources`, with their views): the page before in the visit,
+    for a link of the site, or the referrer, for another's."""
+
+    path: str
+    views: int
+    sources: list[tuple[str, int]]
+
+
+@dataclass(frozen=True)
 class SiteShare:
     """A site's part of its project's traffic: the visits with a page view
     on it, in the period and the one before, and its page views."""
@@ -216,7 +230,8 @@ class Overview(Summary):
     """What the overview shows of a project, besides its headline figures:
     the period before, the visits left out of both, who is online, when it
     was last visited, the network most of its left-out visits came from,
-    its visits per day (SPARK_DAYS of them), and its sites."""
+    its addresses not found, its visits per day (SPARK_DAYS of them), and
+    its sites."""
 
     previous: Summary = Summary()
     excluded: int = 0
@@ -224,6 +239,9 @@ class Overview(Summary):
     online: int = 0
     last_seen: datetime | None = None
     top_excluded_network: tuple[int, str, int] | None = None
+    # The addresses marked not found most viewed in the period, with their
+    # views (at most RESULTS_LIMIT).
+    not_found: tuple[tuple[str, int], ...] = ()
     spark: tuple[int, ...] = ()
     sites: tuple[SiteShare, ...] = ()
 
@@ -315,6 +333,7 @@ class AsyncStatsService:
             engagement=await self.get_engagement(
                 project, period, filters, [row["value"] for row in pages]
             ),
+            not_found=await self.get_not_found(project, period, filters),
             entry_pages=await top("entry-pages"),
             exit_pages=await top("exit-pages"),
             campaigns=[
@@ -472,6 +491,7 @@ class AsyncStatsService:
         sites = await self._sites(ids, period)
         last_seen = await self._last_seen(ids)
         top_network = await self._top_excluded_networks(ids, period)
+        not_found = await self._not_found_counts(ids, period)
         return {
             pid: Overview(
                 **vars(current[pid]),
@@ -481,6 +501,7 @@ class AsyncStatsService:
                 online=online.get(pid, 0),
                 last_seen=last_seen.get(pid),
                 top_excluded_network=top_network.get(pid),
+                not_found=tuple(not_found[pid][:RESULTS_LIMIT]),
                 spark=spark[pid],
                 sites=sites[pid],
             )
@@ -893,6 +914,96 @@ class AsyncStatsService:
             for path in pages
             for by_name in [measured[path]]
         }
+
+    async def get_not_found(
+        self, project: Project, period: Period, filters: Filters
+    ) -> list[NotFound]:
+        """The addresses marked not found most viewed in the period, each
+        with the SOURCES places that sent the most views there. A consent-
+        exempt project keeps referrers' sites alone, and holds back
+        addresses and sources of fewer than MIN_VISITS visits.
+
+        ponytail: the page before is found in Python, from the visits'
+        page views; LAG() in SQL if a site has many not-found views.
+        """
+        counts = self._event_counts(Event.path, project, period, filters).where(
+            Event.not_found.is_(True)
+        )
+        visits = func.count(distinct(Event.visit_id))
+        top = await self._top(self._held_back(counts, project, visits))
+        if not top:
+            return []
+        views = await self.session.execute(
+            self._events(
+                select(
+                    Event.path,
+                    Event.visit_id,
+                    Event.occurred_at,
+                    Event.referrer,
+                    Event.referrer_host,
+                ),
+                period,
+                project,
+                filters,
+            ).where(
+                Event.not_found.is_(True), Event.path.in_([r["value"] for r in top])
+            )
+        )
+        not_found = views.tuples().all()
+        # Every page view of those visits, to find the one before each.
+        earlier: defaultdict[UUID, list[tuple[datetime, str]]] = defaultdict(list)
+        for visit, at, path in await self.session.execute(
+            select(Event.visit_id, Event.occurred_at, Event.path).where(
+                Event.visit_id.in_({view[1] for view in not_found}),
+                Event.type == EventType.PAGEVIEW,
+            )
+        ):
+            earlier[visit].append((at, path))
+        # Per address and source, the views and their visits. A consent-
+        # exempt project's page views have no referrer, only its site.
+        views_from: Counter[tuple[str, str]] = Counter()
+        visits_from: defaultdict[tuple[str, str], set[UUID]] = defaultdict(set)
+        for path, visit, at, referrer, host in not_found:
+            before = [view for view in earlier[visit] if view[0] < at]
+            if source := max(before)[1] if before else referrer or host:
+                views_from[path, source] += 1
+                visits_from[path, source].add(visit)
+        shown = [
+            (key, count)
+            for key, count in views_from.most_common()
+            if self._shown(project, len(visits_from[key])) is not None
+        ]
+        return [
+            NotFound(
+                row["value"],
+                row["count"],
+                sorted(
+                    (
+                        (source, count)
+                        for (path, source), count in shown
+                        if path == row["value"]
+                    ),
+                    key=lambda pair: (-pair[1], pair[0]),
+                )[:SOURCES],
+            )
+            for row in top
+        ]
+
+    async def _not_found_counts(
+        self, ids: list[UUID], period: Period
+    ) -> defaultdict[UUID, list[tuple[str, int]]]:
+        """Each project's addresses marked not found, with their views in
+        the period, the most viewed first."""
+        rows = await self.session.execute(
+            self._events(select(Event.project_id, Event.path, func.count()), period)
+            .where(Event.project_id.in_(ids), Event.not_found.is_(True))
+            .group_by(Event.project_id, Event.path)
+            .order_by(func.count().desc(), Event.path)
+        )
+        found: defaultdict[UUID, list[tuple[str, int]]] = defaultdict(list)
+        for pid, path, count in rows.tuples():
+            found[pid].append((path, count))
+        return found
 
     def _counts(
         self,

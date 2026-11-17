@@ -19,6 +19,7 @@ from app.reporting.stats import (
     SPARK_DAYS,
     AsyncStatsService,
     Engagement,
+    NotFound,
     SiteShare,
     Summary,
 )
@@ -709,3 +710,50 @@ async def test_a_consent_exempt_project_holds_back_engagement(
     home = (await stats.get_stats(project, WEEK)).engagement["/"]
 
     assert (home.time, home.lcp_ms) == (30, None)
+
+
+async def mark_not_found(db_session, path: str, **values) -> None:
+    await db_session.execute(
+        update(Event).where(Event.path == path).values(not_found=True, **values)
+    )
+
+
+async def test_addresses_not_found(world, stats, db_session) -> None:
+    """Each with what led there: the page before in the visit, else the
+    referrer; and on the overview, for the bell."""
+    project = await world.project()
+    site = await world.site(project, "a.example.com")
+    day = NOW - timedelta(days=1)
+    for _ in range(2):
+        await world.visit(site, day, "/blog", "/old")  # a broken link
+    await world.visit(site, day, "/old")  # from ref.example.org
+    await world.visit(site, day, "/old", referrer_host="")  # typed in
+    await world.visit(site, day, "/fine")
+    await mark_not_found(db_session, "/old")
+
+    report = await stats.get_stats(project, WEEK)
+    overview = await stats.get_overview([project], WEEK, ZoneInfo("UTC"))
+
+    assert report.not_found == [
+        NotFound("/old", 4, [("/blog", 2), ("https://www.ref.example.org/a", 1)])
+    ]
+    assert overview[project.id].not_found == (("/old", 4),)
+
+
+async def test_a_consent_exempt_project_holds_back_small_sources(
+    world, stats, db_session
+) -> None:
+    project = await world.project(consent_exempt=True)
+    site = await world.site(project, "a.example.com")
+    day = NOW - timedelta(days=1)
+    for _ in range(MIN_VISITS):
+        await world.visit(site, day, "/old")
+    await world.visit(site, day, "/blog", "/old")
+    # As the tracker keeps them in the mode: the referrer's site alone.
+    await mark_not_found(db_session, "/old", referrer="")
+
+    report = await stats.get_stats(project, WEEK)
+
+    assert report.not_found == [
+        NotFound("/old", MIN_VISITS + 1, [("ref.example.org", MIN_VISITS)])
+    ]

@@ -331,6 +331,31 @@
   <div class="ads-card__body"><p class="ads-muted">Nothing in this period.</p></div>
   {% endif %}
 </div>
+
+{# The addresses marked not found (data-404, or notFound()), and the links that led there:
+   the page before in the visit, or the referrer. Shown when there are some. #}
+{% if stats.not_found %}
+<div class="ads-card" id="not-found">
+  <div class="ads-card__head"><div>
+    <h2 class="ads-card__title">Not found</h2>
+    <p class="ads-card__subtitle">Pages marked as not found, and where their visitors came from: fix the link at its source, or redirect the address.</p>
+  </div></div>
+  <div class="ads-table-scroll">
+    <table class="ads-table ads-table--vcenter">
+      <thead><tr><th>Address</th><th class="ads-end">Page views</th><th>Came from</th></tr></thead>
+      <tbody>
+        {% for row in stats.not_found %}
+        <tr>
+          <td class="ads-truncate" title="{{ row.path }}"><a href="{{ url_with(page=row.path) }}">{{ row.path }}</a></td>
+          <td class="ads-end">{{ num(row.views) }}</td>
+          <td>{% for source, views in row.sources %}<span class="ads-truncate" title="{{ source }}">{{ source }} <span class="ads-muted">({{ num(views) }})</span></span>{% if not loop.last %}<br>{% endif %}{% else %}<span class="ads-muted">Direct, or unknown</span>{% endfor %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
 {% endif %}
 
 <p class="ads-muted">{{ icon("info-circle") }} {{ num(stats.excluded) }} visit{{ "s" if stats.excluded != 1 }} from bots, hosting networks and spam {{ "are" if stats.excluded != 1 else "is" }} left out of these figures. {% if not read_only %}<a href="/projects/{{ project.id }}/filtering/{{ url_with(**dict.fromkeys(active)) }}">See the excluded traffic</a>.{% endif %}</p>

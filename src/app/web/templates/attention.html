@@ -32,7 +32,7 @@
       <span class="ads-status {{ tones[problem.tone] }}"><span class="ads-status__dot"></span>{{ problem.title }}</span>
       <div><a href="/projects/{{ project.id }}/"><strong>{{ project.name }}</strong></a> <span class="ads-muted">{{ problem.detail }}</span></div>
       <div class="ads-cluster ads-gap-sm">
-        <a class="ads-btn ads-btn--ghost ads-btn--sm" href="/projects/{{ project.id }}/{{ 'filtering/' if problem.kind == 'surge' }}">Look</a>
+        <a class="ads-btn ads-btn--ghost ads-btn--sm" href="/projects/{{ project.id }}/{{ 'filtering/' if problem.kind == 'surge' }}{{ '#not-found' if problem.kind == 'not-found' }}">Look</a>
         {{ dismiss(problem.key(project.id)) }}
       </div>
     </li>

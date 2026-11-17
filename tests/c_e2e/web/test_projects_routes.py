@@ -1173,6 +1173,27 @@ async def test_engagement(litestar_app, db_session, owner, owner_cookies) -> Non
         assert "ads-badge" not in quiet.group(0)  # nothing measured: dashes
 
 
+async def test_not_found(litestar_app, db_session, owner, owner_cookies) -> None:
+    project = make_project(db_session, owner, "*.example.com")
+    for host in "abcdefghijk":
+        add_visit(db_session, project, f"{host}.example.com", "/old")
+    add_visit(db_session, project, "z.example.com", "/fine")
+    db_session.execute(update(Event).where(Event.path == "/old").values(not_found=True))
+    db_session.commit()
+
+    async with AsyncTestClient(app=litestar_app, cookies=owner_cookies) as client:
+        report = await client.get(f"/projects/{project.id}/")
+        attention = await client.get("/attention/")
+
+    card = report.text.split('id="not-found"')[1].split("</table>")[0]
+    assert 'page=%2Fold">/old</a>' in card
+    assert "Direct, or unknown" in card
+    assert "/fine" not in card
+    assert '<a href="#not-found">See the addresses not found</a>' in report.text
+    assert "/old not found" in attention.text
+    assert f'href="/projects/{project.id}/#not-found">Look<' in attention.text
+
+
 async def test_exit_pages(litestar_app, db_session, owner, owner_cookies) -> None:
     project = make_project(db_session, owner, "example.com")
     add_visit(db_session, project, "example.com", "/thanks")

@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **The tracker measures more**, for the reports of 0.5: the Core Web Vitals (LCP, INP, CLS) and how far each page is scrolled, sent with the heartbeats and once more when the page is hidden; the screen's width as a class (phone, tablet, laptop, desktop) and the browser's language. Visits keep the browser's and system's major versions. A page marked `data-404`, or that calls `abilianAnalytics.notFound()`, counts as not found. The privacy notice says so.
 - **Engagement and speed**, a card of the report: for the top pages, the median time on the page and scroll depth, and the 75th percentile of LCP, INP, CLS and the load time, coloured by Google's thresholds. The table in full lists every page.
+- **Not found**, a card of the report: the addresses that a site marks as not found, with the links that led there: the page before, for the site's own, or the referrer. One viewed 10 times in a week shows on the bell and in the alerts.
 
 ### Changed
 
