@@ -27,6 +27,12 @@
   <details class="ads-dropdown ads-push">
     <summary class="ads-btn ads-btn--sm">{{ icon("plus") }} Add filter</summary>
     <div class="ads-menu">
+      {# Saved segments: each replaces the filters in place with its own. #}
+      {% for segment in segments %}
+      {% set changes = dict.fromkeys(active) %}{% set _ = changes.update(segment.filters) %}
+      <a class="ads-menu__item" href="{{ url_with(**changes) }}"{{ ' aria-current="true"' | safe if segment.filters == active }}>{{ segment.name }}</a>
+      {% if loop.last %}<div class="ads-menu__sep"></div>{% endif %}
+      {% endfor %}
       <form class="ads-stack ads-gap-sm" method="get">
         {% for name, value in kept_params.items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
         <input type="hidden" name="range" value="{{ range.key }}">
@@ -43,6 +49,18 @@
         </div>
         <button class="ads-btn ads-btn--primary ads-btn--sm">Apply</button>
       </form>
+      {# The owner names the filters in place, for whoever reads the report. #}
+      {% if active and not read_only %}
+      <div class="ads-menu__sep"></div>
+      <form class="ads-stack ads-gap-sm" method="post" action="/projects/{{ project.id }}/segments/">
+        {% for name, value in active.items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+        <div class="ads-field">
+          <label class="ads-label" for="segment-name">Save these filters as</label>
+          <input class="ads-input" id="segment-name" name="name" required maxlength="100" placeholder="Mobile visitors from France">
+        </div>
+        <button class="ads-btn ads-btn--sm">Save</button>
+      </form>
+      {% endif %}
     </div>
   </details>
 </div>

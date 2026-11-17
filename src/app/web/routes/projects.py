@@ -44,7 +44,7 @@ from app.projects.models import (
     UnclaimedHost,
     candidate_patterns,
 )
-from app.reporting.models import Annotation, Funnel, Goal
+from app.reporting.models import Annotation, Funnel, Goal, Segment
 from app.sharing.models import ProjectViewer, ShareLink
 from app.tracking.models import Event, Visit
 from app.web.auth.guards import (
@@ -64,6 +64,7 @@ from app.web.forms import (
     parse_retention,
     parse_webhook,
 )
+from app.web.pages import segments_of
 from app.web.repositories import (
     AsyncProjectRepository,  # noqa: TC001 - Dishka
     AsyncUnclaimedHostRepository,  # noqa: TC001 - Dishka
@@ -260,6 +261,7 @@ async def settings_page(
                 .order_by(Funnel.name)
             )
         ),
+        "segments": await segments_of(db, project),
         **messages,
     }
     return Template(
@@ -335,6 +337,7 @@ async def delete_project(db: AsyncSession, project: Project) -> None:
         ProjectStar,
         Goal,
         Funnel,
+        Segment,
         Annotation,
         PostedAlert,
         ReportSubscription,

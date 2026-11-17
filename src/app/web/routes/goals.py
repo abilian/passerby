@@ -1,14 +1,17 @@
-"""A project's goals, what its reports count as a success; and its funnels,
-the steps it wants visits to take in order."""
+"""What a project's reports remember: its goals, what they count as a
+success; its funnels, the steps it wants visits to take in order; and its
+saved segments, sets of filters with a name."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Annotated
+from urllib.parse import urlencode
 from uuid import UUID  # noqa: TC003 - Litestar reads it at runtime
 
 from dishka.integrations.litestar import FromDishka, inject
 from litestar import Controller, post
+from litestar.exceptions import ClientException
 from litestar.params import FromPath  # noqa: TC002 - Litestar reads it at runtime
 from litestar.response import Redirect, Template
 from sqlalchemy import delete, func, select
@@ -16,7 +19,8 @@ from sqlalchemy.ext.asyncio import AsyncSession  # noqa: TC002 - Dishka
 
 from app.accounts.models import User  # noqa: TC001 - Dishka
 from app.projects.models import Project  # noqa: TC001 - Dishka
-from app.reporting.models import PREFIX_MARK, Funnel, Goal, GoalKind
+from app.reporting.filters import Filters
+from app.reporting.models import PREFIX_MARK, Funnel, Goal, GoalKind, Segment
 from app.web.auth.guards import auth_guard
 from app.web.forms import FormBody, FormError
 from app.web.routes.projects import settings_page, settings_url
@@ -28,6 +32,9 @@ MAX_PATH = 255  # Goal.value
 MAX_FUNNELS = 10
 MIN_STEPS, MAX_STEPS = 2, 6
 MAX_FUNNEL_NAME = 100  # Funnel.name
+MAX_SEGMENTS = 20
+MAX_SEGMENT_NAME = 100  # Segment.name
+MAX_FILTER_VALUE = 255
 
 
 @dataclass
@@ -81,11 +88,36 @@ def parse_funnel(data: FunnelForm) -> tuple[str, list[list[str]]]:
     return name, steps
 
 
+def parse_segment(form: dict[str, str]) -> tuple[str, dict[str, str]]:
+    """A segment as the report's form sends it, checked: its name, and the
+    filters in place, the form's other fields."""
+    name = form.get("name", "").strip()
+    if not name or len(name) > MAX_SEGMENT_NAME:
+        msg = f"A segment's name has 1 to {MAX_SEGMENT_NAME} characters."
+        raise FormError(msg)
+    filters = Filters.from_query(form).active()
+    if not filters:
+        msg = "A segment saves the filters in place: add one first."
+        raise FormError(msg)
+    if any(len(value) > MAX_FILTER_VALUE for value in filters.values()):
+        msg = f"A filter's value has {MAX_FILTER_VALUE} characters at most."
+        raise FormError(msg)
+    return name, filters
+
+
+# The most of each a project has, and what they are called.
+ROOM: dict[type[Goal | Funnel | Segment], tuple[int, str]] = {
+    Goal: (MAX_GOALS, "goals"),
+    Funnel: (MAX_FUNNELS, "funnels"),
+    Segment: (MAX_SEGMENTS, "segments"),
+}
+
+
 async def check_room(
-    db: AsyncSession, project: Project, model: type[Goal | Funnel] = Goal
+    db: AsyncSession, project: Project, model: type[Goal | Funnel | Segment] = Goal
 ) -> None:
-    """Refuse a goal past MAX_GOALS, or a funnel past MAX_FUNNELS."""
-    most, what = (MAX_GOALS, "goals") if model is Goal else (MAX_FUNNELS, "funnels")
+    """Refuse a goal, a funnel or a segment past the most a project has."""
+    most, what = ROOM[model]
     count = select(func.count(model.id)).where(model.project_id == project.id)
     if (await db.execute(count)).scalar_one() >= most:
         msg = f"A project has {most} {what} at most."
@@ -175,3 +207,39 @@ class GoalsController(Controller):
             )
         )
         return Redirect(path=settings_url(project, "tracking") + "#funnels")
+
+    @post("/{project_id:uuid}/segments/")
+    @inject
+    async def add_segment(
+        self,
+        project: FromDishka[Project],
+        db: FromDishka[AsyncSession],
+        data: Annotated[dict[str, str], FormBody],
+    ) -> Redirect:
+        """Save the report's filters in place under a name, and go back to
+        the report, filtered. The report's form leaves little to refuse
+        (its name is required, and it shows with filters in place): what
+        is, is refused plainly."""
+        try:
+            name, filters = parse_segment(data)
+            await check_room(db, project, Segment)
+        except FormError as e:
+            raise ClientException(detail=str(e)) from e
+        db.add(Segment(project_id=project.id, name=name, filters=filters))
+        return Redirect(path=f"/projects/{project.id}/?" + urlencode(filters))
+
+    @post("/{project_id:uuid}/segments/{segment_id:uuid}/delete")
+    @inject
+    async def remove_segment(
+        self,
+        segment_id: FromPath[UUID],
+        project: FromDishka[Project],
+        db: FromDishka[AsyncSession],
+    ) -> Redirect:
+        """Remove a saved segment."""
+        await db.execute(
+            delete(Segment).where(
+                Segment.id == segment_id, Segment.project_id == project.id
+            )
+        )
+        return Redirect(path=settings_url(project, "tracking") + "#segments")

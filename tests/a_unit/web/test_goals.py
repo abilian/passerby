@@ -6,7 +6,13 @@ import pytest
 
 from app.reporting.models import GoalKind
 from app.web.forms import FormError
-from app.web.routes.goals import FunnelForm, GoalForm, parse_funnel, parse_goal
+from app.web.routes.goals import (
+    FunnelForm,
+    GoalForm,
+    parse_funnel,
+    parse_goal,
+    parse_segment,
+)
 
 
 @pytest.mark.parametrize(
@@ -59,3 +65,23 @@ def test_a_funnel_accepted() -> None:
 def test_funnels_refused(name: str, steps: str) -> None:
     with pytest.raises(FormError):
         parse_funnel(FunnelForm(name, steps))
+
+
+def test_a_segment_keeps_the_filters_alone() -> None:
+    form = {"name": " Mobile ", "device": "MOBILE", "range": "7d", "q": "x"}
+
+    assert parse_segment(form) == ("Mobile", {"device": "MOBILE"})
+
+
+@pytest.mark.parametrize(
+    "form",
+    [
+        {"name": "", "device": "MOBILE"},
+        {"name": "x" * 101, "device": "MOBILE"},
+        {"name": "Nothing", "range": "7d"},  # no filter
+        {"name": "Long", "page": "/" + "x" * 255},
+    ],
+)
+def test_segments_refused(form: dict[str, str]) -> None:
+    with pytest.raises(FormError):
+        parse_segment(form)

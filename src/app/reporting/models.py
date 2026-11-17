@@ -1,5 +1,6 @@
-"""What the reports remember: the goals and funnels projects count, the
-notes on their charts, and the problems readers dismissed."""
+"""What the reports remember: the goals and funnels projects count, their
+saved segments, the notes on their charts, and the problems readers
+dismissed."""
 
 from __future__ import annotations
 
@@ -53,6 +54,16 @@ class Funnel(UUIDAuditBase):
     def goals(self) -> list[Goal]:
         """Its steps, as goals (unsaved): what a visit reaches."""
         return [Goal(kind=GoalKind(kind), value=value) for kind, value in self.steps]
+
+
+class Segment(UUIDAuditBase):
+    """A set of the report's filters, named: "Mobile visitors from France".
+    Saved by the project's owner, offered to whoever reads the report."""
+
+    project_id: Mapped[UUID] = mapped_column(ForeignKey("project.id"), index=True)
+    name: Mapped[str] = mapped_column(String(100))
+    # By query parameter, as Filters.active() gives them.
+    filters: Mapped[dict[str, str]] = mapped_column(JSON)
 
 
 # The longest note on a chart.

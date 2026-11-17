@@ -149,6 +149,22 @@ def owner_cookies(owner: User, test_settings: E2ETestSettings) -> dict[str, str]
 
 
 @pytest.fixture
+def client_user(db_session) -> User:
+    """Someone with an account who owns nothing: a client, a viewer."""
+    user = User(username="client", email="client@example.com", password_hash="x")
+    db_session.add(user)
+    db_session.commit()
+    db_session.refresh(user)
+    return user
+
+
+@pytest.fixture
+def client_cookies(client_user, test_settings) -> dict[str, str]:
+    cookie = SessionManager(test_settings).create_session(client_user.id)
+    return {test_settings.auth_cookie_name: cookie}
+
+
+@pytest.fixture
 def admin(db_session: Session) -> User:
     """An administrator (superuser)."""
     user = User(

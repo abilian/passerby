@@ -8,29 +8,12 @@ import pytest
 from litestar.testing import AsyncTestClient
 from sqlalchemy import func, select
 
-from app.accounts.models import User
 from app.projects.models import Project
 from app.sharing.models import ProjectViewer
-from app.web.auth.session import SessionManager
 from tests.c_e2e.conftest import add_visit, as_device, make_project
 from tests.images import image
 
 pytestmark = pytest.mark.anyio
-
-
-@pytest.fixture
-def client_user(db_session) -> User:
-    user = User(username="client", email="client@example.com", password_hash="x")
-    db_session.add(user)
-    db_session.commit()
-    db_session.refresh(user)
-    return user
-
-
-@pytest.fixture
-def client_cookies(client_user, test_settings) -> dict[str, str]:
-    cookie = SessionManager(test_settings).create_session(client_user.id)
-    return {test_settings.auth_cookie_name: cookie}
 
 
 def viewers(db_session) -> list[ProjectViewer]:

@@ -55,5 +55,22 @@
       </form>
     </div>
   </div>
+  {# Segments: sets of filters saved from the report, offered to all who read it. #}
+  <div class="ads-card" id="segments">
+    <div class="ads-card__head"><h2 class="ads-card__title">Segments</h2></div>
+    <div class="ads-card__body ads-stack ads-gap-sm">
+      <p class="ads-muted">Filters saved under a name, offered in the report's <strong>Add filter</strong> menu to everyone who reads it, viewers and share links included. Save one from the report: filter it, then <strong>Save these filters as</strong>.</p>
+      {% for segment in segments %}
+      <div class="ads-spread">
+        <span><strong>{{ segment.name }}</strong> {% for name, value in segment.filters.items() %}<span class="ads-muted">{{ filter_labels[name] | lower }}</span> {{ value_label(name, value) }}{% if not loop.last %}, {% endif %}{% endfor %}</span>
+        <form method="post" action="/projects/{{ project.id }}/segments/{{ segment.id }}/delete">
+          <button class="ads-btn ads-btn--ghost ads-btn--sm" aria-label="Remove the segment {{ segment.name }}">Remove</button>
+        </form>
+      </div>
+      {% else %}
+      <p>None yet.</p>
+      {% endfor %}
+    </div>
+  </div>
 </div>
 {% endblock %}

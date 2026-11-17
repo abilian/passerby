@@ -13,9 +13,11 @@ from litestar.params import (
     Parameter,
 )
 from litestar.response import Redirect
+from sqlalchemy import select
 
 from app.liveness.status import incidents_between, uptimes
 from app.reporting.filters import FILTER_NAMES, Filters
+from app.reporting.models import Segment
 from app.reporting.periods import (  # Compare: read by Litestar at runtime
     Compare,
     chart_position,
@@ -36,6 +38,7 @@ if TYPE_CHECKING:
     from zoneinfo import ZoneInfo
 
     from litestar import Request
+    from sqlalchemy.ext.asyncio import AsyncSession
 
     from app.projects.models import Project
     from app.reporting.stats import AsyncStatsService, BreakdownTable
@@ -108,6 +111,17 @@ def read_report_query(
 # For the routes that show a report: `report_query: ReportQuery` in their
 # arguments. (`query` is a name Litestar keeps for itself.)
 REPORT_QUERY = {"report_query": Provide(read_report_query, sync_to_thread=False)}
+
+
+async def segments_of(db: AsyncSession, project: Project) -> list[Segment]:
+    """The project's saved segments, by name."""
+    return list(
+        await db.scalars(
+            select(Segment)
+            .where(Segment.project_id == project.id)
+            .order_by(Segment.name)
+        )
+    )
 
 
 async def report_page(
@@ -189,6 +203,7 @@ async def report_page(
         ]
         + downs,
         "uptimes": await uptimes(db, project.id, now),
+        "segments": await segments_of(db, project),
         "metric": query.metric,
         "pages": query.pages,
         "sources": query.sources,
