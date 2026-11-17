@@ -53,6 +53,20 @@ async def test_projects_are_listed_by_name_whatever_the_case(
     assert page.index(">alpha<") < page.index(">Beta<")
 
 
+async def test_the_menu_lists_starred_projects_first(
+    litestar_app, db_session, owner, owner_cookies
+) -> None:
+    make_project(db_session, owner, "a.example.com", name="alpha")
+    beta = make_project(db_session, owner, "b.example.com", name="Beta")
+
+    async with AsyncTestClient(app=litestar_app, cookies=owner_cookies) as client:
+        await client.post(f"/projects/{beta.id}/star")
+        response = await client.get("/dashboard/")
+
+    menu = response.text.split('id="content"')[0]
+    assert menu.index(">Beta<") < menu.index(">alpha<")
+
+
 async def test_a_project_with_several_sites_lists_them(
     litestar_app, db_session, owner, owner_cookies
 ) -> None:

@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The range** chosen holds from one project to the next, and on the overview, until another is chosen.
 - **A report's controls** sit on a row under its title, whatever the project's name: the range on the left, the links to Visits, Excluded traffic and Settings on the right.
 - **Excluded traffic** is the new name of the Filtering page: what the rules left out, not the report's filters. "Add filter" now has a plus.
+- **The menu** lists starred projects first.
+- **One-line forms** (a goal, a person, a share link, a site to monitor) keep their fields on one line, as tall as their buttons.
 - **The theme toggle** shows a moon in light mode, a sun in dark.
 - **Monitoring** is a page of its own in a project's settings: each site with the address checked, whether it is up, its answers over 30 days, response time and certificate, and **Start monitoring** or **Stop monitoring**. It says where incidents are sent, and when they are not. It was the Uptime card of the Alerts page.
 - **The log** has one format, Myxo's, and one line per event: a site down or back up, an alert or a report sent, a GeoIP download, a failure. Successful outgoing requests, and Alembic's start-up lines, are left out. Incoming requests are logged in development only: method, path, status and time, without address or query string.

@@ -22,7 +22,7 @@ from app.accounts.models import User  # noqa: TC001 - Dishka resolves this at ru
 from app.config import Settings
 from app.db import utcnow
 from app.projects.icons import IconFetcher, icon_client
-from app.projects.models import Project
+from app.projects.models import Project, ProjectStar
 from app.reporting.stats import AsyncStatsService
 from app.sharing.models import ProjectViewer
 from app.tracking.geoip import GeoIP
@@ -168,12 +168,19 @@ class RequestContextProvider(Provider):
         project_repo: AsyncProjectRepository,
         stats: AsyncStatsService,
     ) -> Sidebar:
-        """What the frame shows: the user's projects, by name whatever its
-        case (the database would put "Zeta" before "alpha"), and the bell's
-        count."""
+        """What the frame shows: the user's projects, starred ones first,
+        then by name whatever its case (the database would put "Zeta" before
+        "alpha"), and the bell's count."""
+        stars = set(
+            await project_repo.session.scalars(
+                select(ProjectStar.project_id).where(ProjectStar.user_id == user.id)
+            )
+        )
 
         def by_name(projects: Iterable[Project]) -> list[Project]:
-            return sorted(projects, key=lambda project: project.name.casefold())
+            return sorted(
+                projects, key=lambda p: (p.id not in stars, p.name.casefold())
+            )
 
         owned = by_name(await project_repo.get_many(owner_id=user.id))
         shared = await project_repo.session.scalars(

@@ -16,7 +16,7 @@
           </form>
         </div>
         {% endfor %}
-        <form class="ads-cluster ads-gap-sm" method="post" action="/projects/{{ project.id }}/viewers/">
+        <form class="ads-cluster ads-gap-sm aa-inline-form" method="post" action="/projects/{{ project.id }}/viewers/">
           <input class="ads-input" name="email" type="email" required placeholder="Their account's email" aria-label="Email of the person to add">
           <button class="ads-btn ads-btn--sm">{{ icon("user-plus") }} Add person</button>
         </form>
@@ -39,7 +39,7 @@
           {{ m.copyable(request.base_url ~ "share/" ~ link.token ~ "/", "Link for " ~ (link.label or "untitled")) }}
         </div>
         {% endfor %}
-        <form class="ads-cluster ads-gap-sm" method="post" action="/projects/{{ project.id }}/share/">
+        <form class="ads-cluster ads-gap-sm aa-inline-form" method="post" action="/projects/{{ project.id }}/share/">
           <input class="ads-input" name="label" placeholder="For whom: the client, the board…" aria-label="Who the link is for" maxlength="100">
           <button class="ads-btn ads-btn--sm">{{ icon("share") }} New link</button>
         </form>

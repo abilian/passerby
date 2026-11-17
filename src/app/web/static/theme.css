@@ -318,6 +318,11 @@
 
 /* Notes under the chart: a rule above them, and the form on one line. */
 .aa-notes { border-top: var(--ads-border-width) solid var(--ads-line-soft); }
+/* A form on one line (a goal, a person, a link): the select as wide as its
+   choices, the text field the rest. ADS's fields take the whole width. */
+.aa-inline-form { flex-wrap: nowrap; }
+.aa-inline-form :is(.ads-input, .ads-select) { width: auto; }
+.aa-inline-form .ads-input { flex: 1; min-width: 0; }
 .aa-notes__form { flex-wrap: nowrap; }
 .aa-notes__form .ads-input { width: auto; }
 .aa-notes__form .ads-input[name="text"] { flex: 1; min-width: 0; }
@@ -343,3 +348,17 @@
 /* The theme toggle shows where it leads: a moon in light mode, a sun in dark. */
 [data-theme="dark"] .aa-for-light,
 :root:not([data-theme="dark"]) .aa-for-dark { display: none; }
+
+/* A field as tall as the small buttons beside it: in a table row (the
+   Monitoring page's addresses), and in a form on one line. A select keeps
+   the room for its chevron on the end side. */
+.aa-field-sm,
+.aa-inline-form :is(.ads-input, .ads-select) {
+  padding-block: calc(var(--ads-space-1) + 1px);
+  padding-inline-start: var(--ads-space-2);
+  font-size: var(--ads-text-sm);
+  line-height: var(--ads-line-sm);
+  border-radius: var(--ads-radius-sm);
+}
+.aa-field-sm,
+.aa-inline-form .ads-input { padding-inline-end: var(--ads-space-2); }
