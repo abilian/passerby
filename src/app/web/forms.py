@@ -21,7 +21,13 @@ from app.projects.models import (
     parse_pattern,
 )
 from app.reporting.filters import NO_FILTERS, Filters
-from app.reporting.periods import CALENDAR_RANGES, ROLLING_RANGES, RangeChoice
+from app.reporting.periods import (
+    CALENDAR_RANGES,
+    COMPARES,
+    ROLLING_RANGES,
+    Compare,
+    RangeChoice,
+)
 from app.web.security import client_key
 
 if TYPE_CHECKING:
@@ -34,23 +40,47 @@ RangeKey = Annotated[str, QueryParameter(name="range")]
 # dates aren't kept.
 RANGE_COOKIE = "range"
 RememberedRange = Annotated[str, CookieParameter(name=RANGE_COOKIE)]
+# What reports compare with, kept the same way (?compare=year).
+COMPARE_COOKIE = "compare"
+RememberedCompare = Annotated[str, CookieParameter(name=COMPARE_COOKIE)]
 # A year: a choice of display, kept as long as it isn't changed.
 RANGE_COOKIE_AGE = 365 * 24 * 3600
+# What the reports say they compare with.
+COMPARED_WITH: dict[Compare, str] = {
+    "previous": "the period before",
+    "year": "a year earlier",
+    "none": "nothing",
+}
+
+
+def chosen_compare(asked: str, remembered: str) -> Compare:
+    """What a report compares with: as asked (?compare=…), else as last
+    chosen, else the period before."""
+    for key in COMPARES:
+        if key == (asked or remembered):
+            return key
+    return "previous"
 
 
 async def remember_range(message: Message, scope: Scope) -> None:
-    """A `before_send` hook: a page asked for with a preset range (?range=7d)
-    keeps it in a cookie, which the pages asked for without one then use."""
+    """A `before_send` hook: a page asked for with a preset range (?range=7d),
+    or a comparison (?compare=year), keeps it in a cookie, which the pages
+    asked for without one then use."""
     if message["type"] != "http.response.start" or scope["type"] != "http":
         return
     query = parse_qs(scope["query_string"].decode("latin-1"))
-    chosen = query.get("range", [""])[-1]
-    if chosen in ROLLING_RANGES or chosen in CALENDAR_RANGES:
-        MutableScopeHeaders.from_message(message).add(
-            "set-cookie",
-            f"{RANGE_COOKIE}={chosen}; Path=/; Max-Age={RANGE_COOKIE_AGE}; "
-            "SameSite=Lax; HttpOnly",
-        )
+    chosen_range = query.get("range", [""])[-1]
+    asked_compare = query.get("compare", [""])[-1]
+    for name, chosen, valid in (
+        (RANGE_COOKIE, chosen_range, {*ROLLING_RANGES, *CALENDAR_RANGES}),
+        (COMPARE_COOKIE, asked_compare, set(COMPARES)),
+    ):
+        if chosen in valid:
+            MutableScopeHeaders.from_message(message).add(
+                "set-cookie",
+                f"{name}={chosen}; Path=/; Max-Age={RANGE_COOKIE_AGE}; "
+                "SameSite=Lax; HttpOnly",
+            )
 
 
 # Password attempts (signing in, changing it): 10 a minute per address.

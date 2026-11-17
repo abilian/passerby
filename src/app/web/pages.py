@@ -16,11 +16,19 @@ from litestar.response import Redirect
 
 from app.liveness.status import incidents_between, uptimes
 from app.reporting.filters import FILTER_NAMES, Filters
-from app.reporting.periods import chart_position, choose_range, time_buckets
+from app.reporting.periods import (  # Compare: read by Litestar at runtime
+    Compare,
+    chart_position,
+    choose_range,
+    time_buckets,
+)
 from app.text import lasted, when
 from app.web.forms import (
+    COMPARED_WITH,
     RangeKey,
+    RememberedCompare,
     RememberedRange,
+    chosen_compare,
     range_context,
 )
 
@@ -53,6 +61,7 @@ class ReportQuery:
     sources: SourcesTab = "referrers"
     add: str = ""
     value: str = ""
+    compare: Compare = "previous"
 
 
 def read_report_query(
@@ -65,11 +74,21 @@ def read_report_query(
     sources: FromQuery[SourcesTab] = "referrers",
     add: FromQuery[str] = "",
     value: FromQuery[str] = "",
+    compare: FromQuery[str] = "",
+    remembered_compare: RememberedCompare = "",
 ) -> ReportQuery:
     """The report's query string, read by Litestar (a dependency: see
     REPORT_QUERY)."""
     return ReportQuery(
-        range_key or remembered, start, end, metric, pages, sources, add, value
+        range_key or remembered,
+        start,
+        end,
+        metric,
+        pages,
+        sources,
+        add,
+        value,
+        chosen_compare(compare, remembered_compare),
     )
 
 
@@ -107,6 +126,7 @@ async def report_page(
             ("metric", query.metric, "visits"),
             ("pages", query.pages, "all"),
             ("sources", query.sources, "referrers"),
+            ("compare", query.compare, "previous"),
         )
         if chosen != default
     }
@@ -120,7 +140,9 @@ async def report_page(
         query.start,
         query.end,
     )
-    stats = await stats_service.get_stats(project, choice.period, tz, filters)
+    stats = await stats_service.get_stats(
+        project, choice.period, tz, filters, query.compare
+    )
     period, db = choice.period, stats_service.session
     buckets = time_buckets(period, tz)
     # An incident's mark says when it began, and how long it lasted.
@@ -154,9 +176,15 @@ async def report_page(
         "metric": query.metric,
         "pages": query.pages,
         "sources": query.sources,
+        **compare_context(query.compare),
         # choices other than the defaults, which the page's links carry
         **range_context(choice, now, query.start, query.end, filters, **kept),
     }
+
+
+def compare_context(compare: Compare) -> dict[str, str]:
+    """What the "Compare with" menu and the pages' wording need."""
+    return {"compare": compare, "compared_with": COMPARED_WITH[compare]}
 
 
 @dataclass(frozen=True)
@@ -207,6 +235,7 @@ class DetailsQuery:
     end: str = ""
     q: str = ""
     page: int = 1
+    compare: Compare = "previous"
 
 
 def read_details_query(
@@ -217,8 +246,17 @@ def read_details_query(
     q: FromQuery[str] = "",
     # Not `page`: that is the page filter (?page=/pricing).
     p: Annotated[int, Parameter(ge=1)] = 1,
+    compare: FromQuery[str] = "",
+    remembered_compare: RememberedCompare = "",
 ) -> DetailsQuery:
-    return DetailsQuery(range_key or remembered, start, end, q.strip(), p)
+    return DetailsQuery(
+        range_key or remembered,
+        start,
+        end,
+        q.strip(),
+        p,
+        chosen_compare(compare, remembered_compare),
+    )
 
 
 DETAILS_QUERY = {"details_query": Provide(read_details_query, sync_to_thread=False)}
@@ -251,7 +289,7 @@ async def details_page(
     )
     search = query.q if meta.searchable else ""
     breakdown = await stats_service.get_breakdown(
-        project, choice.period, filters, name, search, query.page
+        project, choice.period, filters, name, search, query.page, query.compare
     )
     return {
         "project": project,
@@ -265,5 +303,15 @@ async def details_page(
         else {},
         "q": search,
         "page": query.page,
-        **range_context(choice, now, query.start, query.end, filters, q=search),
+        **compare_context(query.compare),
+        # links carry a comparison other than the default
+        **range_context(
+            choice,
+            now,
+            query.start,
+            query.end,
+            filters,
+            q=search,
+            **({} if query.compare == "previous" else {"compare": query.compare}),
+        ),
     }

@@ -347,6 +347,36 @@ async def test_the_range_chosen_holds_across_projects(
     assert current.format("24 h") in after_custom.text  # custom dates aren't kept
 
 
+async def test_the_comparison_chosen(
+    litestar_app, db_session, owner, owner_cookies
+) -> None:
+    """Asked in the address, kept from one project to the next; without
+    one, the report has no "before" figures or columns."""
+    first = make_project(db_session, owner, "*.example.com")
+    add_visit(db_session, first, "a.example.com", "/")
+    second = make_project(db_session, owner, "example.org")
+    details = f"/projects/{first.id}/details/pages/"
+
+    async with AsyncTestClient(app=litestar_app, cookies=owner_cookies) as client:
+        year = await client.get(f"/projects/{first.id}/?compare=year")
+        other = await client.get(f"/projects/{second.id}/")
+        year_details = await client.get(details)
+        none = await client.get(f"/projects/{first.id}/?compare=none")
+        none_details = await client.get(details)
+        wrong = await client.get(f"/projects/{first.id}/?compare=never")
+
+    assert "compare=year" in year.headers["set-cookie"]
+    assert "Last 30 days, compared with a year earlier." in year.text
+    assert 'aria-current="true">A year earlier, same weekdays<' in other.text
+    assert ">A year earlier</th>" in year_details.text
+    assert "compare=year" in year_details.text  # its links keep it
+    assert "Last 30 days. Click a row" in none.text
+    assert "The period before</li>" not in none.text  # no ghost line
+    assert "ads-change" not in none.text
+    assert ">Change</th>" not in none_details.text
+    assert "compared with the period before" in wrong.text
+
+
 async def test_short_ranges_chart_by_hour(
     litestar_app, db_session, owner, owner_cookies
 ) -> None:

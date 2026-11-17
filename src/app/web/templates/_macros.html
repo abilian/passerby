@@ -73,6 +73,20 @@
     </form>
   </div>
 </details>
+{% if compare is defined %}{{ compare_picker() }}{% endif %}
+{% endmacro %}
+
+{# What a report compares its period with (reporting.periods.Compare), on the pages that
+   say (pages.compare_context). #}
+{% macro compare_picker() %}
+<details class="ads-dropdown">
+  <summary class="ads-btn">{{ icon("history") }} {{ "No comparison" if compare == "none" else "Compared with " ~ compared_with }}</summary>
+  <div class="ads-menu">
+    {% for key, label in [("previous", "The period before"), ("year", "A year earlier, same weekdays"), ("none", "No comparison")] %}
+    <a class="ads-menu__item" href="{{ url_with(compare=key) }}"{{ ' aria-current="true"' | safe if compare == key }}>{{ label }}</a>
+    {% endfor %}
+  </div>
+</details>
 {% endmacro %}
 
 {#- The row under a page's title, where the period is chosen: the same place

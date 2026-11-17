@@ -73,6 +73,7 @@ def report_text(
     unit = "week" if frequency is Frequency.WEEKLY else "month"
     span = f"{first.day} {first:%b} to {last.day} {last:%b %Y}"
     before = report.compare
+    assert before is not None  # get_stats compares with the period before
     figures = [
         ("Visits", num(report.visits), change(report.visits, before.visits, unit)),
         (

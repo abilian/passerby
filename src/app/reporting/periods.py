@@ -29,6 +29,13 @@ DAILY_CHART_MAX = timedelta(days=2 * 366)
 
 
 ChartUnit = Literal["hour", "day", "month"]
+# What a report compares its period with: the period just before, the same
+# period a year earlier, or nothing.
+Compare = Literal["previous", "year", "none"]
+COMPARES: tuple[Compare, ...] = ("previous", "year", "none")
+# A year earlier, for an hourly or daily chart: 52 weeks, so that a Monday
+# is drawn against a Monday.
+YEAR_OF_WEEKS = timedelta(weeks=52)
 
 
 # The longest period a report or an API call covers: all of a history
@@ -59,6 +66,18 @@ class Period:
         """The period of the same length just before this one."""
         return Period(self.start - (self.end - self.start), self.start)
 
+    def compared(self, compare: Compare) -> Period | None:
+        """The period a report compares this one with (Compare). A year
+        earlier is 52 weeks earlier, weekdays matching, unless the chart
+        counts months: then it's the same dates of the year before."""
+        if compare == "none":
+            return None
+        if compare == "previous":
+            return self.previous
+        if self.unit == "month":
+            return Period(year_before(self.start), year_before(self.end))
+        return Period(self.start - YEAR_OF_WEEKS, self.end - YEAR_OF_WEEKS)
+
     @property
     def with_previous(self) -> Period:
         """This period and the one before, together: what a query covers to
@@ -72,6 +91,14 @@ class Period:
         if length <= HOURLY_CHART_MAX:
             return "hour"
         return "day" if length <= DAILY_CHART_MAX else "month"
+
+
+def year_before(moment: datetime) -> datetime:
+    """The same moment a year earlier; February 29 becomes the 28th."""
+    try:
+        return moment.replace(year=moment.year - 1)
+    except ValueError:
+        return moment.replace(year=moment.year - 1, day=28)
 
 
 # Rolling ranges end now and don't depend on any timezone.

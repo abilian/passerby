@@ -14,7 +14,7 @@
   <span class="ads-chip">{{ filter_names[name] }} is <strong>{{ (flag(value) ~ " " ~ country_name(value)) if name == "country" else value }}</strong> <a class="ads-chip__x" href="{{ url_with(**{name: None}) }}" aria-label="Remove this filter">{{ icon("x") }}</a></span>
   {% endfor %}
   {% else %}
-  <span class="ads-muted">{{ range.label }}, compared with the period before.{% if table.key %} Click a row to filter the report by it.{% endif %}</span>
+  <span class="ads-muted">{{ range.label }}{{ (", compared with " ~ compared_with) if compare != "none" }}.{% if table.key %} Click a row to filter the report by it.{% endif %}</span>
   {% endif %}
   {% if table.searchable %}
   <form class="ads-input-icon ads-push" method="get" role="search">
@@ -51,8 +51,10 @@
           <th>{{ table.column }}</th>
           <th class="ads-end">{{ table.counts }}</th>
           <th class="ads-end">Share</th>
-          <th class="ads-end ads-col--secondary">Period before</th>
+          {% if compare != "none" %}
+          <th class="ads-end ads-col--secondary">{{ compared_with | capitalize }}</th>
           <th class="ads-end">Change</th>
+          {% endif %}
         </tr>
       </thead>
       <tbody>
@@ -64,8 +66,10 @@
           </td>
           <td class="ads-end"><strong>{{ num(row.count) }}</strong></td>
           <td class="ads-end">{{ "%.1f%%" | format(row.count * 100 / breakdown.total) }}</td>
+          {% if compare != "none" %}
           <td class="ads-end ads-col--secondary">{{ num(row.previous) if row.previous is not none else "< " ~ min_visits }}</td>
           <td class="ads-end">{{ change(row.count, row.previous) }}</td>
+          {% endif %}
         </tr>
         {% endfor %}
       </tbody>

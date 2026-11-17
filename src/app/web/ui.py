@@ -183,7 +183,7 @@ def change(
         tone = "success" if (pct > 0) == up_is_good else "danger"
     arrow = "↑" if pct > 0 else "↓" if pct < 0 else ""
     return _change_span(
-        tone, f"Previous period: {num(previous)}", f"{arrow} {abs(pct):.0f}%".strip()
+        tone, f"Compared period: {num(previous)}", f"{arrow} {abs(pct):.0f}%".strip()
     )
 
 
@@ -200,7 +200,7 @@ def points_change(
     arrow = "↑" if delta > 0 else "↓" if delta < 0 else ""
     return _change_span(
         tone,
-        f"Previous period: {previous:.0f}%",
+        f"Compared period: {previous:.0f}%",
         f"{arrow} {abs(delta):.0f} pts".strip(),
     )
 

@@ -32,6 +32,7 @@ from app.projects.models import Site
 from app.reporting.filters import NO_FILTERS, Filters, page_matches
 from app.reporting.models import Annotation, Goal, GoalKind
 from app.reporting.periods import (
+    Compare,
     Period,
     chart_position,
     local_midnight,
@@ -144,7 +145,8 @@ class Report(Headline):
     a filter asks for (`referrer_urls`, `event_properties`) are empty
     otherwise."""
 
-    compare: Headline = Headline()
+    # The compared period's figures; None when there is none.
+    compare: Headline | None = Headline()
     # A consent-exempt project's filtered report, under MIN_VISITS visits in
     # the period or the one before: nothing else is filled in. Its other
     # filtered reports have no chart.
@@ -286,16 +288,18 @@ class AsyncStatsService:
         period: Period,
         tz: ZoneInfo = UTC_ZONE,
         filters: Filters = NO_FILTERS,
+        compare: Compare = "previous",
     ) -> Report:
-        """Every figure of a project's report, plus the previous period's
-        headline figures for comparison."""
-        current, previous = await self._headlines(project, period, filters)
+        """Every figure of a project's report, and those of the period it
+        is compared with (Period.compared), if any."""
+        before = period.compared(compare)
+        current, previous = await self._headlines(project, period, before, filters)
         if (
             project.consent_exempt
             and filters.active()
             and (
                 current.visits < MIN_VISITS
-                or self._shown(project, previous.visits) is None
+                or (previous and self._shown(project, previous.visits) is None)
             )
         ):
             return Report(held_back=True)
@@ -353,15 +357,17 @@ class AsyncStatsService:
             operating_systems=await top("systems"),
             device_types=await top("devices"),
             events=await self._custom_events(project, period, filters),
-            goals=await self._goals(project, period, filters, current, previous),
+            goals=await self._goals(
+                project, period, before, filters, current, previous
+            ),
             event_properties=await self._event_properties(project, period, filters)
             if filters.event
             else [],
             annotations=await self._annotations(project, period, tz),
             chart=await self._chart(project, period, tz, filters) if charted else {},
-            # The previous period's, drawn under this period's as a ghost line.
-            chart_previous=await self._chart(project, period.previous, tz, filters)
-            if charted
+            # The compared period's, drawn under this period's as a ghost line.
+            chart_previous=await self._chart(project, before, tz, filters)
+            if charted and before
             else {},
         )
 
@@ -713,48 +719,57 @@ class AsyncStatsService:
         return (await self.session.execute(stmt)).scalar()
 
     async def _headlines(
-        self, project: Project, period: Period, filters: Filters
-    ) -> tuple[Headline, Headline]:
-        """Headline figures for the period and the one before it.
+        self, project: Project, period: Period, before: Period | None, filters: Filters
+    ) -> tuple[Headline, Headline | None]:
+        """Headline figures for the period and the one compared, if any.
 
         One pass over each table covers both periods: aggregates are split
-        by period with CASE, rather than running every query twice.
+        by period with CASE, rather than running every query twice. The
+        periods may be apart (a year earlier), or overlap (a year earlier,
+        for a range of years): each row counts in each period it falls in.
         """
-        both = period.with_previous
-        visit_now = Visit.started_at >= period.start
-        event_now = Event.occurred_at >= period.start
+        compared = before or period
+        both = Period(min(compared.start, period.start), period.end)
         duration = self._duration_seconds()
 
-        def visit_figures(now: Any) -> list[Any]:
+        def visit_figures(within: Period) -> list[Any]:
+            now = (Visit.started_at >= within.start) & (Visit.started_at < within.end)
             return [
                 func.count(case((now, Visit.id))),
                 func.sum(case((now & Visit.is_bounce, 1), else_=0)),
                 func.avg(case((now, duration))),
             ]
 
-        def event_figures(now: Any) -> list[Any]:
+        def event_figures(within: Period) -> list[Any]:
+            now = (Event.occurred_at >= within.start) & (Event.occurred_at < within.end)
             return [
                 func.count(case((now, Event.id))),
                 func.avg(case((now, Event.load_time))),
             ]
 
+        # The gap between the periods, a year earlier, isn't read.
+        gap_end = max(compared.end, period.start)
         visit_row = (
             await self.session.execute(
                 self._visits(
-                    select(*visit_figures(visit_now), *visit_figures(~visit_now)),
+                    select(*visit_figures(period), *visit_figures(compared)),
                     both,
                     project,
                     filters,
+                ).where(
+                    (Visit.started_at < compared.end) | (Visit.started_at >= gap_end)
                 )
             )
         ).one()
         event_row = (
             await self.session.execute(
                 self._events(
-                    select(*event_figures(event_now), *event_figures(~event_now)),
+                    select(*event_figures(period), *event_figures(compared)),
                     both,
                     project,
                     filters,
+                ).where(
+                    (Event.occurred_at < compared.end) | (Event.occurred_at >= gap_end)
                 )
             )
         ).one()
@@ -766,7 +781,7 @@ class AsyncStatsService:
 
         return (
             headline(visit_row[:3], event_row[:2]),
-            headline(visit_row[3:], event_row[2:]),
+            headline(visit_row[3:], event_row[2:]) if before else None,
         )
 
     def _duration_seconds(self) -> Any:
@@ -804,16 +819,27 @@ class AsyncStatsService:
         table: BreakdownTable,
         search: str = "",
         page: int = 1,
+        compare: Compare = "previous",
     ) -> Breakdown:
         """One of the report's tables in full: a page of BREAKDOWN_PAGE rows
         whose value contains `search`, the most frequent first, each with
-        its count over the period before; and the total of all its rows."""
+        its count over the compared period (None without one); and the
+        total of all its rows."""
         skipped = (page - 1) * BREAKDOWN_PAGE
+        compared = period.compared(compare)
         if table == "campaigns":  # named in Python, from the query strings
             counts = await self._campaign_counts(project, period, filters)
-            before = await self._campaign_counts(project, period.previous, filters)
+            before = (
+                await self._campaign_counts(project, compared, filters)
+                if compared
+                else None
+            )
             matching: list[dict[str, Any]] = [
-                {"value": value, "count": count, "previous": before[value]}
+                {
+                    "value": value,
+                    "count": count,
+                    "previous": before[value] if before is not None else None,
+                }
                 for value, count in _most_frequent(counts)
                 if search.casefold() in value.casefold()
             ]
@@ -839,8 +865,10 @@ class AsyncStatsService:
         rows: list[dict[str, Any]] = [dict(row._mapping) for row in result]
         more = len(rows) > BREAKDOWN_PAGE
         rows = rows[:BREAKDOWN_PAGE]
+        if compared is None:
+            return Breakdown([row | {"previous": None} for row in rows], total, more)
         grouped_before = self._counts(
-            table, project, period.previous, filters, held_back=False
+            table, project, compared, filters, held_back=False
         ).subquery()
         previous = dict(
             (
@@ -1103,13 +1131,14 @@ class AsyncStatsService:
         self,
         project: Project,
         period: Period,
+        before_period: Period | None,
         filters: Filters,
         current: Headline,
-        previous: Headline,
+        previous: Headline | None,
     ) -> list[dict[str, Any]]:
         """The project's goals: the counted visits that reached each, and
         their share of all counted visits (the conversion rate), in this
-        period and the one before."""
+        period and the one compared, if any."""
         goals = await self.session.scalars(
             select(Goal)
             .where(Goal.project_id == project.id)
@@ -1117,22 +1146,26 @@ class AsyncStatsService:
         )
         rows = []
         for goal in goals:
-            reached = [
-                await self._scalar(
-                    self._visits(
-                        select(func.count(Visit.id)), p, project, filters
-                    ).where(goal_reached(goal))
+            visits, before = [
+                self._shown(
+                    project,
+                    await self._scalar(
+                        self._visits(
+                            select(func.count(Visit.id)), p, project, filters
+                        ).where(goal_reached(goal))
+                    ),
                 )
-                for p in (period, period.previous)
+                if p
+                else None
+                for p in (period, before_period)
             ]
-            visits, before = (self._shown(project, n) for n in reached)
             rows.append({
                 "goal": goal,
                 "visits": visits,
                 "previous": before,
                 "rate": _pct(visits, current.visits) if visits is not None else None,
                 "previous_rate": _pct(before, previous.visits)
-                if before is not None
+                if before is not None and previous
                 else None,
             })  # fmt: skip
         return rows

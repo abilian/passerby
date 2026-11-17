@@ -757,3 +757,55 @@ async def test_a_consent_exempt_project_holds_back_small_sources(
     assert report.not_found == [
         NotFound("/old", MIN_VISITS + 1, [("ref.example.org", MIN_VISITS)])
     ]
+
+
+async def test_compared_with_a_year_earlier_or_nothing(world, stats) -> None:
+    """For a daily and an hourly range: the figures, the chart's ghost
+    line and the tables follow the comparison chosen."""
+    project = await world.project()
+    site = await world.site(project, "a.example.com")
+    day = timedelta(days=1)
+    await world.visit(site, NOW - timedelta(hours=2), "/")
+    await world.visit(site, NOW - timedelta(days=3), "/")  # the period before
+    for _ in range(2):  # 52 weeks before the visit two hours ago
+        await world.visit(site, NOW - timedelta(weeks=52, hours=2), "/")
+    today = Period(NOW - day, NOW)
+
+    for period in (WEEK, today):
+        year = await stats.get_stats(project, period, compare="year")
+        none = await stats.get_stats(project, period, compare="none")
+        pages = await stats.get_breakdown(
+            project, period, Filters(), "pages", compare="year"
+        )
+
+        assert year.compare is not None
+        assert year.compare.visits == 2
+        assert sum(year.chart_previous["visits"]) == 2
+        # The hour (or day) a year earlier lines up with this one's.
+        ghost, line = year.chart_previous["visits"], year.chart["visits"]
+        assert ghost.index(2) == max(i for i, n in enumerate(line) if n)
+        visits = 1 if period == today else 2
+        assert pages.rows == [{"value": "/", "count": visits, "previous": 2}]
+        assert (none.compare, none.chart_previous) == (None, {})
+        assert none.visits == visits
+    week_before = await stats.get_stats(project, WEEK)
+    assert week_before.compare is not None
+    assert week_before.compare.visits == 0
+    nothing = await stats.get_breakdown(
+        project, WEEK, Filters(), "pages", compare="none"
+    )
+    assert nothing.rows == [{"value": "/", "count": 2, "previous": None}]
+
+
+async def test_a_year_earlier_overlapping_a_long_range(world, stats) -> None:
+    """Over two years, a year earlier overlaps: a visit counts in both."""
+    project = await world.project()
+    site = await world.site(project, "a.example.com")
+    await world.visit(site, NOW - timedelta(days=400), "/")
+    period = Period(NOW - timedelta(days=730), NOW)
+
+    report = await stats.get_stats(project, period, compare="year")
+
+    assert report.visits == 1
+    assert report.compare is not None
+    assert report.compare.visits == 1

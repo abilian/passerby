@@ -21,7 +21,7 @@
   {% endfor %}
   {% if active | length > 1 %}<a class="ads-btn ads-btn--ghost ads-btn--sm" href="{{ url_with(**dict.fromkeys(active)) }}">Clear</a>{% endif %}
   {% else %}
-  <span class="ads-muted">{{ range.label }}, compared with the period before. Click a row to filter by it.</span>
+  <span class="ads-muted">{{ range.label }}{{ (", compared with " ~ compared_with) if compare != "none" }}. Click a row to filter by it.</span>
   {% endif %}
   {# Without JavaScript: the form sends ?add=…&value=…, and the server turns it
      into the filter. #}
@@ -59,11 +59,11 @@
   <div class="ads-band">
     {# Visits and page views pick what the chart draws. #}
     {% for label, value, delta, picks in [
-      ("Visits", num(stats.visits), change(stats.visits, prev.visits), "visits"),
-      ("Page views", num(stats.pageviews), change(stats.pageviews, prev.pageviews), "pageviews"),
+      ("Visits", num(stats.visits), change(stats.visits, prev.visits if prev else none), "visits"),
+      ("Page views", num(stats.pageviews), change(stats.pageviews, prev.pageviews if prev else none), "pageviews"),
       ("Pages per visit", "%.2f" | format(stats.pageviews_per_visit) if stats.pageviews_per_visit else "–", "", ""),
       ("Bounce rate", ("%.0f%%" | format(stats.bounce_rate_pct)) if stats.bounce_rate_pct is not none else "–",
-       points_change(stats.bounce_rate_pct, prev.bounce_rate_pct, up_is_good=false), ""),
+       points_change(stats.bounce_rate_pct, prev.bounce_rate_pct if prev else none, up_is_good=false), ""),
       ("Visit duration", duration(stats.avg_visit_duration), "", ""),
     ] %}
     {% set figure %}
@@ -86,9 +86,9 @@
   <div class="ads-card__body ads-stack ads-gap-sm">
     <ul class="ads-legend">
       <li><span class="ads-legend__swatch ads-tone-info"></span>{{ what | capitalize }} per {{ unit }}, {{ range.label | lower }}</li>
-      <li><span class="ads-legend__swatch ads-tone-neutral"></span>The period before</li>
+      {% if stats.chart_previous %}<li><span class="ads-legend__swatch ads-tone-neutral"></span>{{ compared_with | capitalize }}</li>{% endif %}
     </ul>
-    {{ chart(stats.chart[metric], stats.chart_previous[metric], chart_ticks(stats.chart.labels, unit, live=live), unit=unit, what=what, partial_last=live, marks=marks) }}
+    {{ chart(stats.chart[metric], stats.chart_previous.get(metric, []), chart_ticks(stats.chart.labels, unit, live=live), unit=unit, what=what, partial_last=live, marks=marks) }}
   </div>
   {% endif %}
   {# Notes: what explains a change (a release, a campaign, an outage); the owner's to add. #}

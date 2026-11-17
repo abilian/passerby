@@ -29,6 +29,21 @@ class TestPeriod:
         period = Period(utc(2026, 6, 10), utc(2026, 6, 17))
         assert period.previous == Period(utc(2026, 6, 3), utc(2026, 6, 10))
 
+    def test_compared(self) -> None:
+        week = Period(utc(2026, 6, 10), utc(2026, 6, 17))
+        years = Period(utc(2023, 2, 1), utc(2026, 6, 17))  # charted by month
+        leap = Period(utc(2022, 1, 1), utc(2024, 2, 29))
+
+        assert week.compared("previous") == week.previous
+        assert week.compared("none") is None
+        # 52 weeks earlier: a Wednesday still.
+        earlier = week.compared("year")
+        assert earlier == Period(utc(2025, 6, 11), utc(2025, 6, 18))
+        assert earlier.start.weekday() == week.start.weekday()
+        # By month: the same dates.
+        assert years.compared("year") == Period(utc(2022, 2, 1), utc(2025, 6, 17))
+        assert leap.compared("year") == Period(utc(2021, 1, 1), utc(2023, 2, 28))
+
     def test_last(self) -> None:
         now = utc(2026, 6, 17, 12)
         assert Period.last(timedelta(days=1), now) == Period(utc(2026, 6, 16, 12), now)
