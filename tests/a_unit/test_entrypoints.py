@@ -1,8 +1,8 @@
-"""The uvicorn import strings in hop3.toml and the Makefile must resolve.
+"""What starts the app must name a layout that Myxo accepts.
 
-A Procfile names its ASGI app as "module:attribute". Nothing imports that
-string from Python, so removing or renaming the attribute breaks startup
-without failing a single test.
+hop3.toml and the Makefile start the app with `myxo serve LAYOUT`. Nothing
+imports the layout from Python: a service renamed, an entry point missing or
+a bad setting would break startup without failing a single test.
 """
 
 from __future__ import annotations
@@ -20,58 +20,40 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 # than dropping its check.
 PROCFILES = ("hop3.toml", "Makefile")
 
-# "uvicorn asgi:app --host ..." -> "asgi:app"
-UVICORN_TARGET = re.compile(r"\buvicorn\s+([\w.]+:[\w.]+)")
+# "myxo serve layout.toml" -> "layout.toml"
+MYXO_LAYOUT = re.compile(r"\bmyxo serve\s+([\w./-]+\.toml)")
 
 
-def uvicorn_targets() -> list[tuple[str, str]]:
-    """Every (procfile, import string) pair declared in the repository."""
-    targets = []
-    for name in PROCFILES:
-        path = PROJECT_ROOT / name
-        for match in UVICORN_TARGET.finditer(path.read_text()):
-            targets.append((name, match.group(1)))
-    return targets
+def layouts() -> list[tuple[str, str]]:
+    """Every (procfile, layout) pair declared in the repository."""
+    return [
+        (name, match.group(1))
+        for name in PROCFILES
+        for match in MYXO_LAYOUT.finditer((PROJECT_ROOT / name).read_text())
+    ]
 
 
-def test_procfiles_declare_an_entrypoint() -> None:
+def test_procfiles_start_the_app() -> None:
     """Guard the guard: a typo in the regex must not silently pass."""
-    assert uvicorn_targets(), "no uvicorn entrypoints found in the Procfiles"
+    assert {name for name, _ in layouts()} == set(PROCFILES)
 
 
-@pytest.mark.parametrize(("procfile", "target"), uvicorn_targets())
-def test_entrypoint_resolves(procfile: str, target: str) -> None:
-    """The named module and attribute must import and exist."""
-    module, _, attribute = target.partition(":")
-
-    # A subprocess keeps the app construction out of this test session, and
-    # supplies the settings a clean checkout would otherwise lack.
-    env = {
-        **os.environ,
-        "DEBUG": "true",
-        "SECRET_KEY": "entrypoint-check-only",
-        "DATABASE_URL": "sqlite+aiosqlite:///:memory:",
-    }
+@pytest.mark.parametrize(("procfile", "layout"), layouts())
+def test_the_layout_checks_out(procfile: str, layout: str, tmp_path: Path) -> None:
+    """`myxo check` imports the layout's services (the web app, the jobs) and
+    their schedules, and refuses a service no entry point declares."""
+    env = {**os.environ, "DATABASE_URL": f"sqlite:///{tmp_path}/db.sqlite3"}
     # ken: S603 - the command is built from this repository's own Procfiles
-    # and sys.executable, never from user input. A subprocess is what keeps
-    # the app construction and its cached settings out of this test session.
+    # and sys.executable, never from user input.
     result = subprocess.run(  # noqa: S603
-        [
-            sys.executable,
-            "-c",
-            (
-                f"import {module}; assert hasattr({module}, {attribute!r}), "
-                f"'{target} has no attribute {attribute}'"
-            ),
-        ],
+        [sys.executable, "-m", "myxo", "check", layout],
         cwd=PROJECT_ROOT,
         env=env,
         capture_output=True,
         text=True,
         timeout=120,
-        check=False,  # the return code is the assertion below
+        check=False,  # the output is the assertion below
     )
-
-    assert result.returncode == 0, (
-        f"{procfile} names '{target}', which does not import:\n{result.stderr}"
+    assert result.stdout.strip() == f"{layout}: ok", (
+        f"{procfile} serves {layout}, which Myxo refuses:\n{result.stderr}"
     )

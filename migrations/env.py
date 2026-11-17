@@ -31,10 +31,17 @@ def compare_type(
     return None
 
 
+def include_name(name: str | None, type_: str, parent_names: object) -> bool:
+    """Leave Myxo's tables (myxo_*) to `myxo migrate`: autogenerate would
+    otherwise drop them."""
+    return not (type_ == "table" and name is not None and name.startswith("myxo_"))
+
+
 def configure(**kwargs: object) -> None:
     context.configure(
         target_metadata=target_metadata,
         compare_type=compare_type,
+        include_name=include_name,
         # SQLite can't ALTER most things: rebuild tables instead.
         render_as_batch=True,
         **kwargs,

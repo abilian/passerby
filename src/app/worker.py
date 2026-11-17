@@ -1,43 +1,132 @@
-"""The worker: the jobs that run on their own schedule, in one process, beside
-the web app (on Hop3, the `worker` worker). See `abilian-analytics worker`."""
+"""The background jobs, each on its schedule: a Myxo service (`jobs`) that
+runs in the app's own process, beside the web app (`layout.toml`).
+
+Myxo runs each schedule from one process of the installation, at most once
+per period, and the first period's run when the process starts. A run that
+fails is logged, and the next period runs as usual: one job's trouble (a site
+down, a mail server away, db-ip.com unreachable) leaves the others be.
+"""
 
 from __future__ import annotations
 
-import asyncio
-import sys
-import traceback
-from dataclasses import dataclass
+import logging
+from contextlib import asynccontextmanager
+from datetime import timedelta
 from typing import TYPE_CHECKING
 
+import httpx
+from myxo import Service
+from myxo.schedule import scheduled
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+
+from app.alerts.reports import send_reports
+from app.alerts.send import Sender, send_alerts, send_incidents
+from app.config import get_settings
+from app.db import utcnow
+from app.liveness.checks import TIMEOUT as LIVENESS_TIMEOUT, check_sites
+from app.reporting.stats import AsyncStatsService
+from app.tracking.geoip import (
+    KINDS,
+    GeoIPUpdateError,
+    Kind,
+    needs_update,
+    update_database,
+)
+
 if TYPE_CHECKING:
-    from collections.abc import Awaitable, Callable
-    from datetime import timedelta
+    from collections.abc import AsyncGenerator
+
+log = logging.getLogger(__name__)
+
+# GeoIP: checked daily, and a file downloaded again after a week, so that a
+# new monthly release from DB-IP arrives within a week. A failed download
+# leaves the databases in place, and is tried again the next day.
+GEOIP_EVERY = timedelta(days=1)
+GEOIP_MAX_AGE = timedelta(days=7)
+# The bell's rules are checked this often; a problem is posted when it appears.
+ALERTS_EVERY = timedelta(minutes=5)
+# Each monitored site is checked this often (app.liveness).
+LIVENESS_EVERY = timedelta(minutes=5)
+# Reports due are looked for this often; they go out from 7:00, local time.
+REPORTS_EVERY = timedelta(minutes=15)
+# What a webhook gets to answer.
+WEBHOOK_TIMEOUT = 10
 
 
-@dataclass(frozen=True)
-class Job:
-    """Something the worker runs at start, then every `every`."""
-
-    name: str
-    every: timedelta
-    run: Callable[[], Awaitable[None]]
-
-
-async def keep_running(job: Job) -> None:
-    """Run a job at its interval, without end. A failure is reported and the
-    job runs again at its next turn: one job's trouble (a site down, a mail
-    server away) must not stop the others."""
-    while True:
-        try:
-            await job.run()
-        except Exception:  # noqa: BLE001 - reported, then retried: the worker's whole point
-            print(f"error: job {job.name} failed:", file=sys.stderr)
-            traceback.print_exc()
-        sys.stdout.flush()
-        sys.stderr.flush()
-        await asyncio.sleep(job.every.total_seconds())
+async def update_geoip(max_age: timedelta | None) -> list[tuple[Kind, str]]:
+    """Download DB-IP's databases (only stale ones, with `max_age`); for each
+    kind, where it came from, or "up to date". The web app reloads them."""
+    directory = get_settings().geoip_dir
+    done: list[tuple[Kind, str]] = []
+    async with httpx.AsyncClient(
+        timeout=60, follow_redirects=True, headers={"user-agent": "Abilian Analytics"}
+    ) as client:
+        for kind in KINDS:
+            if max_age is not None and not needs_update(directory, kind, max_age):
+                done.append((kind, "up to date"))
+                continue
+            try:
+                url = await update_database(client, directory, kind, utcnow().date())
+            except httpx.HTTPError as e:
+                msg = f"{kind}: {e}"
+                raise GeoIPUpdateError(msg) from e
+            done.append((kind, url))
+    return done
 
 
-async def work(jobs: list[Job]) -> None:
-    """Run every job, each at its own interval, until stopped."""
-    await asyncio.gather(*(keep_running(job) for job in jobs))
+@asynccontextmanager
+async def transaction() -> AsyncGenerator[AsyncSession]:
+    """A session for one run of a job, committed if the run succeeds."""
+    engine = create_async_engine(get_settings().async_database_url)
+    try:
+        async with AsyncSession(engine) as session, session.begin():
+            yield session
+    finally:
+        await engine.dispose()
+
+
+class Worker(Service):
+    """The jobs. Each answers for its own failures through Myxo's log."""
+
+    name = "jobs"
+
+    @scheduled(every=GEOIP_EVERY)
+    async def geoip(self) -> None:
+        for kind, source in await update_geoip(GEOIP_MAX_AGE):
+            log.info("geoip %s: %s", kind, source)
+
+    @scheduled(every=ALERTS_EVERY)
+    async def alerts(self) -> None:
+        now = utcnow()
+        async with (
+            transaction() as session,
+            httpx.AsyncClient(timeout=WEBHOOK_TIMEOUT) as client,
+        ):
+            sender = Sender(client, get_settings(), now)
+            await send_alerts(AsyncStatsService(session, now), sender)
+
+    @scheduled(every=LIVENESS_EVERY)
+    async def liveness(self) -> None:
+        now = utcnow()
+        async with (
+            transaction() as session,
+            httpx.AsyncClient(
+                timeout=LIVENESS_TIMEOUT,
+                follow_redirects=True,
+                headers={"user-agent": "Abilian Analytics liveness check"},
+            ) as sites,
+            httpx.AsyncClient(timeout=WEBHOOK_TIMEOUT) as hooks,
+        ):
+            changes = await check_sites(session, sites, now)
+            await send_incidents(session, Sender(hooks, get_settings(), now), changes)
+
+    @scheduled(every=REPORTS_EVERY)
+    async def reports(self) -> None:
+        settings = get_settings()
+        if not settings.sends_mail:
+            return
+        now = utcnow()
+        async with transaction() as session, httpx.AsyncClient() as client:
+            await send_reports(
+                AsyncStatsService(session, now), Sender(client, settings, now)
+            )

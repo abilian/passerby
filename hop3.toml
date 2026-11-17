@@ -5,21 +5,19 @@ description = "Privacy-friendly, cookie-free web analytics"
 license = "Apache-2.0"
 
 [run]
-# Bring the schema up to date before each start.
-before-run = "alembic upgrade head"
-# Several workers are fine: no state is kept in process memory.
-start = "uvicorn asgi:app --host 0.0.0.0 --port $PORT --workers 2"
+# Bring the schema up to date before each start: the app's tables, then
+# Myxo's (myxo_*), where the schedules record their runs.
+before-run = "alembic upgrade head && myxo migrate layout.toml"
+# One process (layout.toml): the web app, served by Myxo on HOST:PORT, and
+# the background jobs on their schedules (app.worker). Among the jobs,
+# DB-IP's country and network databases: downloaded at the first start,
+# then checked daily and downloaded again weekly (DB-IP publishes monthly).
+# Until the first download is done, a few seconds, visits get no country or
+# network; a failed download (db-ip.com down) leaves the databases in place
+# and is tried again the next day.
+start = "myxo serve layout.toml"
 
-[run.workers]
-# The background jobs, each at its interval. Among them, DB-IP's country and
-# network databases: downloaded when it starts, then checked daily and
-# downloaded again weekly (DB-IP publishes monthly). The web app reloads them
-# when they change. Until the first download is done, a few seconds, visits
-# get no country or network; a failed download (db-ip.com down) leaves the
-# databases in place and is retried the next day.
-worker = "abilian-analytics worker"
-
-# Where the worker keeps the databases (GEOIP_DIR, by default data/geoip):
+# Where the jobs keep the GeoIP databases (GEOIP_DIR, by default data/geoip):
 # kept across deploys, so a deploy doesn't start without them.
 [[volumes]]
 name = "geoip"
@@ -30,6 +28,8 @@ target = "data/geoip"
 type = "postgres"
 
 [env]
+# Myxo's web service listens here, on Hop3's $PORT.
+HOST = "0.0.0.0"
 SECRET_KEY = { generate = "urlsafe", length = 64 }
 # The links in alerts point here.
 PUBLIC_URL = "https://stats.hop3.abilian.com"

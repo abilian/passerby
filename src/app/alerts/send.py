@@ -1,6 +1,6 @@
 """Sending alerts: the bell's problems, once each when they appear, and the
 liveness incidents, to each project's webhook and, if its owner asks, by
-email. Run by the worker (`abilian-analytics worker`)."""
+email. Run by the background jobs (app.worker)."""
 
 from __future__ import annotations
 

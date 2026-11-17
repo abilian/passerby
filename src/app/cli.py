@@ -6,20 +6,16 @@ import argparse
 import asyncio
 import getpass
 import sys
-from contextlib import asynccontextmanager
 from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-import httpx
 from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from app.accounts.models import User, normalize_email
 from app.accounts.users import UserError, create_user, generated_password
-from app.alerts.reports import send_reports
-from app.alerts.send import Sender, send_alerts, send_incidents
 from app.config import get_settings
 from app.db import load_models, schema_is_current, utcnow
 from app.housekeeping.reapply import reapply_rules
@@ -27,21 +23,14 @@ from app.housekeeping.retention import purge
 from app.imports.base import DumpError
 from app.imports.matomo import MatomoImporter
 from app.imports.umami import UmamiImporter
-from app.liveness.checks import TIMEOUT as LIVENESS_TIMEOUT, check_sites
 from app.projects.icons import IconFetcher, icon_client
 from app.projects.models import Project
-from app.reporting.stats import AsyncStatsService
-from app.tracking.geoip import (
-    KINDS,
-    GeoIPUpdateError,
-    needs_update,
-    update_database,
-)
-from app.worker import Job, work
+from app.tracking.geoip import GeoIPUpdateError
+from app.worker import update_geoip
 
 if TYPE_CHECKING:
     from collections import Counter
-    from collections.abc import AsyncGenerator, Sequence
+    from collections.abc import Sequence
 
     from app.filtering.models import ExcludedReason
 
@@ -326,134 +315,19 @@ def build_parser() -> argparse.ArgumentParser:
         help="only those missing or downloaded more than DAYS days ago",
     )
     update.set_defaults(handler=geoip_update, database=False)
-    keep = geoip_commands.add_parser(
-        "keep-updated",
-        help="update them now and every day, forever (a background worker)",
-    )
-    keep.set_defaults(handler=geoip_keep_updated, database=False)
-
-    worker = commands.add_parser(
-        "worker", help="run the background jobs, forever (GeoIP updates, …)"
-    )
-    worker.set_defaults(handler=run_worker, database=False)
 
     return parser
 
 
 async def geoip_update(args: argparse.Namespace) -> None:
+    """Download the databases (only stale ones, with `--max-age`)."""
     max_age = timedelta(days=args.max_age) if args.max_age is not None else None
-    await update_geoip(max_age)
-
-
-async def update_geoip(max_age: timedelta | None) -> None:
-    """Download the databases (only stale ones, with `max_age`)."""
-    directory = get_settings().geoip_dir
-    async with httpx.AsyncClient(
-        timeout=60, follow_redirects=True, headers={"user-agent": "Abilian Analytics"}
-    ) as client:
-        for kind in KINDS:
-            if max_age is not None and not needs_update(directory, kind, max_age):
-                print(f"{kind}: up to date")
-                continue
-            try:
-                url = await update_database(client, directory, kind, utcnow().date())
-            except (GeoIPUpdateError, httpx.HTTPError) as e:
-                msg = f"{kind}: {e}"
-                raise CommandError(msg) from e
-            print(f"{kind}: {url}")
-
-
-# Daily checks; a file is downloaded again after a week, so a new monthly
-# release arrives within a week of its publication.
-KEEP_UPDATED_CHECK = timedelta(days=1)
-KEEP_UPDATED_MAX_AGE = timedelta(days=7)
-
-
-async def keep_geoip_updated() -> None:
-    await update_geoip(KEEP_UPDATED_MAX_AGE)
-
-
-# A failed download (db-ip.com down) is retried the next day; the databases
-# in place keep serving meanwhile.
-GEOIP_JOB = Job("geoip", KEEP_UPDATED_CHECK, keep_geoip_updated)
-# The bell's rules are checked this often; a problem is posted when it appears.
-ALERTS_EVERY = timedelta(minutes=5)
-# What a webhook gets to answer.
-WEBHOOK_TIMEOUT = 10
-
-
-# Each watched site is checked this often (app.liveness).
-LIVENESS_EVERY = timedelta(minutes=5)
-
-
-@asynccontextmanager
-async def transaction() -> AsyncGenerator[AsyncSession]:
-    """A session for one run of a job, committed if the run succeeds."""
-    engine = create_async_engine(get_settings().async_database_url)
     try:
-        async with AsyncSession(engine) as session, session.begin():
-            yield session
-    finally:
-        await engine.dispose()
-
-
-async def post_alerts() -> None:
-    now = utcnow()
-    async with (
-        transaction() as session,
-        httpx.AsyncClient(timeout=WEBHOOK_TIMEOUT) as client,
-    ):
-        sender = Sender(client, get_settings(), now)
-        await send_alerts(AsyncStatsService(session, now), sender)
-
-
-async def check_liveness() -> None:
-    now = utcnow()
-    async with (
-        transaction() as session,
-        httpx.AsyncClient(
-            timeout=LIVENESS_TIMEOUT,
-            follow_redirects=True,
-            headers={"user-agent": "Abilian Analytics liveness check"},
-        ) as sites,
-        httpx.AsyncClient(timeout=WEBHOOK_TIMEOUT) as hooks,
-    ):
-        changes = await check_sites(session, sites, now)
-        await send_incidents(session, Sender(hooks, get_settings(), now), changes)
-
-
-async def mail_reports() -> None:
-    settings = get_settings()
-    if not settings.sends_mail:
-        return
-    now = utcnow()
-    async with transaction() as session, httpx.AsyncClient() as client:
-        await send_reports(
-            AsyncStatsService(session, now), Sender(client, settings, now)
-        )
-
-
-# Reports due are looked for this often; they go out from 7:00, local time.
-REPORTS_EVERY = timedelta(minutes=15)
-
-# What `abilian-analytics worker` runs.
-JOBS = [
-    GEOIP_JOB,
-    Job("alerts", ALERTS_EVERY, post_alerts),
-    Job("liveness", LIVENESS_EVERY, check_liveness),
-    Job("reports", REPORTS_EVERY, mail_reports),
-]
-
-
-async def geoip_keep_updated(args: argparse.Namespace) -> None:
-    """Never returns: the GeoIP job alone, for an instance that wants no
-    other."""
-    await work([GEOIP_JOB])
-
-
-async def run_worker(args: argparse.Namespace) -> None:
-    """Never returns: every job, each at its interval."""
-    await work(JOBS)
+        updated = await update_geoip(max_age)
+    except GeoIPUpdateError as e:
+        raise CommandError(str(e)) from e
+    for kind, source in updated:
+        print(f"{kind}: {source}")
 
 
 async def run(args: argparse.Namespace) -> None:

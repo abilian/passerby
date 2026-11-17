@@ -3,6 +3,14 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **One process** runs the web app and the background jobs, on [Myxo](https://myxo.lab.abilian.com): `myxo serve layout.toml`. The jobs keep their schedules in the app's database, so each runs once per period. The `worker` process, and the `worker` and `geoip keep-updated` commands, are gone. Before each start, `myxo migrate layout.toml` creates Myxo's tables (on Hop3, `hop3.toml` runs it); `make run` starts both, restarted when a file changes.
+- **Monitoring** is a page of its own in a project's settings: each site with the address checked, whether it is up, its answers over 30 days, response time and certificate, and **Start monitoring** or **Stop monitoring**. It says where incidents are sent, and when they are not. It was the Uptime card of the Alerts page.
+- **Instance health** and the Monitoring page say when monitored sites go unchecked: the background jobs have stopped, or the app was started without them.
+
 ## [0.4.1] - 2026-11-17
 
 ### Added

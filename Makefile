@@ -8,6 +8,7 @@ PKG=app
 run db-upgrade seed-db: export DATABASE_URL ?= sqlite:///data/db.sqlite3
 # Development mode: the demo page, and no check of SECRET_KEY's strength.
 run: export DEBUG ?= true
+run: export HOST ?= 0.0.0.0
 
 all: test lint
 
@@ -35,6 +36,7 @@ test:
 ## Apply database migrations
 db-upgrade:
 	uv run --active alembic upgrade head
+	uv run --active myxo migrate layout.toml
 
 ## Run the tests on PostgreSQL (createdb abilian_analytics_test first)
 test-postgres:
@@ -58,9 +60,10 @@ publish: build
 # Project-specific tasks
 #
 
-## Run the development server (Litestar, reloading on changes)
+## Run the development server: the web app and the background jobs, in one
+## process (layout.toml), restarted when a file under src/ changes
 run: db-upgrade
-	uv run uvicorn asgi:app --reload --host 0.0.0.0 --port 5000
+	uv run watchfiles --filter python "myxo serve layout.toml" src
 
 ## Install development dependencies and pre-commit hook
 develop: install-deps activate-pre-commit configure-git
