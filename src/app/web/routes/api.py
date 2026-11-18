@@ -9,15 +9,21 @@ from advanced_alchemy.filters import LimitOffset
 from dishka.integrations.litestar import FromDishka, inject
 from litestar import Controller, Request, get
 from litestar.exceptions import ClientException
-from litestar.params import FromQuery, Parameter
+from litestar.params import FromPath, FromQuery, Parameter
 
 from app.accounts.models import User  # noqa: TC001 - Dishka
 from app.config import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE
 from app.projects.models import Project  # noqa: TC001 - Dishka
 from app.reporting.filters import Filters
-from app.reporting.periods import EARLIEST_DAY, MAX_PERIOD, Period
-from app.reporting.stats import AsyncStatsService  # noqa: TC001 - Dishka
+from app.reporting.models import Funnel, Goal
+from app.reporting.periods import EARLIEST_DAY, MAX_PERIOD, Compare, Period
+from app.reporting.stats import (  # noqa: TC001 - Litestar reads them at runtime
+    AsyncStatsService,
+    Breakdown,
+    Flow,
+)
 from app.web.auth.api_auth import api_auth_guard
+from app.web.pages import table_named
 from app.web.repositories import (
     NEWEST_EVENTS_FIRST,
     NEWEST_VISITS_FIRST,
@@ -63,10 +69,44 @@ def _parse_datetime(value: str, field: str) -> datetime | None:
     return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
 
 
+def requested_period(start: str, end: str, now: datetime) -> Period:
+    """The period asked for: `start` and `end` are ISO dates or datetimes
+    (UTC unless an offset is given); by default, the last 30 days."""
+    end_at = _parse_datetime(end, "end") or now
+    start_at = _parse_datetime(start, "start") or end_at - DEFAULT_PERIOD
+    if start_at >= end_at:
+        raise ClientException(detail="start must be before end", status_code=400)
+    if end_at - start_at > MAX_PERIOD:
+        raise ClientException(
+            detail=f"The period covers at most {MAX_PERIOD.days // 366} years.",
+            status_code=400,
+        )
+    if start_at.date() < EARLIEST_DAY:
+        raise ClientException(
+            detail=f"Nothing before {EARLIEST_DAY.isoformat()}.", status_code=400
+        )
+    return Period(start_at, end_at)
+
+
+def goal_json(goal: Goal) -> dict[str, str]:
+    """A goal as the API gives it: what defines it."""
+    return {"kind": goal.kind.value, "value": goal.value}
+
+
+def funnel_json(funnel: Funnel) -> dict[str, object]:
+    """A funnel as the API gives it: its name and steps, in order."""
+    return {
+        "name": funnel.name,
+        "steps": [{"kind": kind, "value": value} for kind, value in funnel.steps],
+    }
+
+
 class ApiController(Controller):
     # The version is in the path: a change that breaks clients gets /api/v2.
     path = "/api/v1"
     guards = [api_auth_guard]  # noqa: RUF012
+    # The report holds goals and funnels as the pages use them: models.
+    type_encoders = {Goal: goal_json, Funnel: funnel_json}  # noqa: RUF012
 
     @get("/projects")
     @inject
@@ -97,33 +137,76 @@ class ApiController(Controller):
         stats_service: FromDishka[AsyncStatsService],
         start: FromQuery[str] = "",
         end: FromQuery[str] = "",
+        compare: FromQuery[Compare] = "previous",
     ) -> StatsResponse:
-        """Figures for a period: `start` and `end` are ISO dates or
-        datetimes (UTC unless an offset is given); default: last 30 days.
-        Optional filters, as in the web reports: `site`, `page`,
-        `referrer`, `country`, `device`, `browser`, `os`."""
-        end_at = _parse_datetime(end, "end") or stats_service.now
-        start_at = _parse_datetime(start, "start") or end_at - DEFAULT_PERIOD
-        if start_at >= end_at:
-            raise ClientException(detail="start must be before end", status_code=400)
-        if end_at - start_at > MAX_PERIOD:
-            raise ClientException(
-                detail=f"The period covers at most {MAX_PERIOD.days // 366} years.",
-                status_code=400,
-            )
-        if start_at.date() < EARLIEST_DAY:
-            raise ClientException(
-                detail=f"Nothing before {EARLIEST_DAY.isoformat()}.", status_code=400
-            )
-        period = Period(start_at, end_at)
+        """Every figure of the report for a period: `start` and `end` are ISO
+        dates or datetimes (UTC unless an offset is given); default: last 30
+        days. Compared with `compare`: `previous` (the default), `year` or
+        `none`. Optional filters, as in the web reports. Goals, funnels,
+        engagement and not-found pages are among the figures."""
+        period = requested_period(start, end, stats_service.now)
         filters = Filters.from_query(request.query_params)
-        stats = await stats_service.get_stats(project, period, filters=filters)
+        stats = await stats_service.get_stats(
+            project, period, filters=filters, compare=compare
+        )
         return StatsResponse(
             project=ProjectRead.from_model(project),
-            start=start_at.isoformat(),
-            end=end_at.isoformat(),
+            start=period.start.isoformat(),
+            end=period.end.isoformat(),
             stats=stats,
         )
+
+    @get("/projects/{project_id:uuid}/tables/{table:str}")
+    @inject
+    async def get_table(
+        self,
+        request: Request,
+        table: FromPath[str],
+        project: FromDishka[Project],
+        stats_service: FromDishka[AsyncStatsService],
+        start: FromQuery[str] = "",
+        end: FromQuery[str] = "",
+        compare: FromQuery[Compare] = "previous",
+        q: FromQuery[str] = "",
+        p: Annotated[int, Parameter(ge=1)] = 1,
+    ) -> Breakdown:
+        """One of the report's tables in full, as its page has it: rows of
+        `value`, `count` and `previous` (the compared period's), 100 a page
+        (`p`), the most frequent first, those containing `q`; the total of
+        all its rows, and whether more follow. Tables: pages, entry-pages,
+        exit-pages, engagement, referrers, campaigns, mediums, terms,
+        contents, sites, countries, browsers, browser-versions, systems,
+        system-versions, devices, screens, languages. Same period, filters
+        and `compare` as the stats."""
+        return await stats_service.get_breakdown(
+            project,
+            requested_period(start, end, stats_service.now),
+            Filters.from_query(request.query_params),
+            table_named(table),
+            q.strip(),
+            p,
+            compare,
+        )
+
+    @get("/projects/{project_id:uuid}/flow")
+    @inject
+    async def get_flow(
+        self,
+        request: Request,
+        project: FromDishka[Project],
+        stats_service: FromDishka[AsyncStatsService],
+        start: FromQuery[str] = "",
+        end: FromQuery[str] = "",
+    ) -> Flow:
+        """Where the views of a page (`page`, required: a path, or a prefix
+        such as /docs/*) came from and went to, within each visit: the 10
+        most frequent of each, with their views. Same period and filters as
+        the stats."""
+        filters = Filters.from_query(request.query_params)
+        if not filters.page:
+            raise ClientException(detail="page is required", status_code=400)
+        period = requested_period(start, end, stats_service.now)
+        return await stats_service.get_flow(project, period, filters)
 
     @get("/projects/{project_id:uuid}/visits")
     @inject

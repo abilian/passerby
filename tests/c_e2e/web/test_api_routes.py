@@ -11,7 +11,9 @@ import pytest
 from litestar.testing import AsyncTestClient
 
 from app.accounts.models import User
-from app.projects.models import Project
+from app.projects.models import HostPattern, Project
+from app.reporting.models import Funnel, Goal, GoalKind
+from tests.c_e2e.conftest import add_visit
 
 
 @pytest.mark.anyio
@@ -301,3 +303,101 @@ async def test_at_most_fifty_years_a_call(
 
     assert response.status_code == 400
     assert "50 years" in response.json()["detail"]
+
+
+def api_get(client: AsyncTestClient, token: str, path: str):
+    return client.get(f"/api/v1{path}", headers={"Authorization": f"Bearer {token}"})
+
+
+@pytest.fixture
+def visited_project(db_session, api_project) -> Project:
+    """The API user's project, with three visits: two of /pricing."""
+    db_session.add(HostPattern(project_id=api_project.id, pattern="*.example.com"))
+    db_session.flush()
+    for host, path in [("a", "/pricing"), ("b", "/pricing"), ("c", "/about")]:
+        add_visit(db_session, api_project, f"{host}.example.com", path)
+    db_session.commit()
+    return api_project
+
+
+@pytest.mark.anyio
+async def test_stats_give_goals_and_funnels_by_their_definitions(
+    litestar_app, db_session, api_user_token, visited_project
+) -> None:
+    """They are models in the report: the API once failed on them."""
+    project_id = visited_project.id
+    db_session.add(Goal(project_id=project_id, kind=GoalKind.PAGE, value="/pricing"))
+    db_session.add(
+        Funnel(
+            project_id=project_id,
+            name="Buy",
+            steps=[["page", "/about"], ["event", "Signup"]],
+        )
+    )
+    db_session.commit()
+
+    async with AsyncTestClient(app=litestar_app) as client:
+        response = await api_get(
+            client, api_user_token, f"/projects/{project_id}/stats"
+        )
+        none = await api_get(
+            client, api_user_token, f"/projects/{project_id}/stats?compare=none"
+        )
+        wrong = await api_get(
+            client, api_user_token, f"/projects/{project_id}/stats?compare=never"
+        )
+
+    stats = response.json()["stats"]
+    assert stats["goals"][0]["goal"] == {"kind": "page", "value": "/pricing"}
+    assert stats["goals"][0]["visits"] == 2
+    assert stats["funnels"] == [
+        {
+            "funnel": {
+                "name": "Buy",
+                "steps": [
+                    {"kind": "page", "value": "/about"},
+                    {"kind": "event", "value": "Signup"},
+                ],
+            },
+            "visits": [1, 0],
+        }
+    ]
+    assert none.json()["stats"]["compare"] is None
+    assert wrong.status_code == 400
+
+
+@pytest.mark.anyio
+async def test_a_table_in_full(litestar_app, api_user_token, visited_project) -> None:
+    base = f"/projects/{visited_project.id}/tables"
+
+    async with AsyncTestClient(app=litestar_app) as client:
+        pages = await api_get(client, api_user_token, f"{base}/pages")
+        searched = await api_get(client, api_user_token, f"{base}/pages?q=PRIC")
+        unknown = await api_get(client, api_user_token, f"{base}/nothing")
+
+    assert pages.json() == {
+        "rows": [
+            {"value": "/pricing", "count": 2, "previous": 0},
+            {"value": "/about", "count": 1, "previous": 0},
+        ],
+        "total": 3,
+        "more": False,
+    }
+    assert [row["value"] for row in searched.json()["rows"]] == ["/pricing"]
+    assert unknown.status_code == 404
+
+
+@pytest.mark.anyio
+async def test_a_page_flow(litestar_app, api_user_token, visited_project) -> None:
+    base = f"/projects/{visited_project.id}/flow"
+
+    async with AsyncTestClient(app=litestar_app) as client:
+        flow = await api_get(client, api_user_token, f"{base}?page=%2Fpricing")
+        no_page = await api_get(client, api_user_token, base)
+
+    assert flow.json() == {
+        "views": 2,
+        "came_from": [{"kind": "entry", "value": "", "views": 2}],
+        "went_to": [{"kind": "exit", "value": "", "views": 2}],
+    }
+    assert no_page.status_code == 400

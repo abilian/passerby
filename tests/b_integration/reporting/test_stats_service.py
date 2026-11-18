@@ -79,6 +79,7 @@ async def test_headline_figures(world, stats) -> None:
 
     assert (result.visits, result.pageviews) == (2, 3)
     assert result.bounce_rate_pct == 50
+    assert type(result.bounce_rate_pct) is float  # the API sends it
     assert result.avg_visit_duration == pytest.approx(30)
     # A float on PostgreSQL too, whose EXTRACT is numeric: the API sends it.
     assert type(result.avg_visit_duration) is float

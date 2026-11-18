@@ -993,7 +993,8 @@ class AsyncStatsService:
 
         every = self._counts(table, project, period, filters, held_back=False)
         total = await self._scalar(
-            select(func.coalesce(func.sum(every.subquery().c.count), 0))
+            # A sum of counts (bigint) is a decimal on PostgreSQL: a count.
+            select(cast(func.coalesce(func.sum(every.subquery().c.count), 0), Integer))
         )
         grouped = self._counts(table, project, period, filters).subquery()
         stmt = select(grouped.c.value, grouped.c.count)

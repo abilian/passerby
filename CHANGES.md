@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **CSV** of any table in full, and of a page's flow: all the rows, over the report's period, filters and search, for the owner, viewers and share links alike.
+- **The API** gives a table of the report in full (`/tables/{table}`) and a page's flow (`/flow`). Its stats take `compare`.
+
+### Fixed
+
+- **The API's stats** failed for a project with goals or funnels.
 
 ### Changed
 
