@@ -60,11 +60,15 @@ SECURITY_HEADERS = {
 async def add_security_headers(message: Message, scope: Scope) -> None:
     """A `before_send` hook: every response gets SECURITY_HEADERS, error
     pages and redirects included (layered response headers skip those),
-    unless it set its own."""
+    unless it set its own. A page that names who may frame it (a share
+    link's embed, by its CSP's frame-ancestors) isn't refused all frames."""
     if message["type"] != "http.response.start":
         return
     headers = MutableScopeHeaders.from_message(message)
+    framed = "frame-ancestors" in headers.get("content-security-policy", "")
     for name, value in SECURITY_HEADERS.items():
+        if name == "X-Frame-Options" and framed:
+            continue
         if name not in headers:
             headers[name] = value
 

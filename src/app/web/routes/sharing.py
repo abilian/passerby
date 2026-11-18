@@ -9,6 +9,7 @@ from uuid import UUID  # noqa: TC003 - Litestar reads it at runtime
 
 from dishka.integrations.litestar import FromDishka, inject
 from litestar import Controller, post
+from litestar.exceptions import NotFoundException
 from litestar.params import FromPath  # noqa: TC002 - Litestar reads it at runtime
 from litestar.response import Redirect, Template
 from sqlalchemy import delete, select
@@ -24,6 +25,8 @@ from app.web.auth.guards import (
 )
 from app.web.forms import (
     FormBody,
+    FormError,
+    parse_origins,
 )
 from app.web.routes.projects import settings_page, settings_url
 from app.web.ui import Sidebar  # noqa: TC001 - Dishka
@@ -32,6 +35,11 @@ from app.web.ui import Sidebar  # noqa: TC001 - Dishka
 @dataclass
 class ShareForm:
     label: str = ""
+
+
+@dataclass
+class EmbedForm:
+    sites: str = ""
 
 
 @dataclass
@@ -61,6 +69,35 @@ class SharingController(Controller):
             )
         )
         return Redirect(path=settings_url(project, "sharing") + "#sharing")
+
+    @post("/{project_id:uuid}/share/{link_id:uuid}/embed")
+    @inject
+    async def embed(
+        self,
+        link_id: FromPath[UUID],
+        user: FromDishka[User],
+        sidebar: FromDishka[Sidebar],
+        project: FromDishka[Project],
+        db: FromDishka[AsyncSession],
+        data: Annotated[EmbedForm, FormBody],
+    ) -> Redirect | Template:
+        """The sites whose pages may frame the link's report; none, no
+        site may."""
+        link = await db.scalar(
+            select(ShareLink).where(
+                ShareLink.id == link_id, ShareLink.project_id == project.id
+            )
+        )
+        if link is None:
+            raise NotFoundException(detail="No such link")
+        try:
+            link.embed_on = parse_origins(data.sites)
+        except FormError as e:
+            return await settings_page(
+                db, user, sidebar, project, "sharing",
+                embed_error=str(e), embed_link=str(link.id), status_code=400,
+            )  # fmt: skip
+        return Redirect(path=settings_url(project, "sharing") + f"#link-{link.id}")
 
     @post("/{project_id:uuid}/viewers/")
     @inject

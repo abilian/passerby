@@ -100,3 +100,67 @@ async def test_a_shared_table_in_full(litestar_app, db_session, owner) -> None:
     assert details.headers["x-robots-tag"] == "noindex"
     assert '<a href="../../?range=7d&amp;page=%2Fpricing">/pricing</a>' in details.text
     assert mistyped.status_code == 404
+
+
+async def test_a_link_embedded_on_a_site(
+    litestar_app, db_session, owner, owner_cookies
+) -> None:
+    project = make_project(db_session, owner, "example.com")
+    add_visit(db_session, project, "example.com", "/pricing")
+    db_session.add(ShareLink(project_id=project.id, token="t0ken", label=""))
+    db_session.commit()
+    [link] = links(db_session)
+    embed = f"/projects/{project.id}/share/{link.id}/embed"
+
+    async with AsyncTestClient(app=litestar_app) as client:
+        before = await client.get("/share/t0ken/")
+        as_device(client, owner_cookies)
+        refused = await client.post(embed, data={"sites": "intranet.client.com"})
+        await client.post(
+            embed, data={"sites": "https://Intranet.client.com/ http://localhost:8080"}
+        )
+        settings = await client.get(f"/projects/{project.id}/settings/sharing/")
+        as_device(client, {})
+        framed = await client.get("/share/t0ken/?range=7d&embed")
+        table = await client.get("/share/t0ken/details/pages/?range=7d&embed=1")
+        csv = await client.get("/share/t0ken/details/pages/csv?range=7d")
+
+    assert before.headers["x-frame-options"] == "DENY"
+    assert "content-security-policy" not in before.headers
+    assert "A read-only report" in before.text
+    assert refused.status_code == 400
+    assert "Not a site" in refused.text
+    assert [link.embed_on for link in links(db_session)] == [
+        "http://localhost:8080 https://intranet.client.com"
+    ]
+    assert "/share/t0ken/?embed" in settings.text  # the frame to paste
+    csp = "frame-ancestors http://localhost:8080 https://intranet.client.com"
+    assert framed.headers["content-security-policy"] == csp
+    assert "x-frame-options" not in framed.headers
+    assert table.headers["content-security-policy"] == csp
+    # No footer, nor the report's header; the links stay in the frame.
+    assert "A read-only report" not in framed.text
+    assert "ads-page-header" not in framed.text
+    assert 'href="details/pages/?range=7d&amp;embed=1">All pages<' in framed.text
+    assert "ads-page-header" in table.text  # the way back
+    assert 'name="embed" value="1"' in table.text  # the search keeps it
+    assert csv.headers["x-frame-options"] == "DENY"
+
+
+async def test_only_the_owner_embeds(litestar_app, db_session, owner_cookies) -> None:
+    stranger = User(username="s", email="s@example.com", password_hash="x")
+    db_session.add(stranger)
+    db_session.commit()
+    theirs = make_project(db_session, stranger, "example.org")
+    db_session.add(ShareLink(project_id=theirs.id, token="theirs", label=""))
+    db_session.commit()
+    [link] = links(db_session)
+
+    async with AsyncTestClient(app=litestar_app, cookies=owner_cookies) as client:
+        response = await client.post(
+            f"/projects/{theirs.id}/share/{link.id}/embed",
+            data={"sites": "https://evil.example"},
+        )
+
+    assert response.status_code == 404
+    assert [link.embed_on for link in links(db_session)] == [""]

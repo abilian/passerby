@@ -20,6 +20,7 @@
     {% for name, value in active.items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
     <input type="hidden" name="range" value="{{ range.key }}">
     {% if range.key == "custom" %}<input type="hidden" name="start" value="{{ start }}"><input type="hidden" name="end" value="{{ end }}">{% endif %}
+    {% if embed %}<input type="hidden" name="embed" value="1">{% endif %}
     <span class="ads-input-icon__addon">{{ icon("search") }}</span>
     <input class="ads-input" type="search" name="q" value="{{ q }}" placeholder="Search" aria-label="Search {{ table.title | lower }}">
   </form>

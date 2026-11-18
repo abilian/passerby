@@ -2,4 +2,5 @@
 {% extends "share/base.html" %}
 {% block pretitle %}{{ project.host_patterns | map(attribute="pattern") | join(", ") }}{% endblock %}
 {% block heading %}{{ project.name }}{% endblock %}
+{% block header %}{% if not embed %}{{ super() }}{% endif %}{% endblock %}
 {% block body %}{% include "projects/_report.html" %}{% endblock %}

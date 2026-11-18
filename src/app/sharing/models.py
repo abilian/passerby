@@ -19,6 +19,10 @@ class ShareLink(UUIDAuditBase):
     token: Mapped[str] = mapped_column(String(64), unique=True)
     # Who it is for, as the owner says: "the client", "the board".
     label: Mapped[str] = mapped_column(default="")
+    # The sites whose pages may frame the link's pages, as the
+    # Content-Security-Policy's frame-ancestors reads them: origins,
+    # space-separated. Empty, no page may.
+    embed_on: Mapped[str] = mapped_column(default="", server_default="")
 
 
 class ProjectViewer(UUIDAuditBase):

@@ -107,6 +107,40 @@ def parse_patterns(text: str) -> list[str]:
     return sorted(set(patterns))
 
 
+MAX_EMBED_SITES = 10
+
+
+def parse_origins(text: str) -> str:
+    """The sites a share link may be framed on, one per line or space or
+    comma apart, as frame-ancestors reads them: "https://a.com
+    https://b.com". Sites only: an address with a path, a query or a user
+    in it is refused, so that the settings show what browsers will allow."""
+    origins = []
+    for word in text.replace(",", " ").split():
+        origin = None
+        try:
+            url = urlsplit(word.lower())
+            if (
+                url.scheme in {"https", "http"}
+                and url.hostname
+                and url.path in {"", "/"}
+                and not (url.query or url.fragment or url.username)
+                and (url.port is None or url.port > 0)  # raises if not a number
+            ):
+                origin = f"{url.scheme}://{url.netloc}"
+        except ValueError:
+            pass
+        if origin is None:
+            msg = f"Not a site: {word!r}. Write it as https://intranet.example.com."
+            raise FormError(msg)
+        origins.append(origin)
+    origins = sorted(set(origins))
+    if len(origins) > MAX_EMBED_SITES:
+        msg = f"At most {MAX_EMBED_SITES} sites."
+        raise FormError(msg)
+    return " ".join(origins)
+
+
 def parse_country_codes(text: str) -> list[str]:
     """Comma-separated ISO country codes, checked: ["CN", "RU"]."""
     codes = [c.strip().upper() for c in text.split(",") if c.strip()]

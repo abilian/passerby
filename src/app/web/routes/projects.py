@@ -223,7 +223,8 @@ async def settings_page(
 ) -> Template:
     """One page of the project's settings, with its form as given (or as
     saved), and what went wrong or was refused (`error`, `icon_error`,
-    `viewer_error`, `goal_error`, `funnel_error`)."""
+    `viewer_error`, `embed_error` with its `embed_link`, `goal_error`,
+    `funnel_error`)."""
     # ponytail: each page loads what any page shows; a few small queries.
     sites = await project_sites(db, project)
     context = {

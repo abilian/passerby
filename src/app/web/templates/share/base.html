@@ -1,4 +1,6 @@
-{#- The frame of the pages a share link opens: no account, no menu, read-only. -#}
+{#- The frame of the pages a share link opens: no account, no menu, read-only.
+    In another site's frame (?embed, see routes/share.py), no footer; the report
+    drops its header too, while a table's or a flow's keeps it, as the way back. -#}
 {% import "_macros.html" as m with context %}
 <!doctype html>
 <html lang="en">
@@ -13,16 +15,20 @@
 <link rel="icon" href="/favicon.png" type="image/png">
 </head>
 <body>
+{% block header %}
 <div class="ads-page-header"><div class="ads-container ads-spread">
   <div>
     <div class="ads-pretitle">{% block pretitle %}{% endblock %}</div>
     <h1 class="ads-page-title">{% block heading %}{% endblock %}</h1>
   </div>
 </div></div>
+{% endblock %}
 <main id="content" class="ads-page-body"><div class="ads-container ads-stack">
   {{ m.period_bar() }}
   {% block body %}{% endblock %}
+  {% if not embed %}
   <p class="ads-muted ads-center">A read-only report shared by its owner, from <span class="aa-brandname">Abilian Analytics</span>: privacy-friendly, cookie-free web analytics. <a href="https://db-ip.com">IP Geolocation by DB-IP</a>.</p>
+  {% endif %}
 </div></main>
 <script src="{{ shell_script }}" defer></script>
 <script src="{{ asset("app.js") }}"></script>

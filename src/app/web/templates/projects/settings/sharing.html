@@ -28,7 +28,8 @@
       <div class="ads-card__body ads-stack ads-gap-sm">
         <p class="ads-muted">Anyone with a link sees this project's report, read-only: figures and breakdowns, not the visit log or the settings. Revoke a link to close it.</p>
         {% for link in share_links %}
-        <div class="ads-stack ads-gap-sm">
+        {% set url = request.base_url ~ "share/" ~ link.token ~ "/" %}
+        <div class="ads-stack ads-gap-sm" id="link-{{ link.id }}">
           <div class="ads-spread">
             <strong>{{ link.label or "Untitled link" }}</strong>
             <form method="post" action="/projects/{{ project.id }}/share/{{ link.id }}/delete"
@@ -36,7 +37,21 @@
               <button class="ads-btn ads-btn--ghost ads-btn--sm">Revoke</button>
             </form>
           </div>
-          {{ m.copyable(request.base_url ~ "share/" ~ link.token ~ "/", "Link for " ~ (link.label or "untitled")) }}
+          {{ m.copyable(url, "Link for " ~ (link.label or "untitled")) }}
+          {# Embedding: which sites' pages may frame the report (CSP frame-ancestors). #}
+          <form class="ads-stack ads-gap-sm" method="post" action="/projects/{{ project.id }}/share/{{ link.id }}/embed">
+            <label class="ads-label" for="embed-{{ link.id }}">Allow embedding on</label>
+            {% set failed = embed_error and embed_link == link.id | string %}
+            {% if failed %}<div class="ads-alert ads-tone-danger" role="alert"><div class="ads-alert__desc">{{ embed_error }}</div></div>{% endif %}
+            <div class="ads-cluster ads-gap-sm aa-inline-form">
+              <input class="ads-input" id="embed-{{ link.id }}" name="sites" value="{{ link.embed_on }}" placeholder="https://intranet.example.com" aria-describedby="embed-help-{{ link.id }}">
+              <button class="ads-btn ads-btn--sm">Save</button>
+            </div>
+            <p class="ads-muted" id="embed-help-{{ link.id }}">The sites whose pages may show this report in a frame, space apart. A frame on a public page publishes the link: anyone can read it in the page's source.</p>
+          </form>
+          {% if link.embed_on %}
+          {{ m.copyable('<iframe src="' ~ url ~ '?embed" title="' ~ project.name ~ '" width="100%" height="1600"></iframe>', "Frame for " ~ (link.label or "untitled")) }}
+          {% endif %}
         </div>
         {% endfor %}
         <form class="ads-cluster ads-gap-sm aa-inline-form" method="post" action="/projects/{{ project.id }}/share/">

@@ -3,6 +3,7 @@ its share links. No account, no session: the link is the key."""
 
 from __future__ import annotations
 
+from typing import Any
 from zoneinfo import ZoneInfo
 
 from dishka.integrations.litestar import FromDishka, inject
@@ -38,15 +39,43 @@ from app.web.pages import (
 PRIVATE_PAGE = {"X-Robots-Tag": "noindex"}
 
 
-async def shared_project(db: AsyncSession, token: str) -> Project:
-    """The project a share link opens. A revoked or mistyped link is a
-    plain "not found"."""
-    project = await db.scalar(
-        select(Project).join(ShareLink).where(ShareLink.token == token)
-    )
-    if project is None:
+async def shared(db: AsyncSession, token: str) -> tuple[Project, ShareLink]:
+    """The project a share link opens, and the link. A revoked or mistyped
+    link is a plain "not found"."""
+    found = (
+        await db.execute(
+            select(Project, ShareLink).join(ShareLink).where(ShareLink.token == token)
+        )
+    ).one_or_none()
+    if found is None:
         raise NotFoundException(detail="No such link")
-    return project
+    project, link = found
+    return project, link
+
+
+def page_headers(link: ShareLink) -> dict[str, str]:
+    """A shared page's headers: framed only by the sites the link names
+    (in place of the X-Frame-Options: DENY of every other page)."""
+    if not link.embed_on:
+        return PRIVATE_PAGE
+    return {
+        **PRIVATE_PAGE,
+        "Content-Security-Policy": f"frame-ancestors {link.embed_on}",
+    }
+
+
+def framed(request: Request, page: dict[str, Any]) -> dict[str, Any]:
+    """With ?embed, a page for another site's frame: without the page's
+    footer (nor the report's header), and with links that keep ?embed."""
+    if "embed" not in request.query_params:
+        return page
+    url_with = page["url_with"]
+    return {
+        **page,
+        "embed": True,
+        "url_with": lambda **changes: url_with(embed="1", **changes),
+        "kept_params": {**page["kept_params"], "embed": "1"},
+    }
 
 
 class ShareController(Controller):
@@ -65,7 +94,7 @@ class ShareController(Controller):
     ) -> Template | Redirect:
         """The report a share link opens, in its owner's timezone. A revoked
         or mistyped link is a plain "not found"."""
-        project = await shared_project(db, token)
+        project, link = await shared(db, token)
         owner = await db.get_one(User, project.owner_id)
         page = await report_page(
             request,
@@ -78,8 +107,8 @@ class ShareController(Controller):
             return page
         return Template(
             "share/report.html",
-            context={"read_only": True, **page},
-            headers=PRIVATE_PAGE,
+            context={"read_only": True, **framed(request, page)},
+            headers=page_headers(link),
         )
 
     @get("/{token:str}/details/{table:str}/", dependencies=DETAILS_QUERY)
@@ -94,7 +123,7 @@ class ShareController(Controller):
         details_query: NamedDependency[DetailsQuery],
     ) -> Template:
         """One of the shared report's tables in full."""
-        project = await shared_project(db, token)
+        project, link = await shared(db, token)
         owner = await db.get_one(User, project.owner_id)
         page = await details_page(
             request,
@@ -104,7 +133,11 @@ class ShareController(Controller):
             table,
             details_query,
         )
-        return Template("share/details.html", context=page, headers=PRIVATE_PAGE)
+        return Template(
+            "share/details.html",
+            context=framed(request, page),
+            headers=page_headers(link),
+        )
 
     @get("/{token:str}/flow/", dependencies=DETAILS_QUERY)
     @inject
@@ -117,12 +150,16 @@ class ShareController(Controller):
         details_query: NamedDependency[DetailsQuery],
     ) -> Template:
         """Where a page of the shared report was reached from, and left for."""
-        project = await shared_project(db, token)
+        project, link = await shared(db, token)
         owner = await db.get_one(User, project.owner_id)
         page = await flow_page(
             request, project, ZoneInfo(owner.timezone), stats_service, details_query
         )
-        return Template("share/flow.html", context=page, headers=PRIVATE_PAGE)
+        return Template(
+            "share/flow.html",
+            context=framed(request, page),
+            headers=page_headers(link),
+        )
 
     @get("/{token:str}/details/{table:str}/csv", dependencies=DETAILS_QUERY)
     @inject
@@ -136,7 +173,7 @@ class ShareController(Controller):
         details_query: NamedDependency[DetailsQuery],
     ) -> Stream:
         """One of the shared report's tables in full, as CSV."""
-        project = await shared_project(db, token)
+        project, _ = await shared(db, token)
         owner = await db.get_one(User, project.owner_id)
         page = await details_page(
             request,
@@ -162,7 +199,7 @@ class ShareController(Controller):
         details_query: NamedDependency[DetailsQuery],
     ) -> Stream:
         """A page of the shared report's flow, as CSV."""
-        project = await shared_project(db, token)
+        project, _ = await shared(db, token)
         owner = await db.get_one(User, project.owner_id)
         page = await flow_page(
             request, project, ZoneInfo(owner.timezone), stats_service, details_query
