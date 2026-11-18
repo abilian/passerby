@@ -15,7 +15,7 @@ from litestar.response import Redirect, Template
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession  # noqa: TC002 - Dishka
 
-from app.accounts.models import User, normalize_email
+from app.accounts.models import User, normalize_email, user_with_email
 from app.projects.models import (
     Project,  # noqa: TC001 - Dishka
 )
@@ -112,7 +112,7 @@ class SharingController(Controller):
         """Let someone with an account read the project's report."""
         settings = settings_url(project, "sharing")
         email = normalize_email(data.email)
-        viewer = await db.scalar(select(User).where(User.email == email))
+        viewer = await db.scalar(user_with_email(email))
         if viewer is None:
             error = (
                 f"No account uses {email}: an administrator creates it, "

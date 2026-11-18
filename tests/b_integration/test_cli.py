@@ -11,7 +11,7 @@ from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 
 from app import cli
-from app.accounts.models import User, hash_api_token
+from app.accounts.models import User, hash_api_token, user_with_email
 from app.config import get_settings
 from app.db import alembic_config
 from app.projects.models import Project
@@ -27,7 +27,7 @@ def db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Session]:
     monkeypatch.setenv("DATABASE_URL", f"sqlite+aiosqlite:///{path}")
     monkeypatch.setenv("DEBUG", "true")
     get_settings.cache_clear()
-    command.upgrade(alembic_config(), "head")
+    assert cli.main(["db", "upgrade"]) == 0  # NeoZen's migrations, then ours
     engine = create_engine(f"sqlite:///{path}")
     with Session(engine) as session:
         yield session
@@ -42,7 +42,7 @@ def run(monkeypatch: pytest.MonkeyPatch, stdin: str, *argv: str) -> int:
 
 def user(db: Session, email: str) -> User:
     db.expire_all()
-    return db.scalars(select(User).where(User.email == email)).one()
+    return db.scalars(user_with_email(email)).one()
 
 
 def test_user_create_then_set_password(db: Session, monkeypatch) -> None:

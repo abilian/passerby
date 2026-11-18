@@ -7,17 +7,18 @@ from typing import Annotated
 from zoneinfo import available_timezones
 
 from dishka.integrations.litestar import FromDishka, inject
-from litestar import Controller, Response, get, post
+from litestar import Controller, Request, Response, get, post
 from litestar.enums import RequestEncodingType
 from litestar.exceptions import ClientException
 from litestar.params import Body, JSONBody
 from litestar.response import Redirect, Template
+from sqlalchemy.ext.asyncio import AsyncSession  # noqa: TC002 - Dishka
 
-from app.accounts.models import User, check_password_of_no_account, normalize_email
+from app.accounts.models import User  # noqa: TC001 - Dishka
+from app.accounts.users import authenticate
 from app.web.auth.guards import auth_guard
 from app.web.auth.session import SessionManager  # noqa: TC001
 from app.web.forms import PASSWORD_ATTEMPTS
-from app.web.repositories import AsyncUserRepository  # noqa: TC001
 
 
 @dataclass
@@ -56,46 +57,30 @@ class AuthController(Controller):
     @inject
     async def login(
         self,
+        request: Request,
         data: Annotated[LoginRequest, Body(media_type=RequestEncodingType.URL_ENCODED)],
-        user_repo: FromDishka[AsyncUserRepository],
+        db: FromDishka[AsyncSession],
         session_manager: FromDishka[SessionManager],
     ) -> Response:
-        """Handle login form submission."""
-        # Find user by email
-        user = await user_repo.get_one_or_none(email=normalize_email(data.email))
-
-        password_ok = (
-            user.check_password(data.password)
-            if user
-            else check_password_of_no_account(data.password)
-        )
-        if user is None or not password_ok:
+        """Handle login form submission. A deactivated account gets the same
+        answer as a wrong password: it tells nobody the account exists."""
+        user = await authenticate(db, data.email, data.password)
+        if user is None:
             return self._login_error("Invalid email or password")
-
-        # Check if user is active
-        if not user.is_active:
-            return self._login_error("Account is not active")
-
-        # Upgrade hashes left over from the old scheme, now that we hold the
-        # plaintext. The request-scoped session commits this on the way out.
-        if user.needs_password_rehash:
-            user.set_password(data.password)
-
         response = Redirect(path="/dashboard/")
-        session_manager.sign_in(response, user.id)
+        await session_manager.sign_in(request, response, user)
         return response
 
     @post("/logout")
     @inject
     async def logout(
         self,
+        request: Request,
         session_manager: FromDishka[SessionManager],
     ) -> Response:
-        """Handle logout."""
-        # Redirect to home after logout
+        """Sign out: the session ends, and its cookie goes."""
         response = Redirect(path="/")
-        # Delete session cookie (must specify same path used when setting)
-        response.delete_cookie(key=session_manager.cookie_name, path="/")
+        await session_manager.sign_out(request, response)
         return response
 
     @post("/timezone", guards=[auth_guard], status_code=204)

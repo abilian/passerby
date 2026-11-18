@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any
 from advanced_alchemy.base import UUIDAuditBase
 from advanced_alchemy.types import GUID
 from alembic import context
+from neozen.storage.sqlalchemy.schema import exclude_neozen_tables
 from sqlalchemy import pool
 from sqlalchemy.ext.asyncio import create_async_engine
 
@@ -15,6 +16,8 @@ from app.config import get_settings
 from app.db import load_models
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
+
     from sqlalchemy.engine import Connection
 
 load_models()  # registers every table
@@ -31,10 +34,15 @@ def compare_type(
     return None
 
 
-def include_name(name: str | None, type_: str, parent_names: object) -> bool:
-    """Leave Myxo's tables (myxo_*) to `myxo migrate`: autogenerate would
-    otherwise drop them."""
-    return not (type_ == "table" and name is not None and name.startswith("myxo_"))
+def include_name(
+    name: str | None, type_: str, parent_names: Mapping[str, str | None]
+) -> bool:
+    """Leave Myxo's tables (myxo_*) to `myxo migrate`, and NeoZen's to its
+    own migrations (`abilian-analytics db upgrade` runs them first):
+    autogenerate would otherwise drop them."""
+    if type_ == "table" and name is not None and name.startswith("myxo_"):
+        return False
+    return exclude_neozen_tables(name, type_, parent_names)
 
 
 def configure(**kwargs: object) -> None:

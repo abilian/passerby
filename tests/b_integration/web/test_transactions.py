@@ -9,7 +9,6 @@ from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING
 
 import pytest
-from advanced_alchemy.base import UUIDAuditBase
 from dishka import Provider, Scope, make_async_container, provide
 from dishka.integrations.litestar import (
     FromDishka,
@@ -26,6 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 
 from app.accounts.models import User
 from app.config import Settings
+from app.db import create_tables, drop_tables
 from app.web.di import DatabaseProvider
 from app.web.transactions import RequestScopeMiddleware, commit_on_success
 
@@ -40,13 +40,13 @@ pytestmark = pytest.mark.anyio
 @post("/add/{email:str}", status_code=200)
 @inject
 async def add(email: FromPath[str], db: FromDishka[AsyncSession]) -> None:
-    db.add(User(username=email, email=email, password_hash="x"))  # not flushed
+    db.add(User.new(email, email))  # not flushed
 
 
 @post("/add-then-fail/{email:str}")
 @inject
 async def add_then_fail(email: FromPath[str], db: FromDishka[AsyncSession]) -> None:
-    db.add(User(username=email, email=email, password_hash="x"))
+    db.add(User.new(email, email))
     await db.flush()
     raise ClientException(detail="No")
 
@@ -76,11 +76,11 @@ async def engine(tmp_path: Path) -> AsyncIterator[AsyncEngine]:
     url = Settings(DATABASE_URL=url, DEBUG=True, _env_file=None).async_database_url
     engine = create_async_engine(url)
     async with engine.begin() as conn:
-        await conn.run_sync(UUIDAuditBase.metadata.drop_all)
-        await conn.run_sync(UUIDAuditBase.metadata.create_all)
+        await conn.run_sync(drop_tables)
+        await conn.run_sync(create_tables)
     yield engine
     async with engine.begin() as conn:
-        await conn.run_sync(UUIDAuditBase.metadata.drop_all)
+        await conn.run_sync(drop_tables)
     await engine.dispose()
 
 

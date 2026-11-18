@@ -12,7 +12,6 @@ from __future__ import annotations
 import pytest
 
 from app.config import Settings
-from app.web.auth.session import SessionManager
 
 
 class UnitTestSettings(Settings):
@@ -27,9 +26,3 @@ class UnitTestSettings(Settings):
 def test_settings() -> Settings:
     """Provide test settings for unit tests."""
     return UnitTestSettings(_env_file=None)
-
-
-@pytest.fixture
-def session_manager(test_settings: Settings) -> SessionManager:
-    """Provide a session manager keyed by the unit test settings."""
-    return SessionManager(test_settings)

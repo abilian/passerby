@@ -19,7 +19,8 @@ from litestar.response import Redirect, Template
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession  # noqa: TC002 - Dishka
 
-from app.accounts.models import User
+from app.accounts.models import User, users_by_email
+from app.accounts.sessions import Sessions  # noqa: TC001 - Dishka
 from app.accounts.users import UserError, create_user, generated_password
 from app.config import Settings  # noqa: TC001 - Dishka
 from app.db import utcnow
@@ -68,7 +69,7 @@ async def users_page(
         .tuples()
         .all()  # a list: dict() would take the result, which has keys(), for a mapping
     )
-    users = list(await db.scalars(select(User).order_by(User.email)))
+    users = list(await db.scalars(users_by_email()))
     return Template(
         "admin/users.html",
         context={
@@ -134,10 +135,13 @@ async def rules_page(
     return Template("admin/rules.html", context=context, status_code=status)
 
 
-def apply(action: Action, target: User) -> None:
-    """Change a user's standing. An administrator is staff too."""
+async def apply(action: Action, target: User, sessions: Sessions) -> None:
+    """Change a user's standing. An administrator is staff too. A
+    deactivated account's sessions end."""
     if action in {"deactivate", "reactivate"}:
         target.is_active = action == "reactivate"
+        if not target.is_active:
+            await sessions.end_all(target)
     else:
         target.is_superuser = target.is_staff = action == "promote"
 
@@ -211,12 +215,14 @@ class AdminController(Controller):
         user: FromDishka[User],
         sidebar: FromDishka[Sidebar],
         db: FromDishka[AsyncSession],
+        sessions: FromDishka[Sessions],
     ) -> Template:
         """A new generated password for someone who lost theirs, shown once."""
         target = await self.target(db, user_id, user)
         password = generated_password()
         target.set_password(password)
-        target.end_sessions()  # whoever had the account loses it until signing in
+        # whoever had the account loses it until signing in
+        await sessions.end_all(target)
         return await users_page(
             db, user, sidebar, password_for=target, password=password
         )
@@ -314,8 +320,9 @@ class AdminController(Controller):
         action: FromPath[Action],
         user: FromDishka[User],
         db: FromDishka[AsyncSession],
+        sessions: FromDishka[Sessions],
     ) -> Redirect:
-        apply(action, await self.target(db, user_id, user))
+        await apply(action, await self.target(db, user_id, user), sessions)
         return Redirect(path="/admin/users/")
 
     @staticmethod

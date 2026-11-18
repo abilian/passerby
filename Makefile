@@ -35,7 +35,7 @@ test:
 
 ## Apply database migrations
 db-upgrade:
-	uv run --active alembic upgrade head
+	uv run --active abilian-analytics db upgrade
 	uv run --active myxo migrate layout.toml
 
 ## Run the tests on PostgreSQL (createdb abilian_analytics_test first)

@@ -4,7 +4,6 @@ checked against a database, in the end-to-end tests.)"""
 from __future__ import annotations
 
 from types import SimpleNamespace
-from uuid import uuid4
 
 import pytest
 from litestar.exceptions import (
@@ -24,14 +23,7 @@ pytestmark = pytest.mark.anyio
 
 
 def make_user(*, is_staff: bool = False, is_superuser: bool = False) -> User:
-    user = User(
-        username="u",
-        email="u@example.com",
-        is_staff=is_staff,
-        is_superuser=is_superuser,
-    )
-    user.id = uuid4()
-    return user
+    return User.new("u@example.com", "u", is_staff=is_staff, is_superuser=is_superuser)
 
 
 def connection(user: User | None = None) -> SimpleNamespace:

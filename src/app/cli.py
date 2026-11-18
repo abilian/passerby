@@ -14,10 +14,11 @@ from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
-from app.accounts.models import User, normalize_email
+from app.accounts.models import User, normalize_email, user_with_email, users_by_email
+from app.accounts.sessions import Sessions
 from app.accounts.users import UserError, create_user, generated_password
 from app.config import get_settings
-from app.db import load_models, schema_is_current, utcnow
+from app.db import load_models, schema_is_current, upgrade_schemas, utcnow
 from app.housekeeping.reapply import reapply_rules
 from app.housekeeping.retention import purge
 from app.imports.base import DumpError
@@ -56,7 +57,7 @@ def read_password() -> str:
 
 async def _get_user(session: AsyncSession, email: str) -> User:
     email = normalize_email(email)
-    user = await session.scalar(select(User).where(User.email == email))
+    user = await session.scalar(user_with_email(email))
     if user is None:
         msg = f"No user with email {email}"
         raise CommandError(msg)
@@ -99,7 +100,7 @@ def user_role(user: User) -> str:
 async def user_list(session: AsyncSession, args: argparse.Namespace) -> None:
     """Every account, by email: its username, role, whether it can sign in,
     and when it was created (UTC)."""
-    users = list(await session.scalars(select(User).order_by(User.email)))
+    users = list(await session.scalars(users_by_email()))
     rows = [
         (
             user.email,
@@ -121,7 +122,8 @@ async def user_set_password(session: AsyncSession, args: argparse.Namespace) -> 
     user = await _get_user(session, args.email)
     password = new_password(args)
     user.set_password(password)
-    print(f"Password updated for {user.email}")
+    await Sessions(session, get_settings()).end_all(user)
+    print(f"Password updated for {user.email}; its sessions are ended")
     print_generated(args, password)
 
 
@@ -248,6 +250,13 @@ def build_parser() -> argparse.ArgumentParser:
             help="generate a password and print it, rather than ask for one",
         )
 
+    database = commands.add_parser("db", help="manage the database")
+    database_commands = database.add_subparsers(required=True, metavar="action")
+    upgrade = database_commands.add_parser(
+        "upgrade", help="run every migration, NeoZen's then ours"
+    )
+    upgrade.set_defaults(handler=db_upgrade, database=False)
+
     token = commands.add_parser("token", help="manage API tokens")
     token_commands = token.add_subparsers(required=True, metavar="action")
     issue = token_commands.add_parser("issue", help="issue a token, print it once")
@@ -330,6 +339,11 @@ async def geoip_update(args: argparse.Namespace) -> None:
         print(f"{kind}: {source}")
 
 
+async def db_upgrade(args: argparse.Namespace) -> None:
+    """In a thread: the migrations run their own event loop."""
+    await asyncio.to_thread(upgrade_schemas, get_settings().database_url)
+
+
 async def run(args: argparse.Namespace) -> None:
     """Run one command in a transaction, committed only if it succeeds."""
     engine = create_async_engine(get_settings().async_database_url)
@@ -338,7 +352,7 @@ async def run(args: argparse.Namespace) -> None:
             if not await connection.run_sync(schema_is_current):
                 msg = (
                     "The database schema is out of date. "
-                    "Run `make db-upgrade` (or `alembic upgrade head`) first."
+                    "Run `abilian-analytics db upgrade` first."
                 )
                 raise CommandError(msg)
         async with AsyncSession(engine) as session, session.begin():

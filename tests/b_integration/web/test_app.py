@@ -61,7 +61,7 @@ def test_pagebar_for_administrators_in_production(
     user = (
         None
         if superuser is None
-        else User(email="a@example.com", is_superuser=superuser)
+        else User.new("a@example.com", "a", is_staff=superuser, is_superuser=superuser)
     )
     page = {"path": "/dashboard/", "user": user}
     tracker = {"path": "/t.js", "user": user}

@@ -14,7 +14,7 @@ import pytest
 from litestar.testing import AsyncTestClient
 
 from app.accounts.models import User
-from app.web.auth.session import SessionManager
+from tests.c_e2e.conftest import add_user, signed_in
 
 
 def extract_cookie(response, cookie_name: str = "aa_session") -> tuple[str, str]:
@@ -30,18 +30,7 @@ def extract_cookie(response, cookie_name: str = "aa_session") -> tuple[str, str]
 @pytest.fixture
 def test_user(db_session) -> User:
     """Create a test user in the database."""
-    user = User(
-        username="testuser",
-        email="test@example.com",
-        is_active=True,
-        is_staff=False,
-        is_superuser=False,
-    )
-    user.set_password("testpass123")
-    db_session.add(user)
-    db_session.commit()
-    db_session.refresh(user)
-    return user
+    return add_user(db_session, User.new("test@example.com", "testuser", "testpass123"))
 
 
 @pytest.mark.anyio
@@ -112,16 +101,11 @@ class TestLoginFlow:
             assert "Invalid email or password" in response.text
 
     async def test_login_with_inactive_user(self, litestar_app, db_session) -> None:
-        """Verify login fails for inactive user."""
-        # Create inactive user
-        user = User(
-            username="inactive",
-            email="inactive@example.com",
-            is_active=False,
-        )
-        user.set_password("testpass123")
-        db_session.add(user)
-        db_session.commit()
+        """Login fails for an inactive user, as with a wrong password: the
+        answer doesn't tell the account exists."""
+        user = User.new("inactive@example.com", "inactive", "testpass123")
+        user.is_active = False
+        add_user(db_session, user)
 
         async with AsyncTestClient(app=litestar_app) as client:
             response = await client.post(
@@ -130,7 +114,7 @@ class TestLoginFlow:
             )
 
             assert response.status_code == 401
-            assert "Account is not active" in response.text
+            assert "Invalid email or password" in response.text
 
     async def test_dashboard_accessible_after_login(
         self, litestar_app, test_user
@@ -218,15 +202,13 @@ class TestLoginFlow:
             dash_response = await client.get("/dashboard/")
             assert dash_response.status_code == 200
 
-            # Logout
             await client.post("/auth/logout", follow_redirects=False)
+            # The old cookie, kept by someone who copied it: its session
+            # has ended, in the database.
+            client.cookies.set(cookie_name, cookie_value)
+            after = await client.get("/dashboard/")
 
-            # Try to access dashboard with old cookie
-            # Note: Cookie is still cryptographically valid after logout,
-            # since we only delete the client-side cookie.
-            # A proper implementation would use server-side session storage
-            # or token revocation, but for stateless JWT-like sessions,
-            # the cookie remains valid until it expires.
+        assert after.status_code == 401
 
 
 @pytest.mark.anyio
@@ -242,12 +224,10 @@ class TestSessionValidation:
             assert response.status_code == 401
 
     async def test_tampered_cookie_rejected(
-        self, litestar_app, test_user, test_settings
+        self, litestar_app, db_session, test_user, test_settings
     ) -> None:
         """Verify tampered session cookie is rejected."""
-        # Create a valid session with test settings
-        session_manager = SessionManager(test_settings)
-        valid_cookie = session_manager.create_session(test_user.id)
+        valid_cookie = signed_in(db_session, test_user, test_settings)["aa_session"]
 
         # Alter a character inside the ciphertext
         tampered = valid_cookie[:40] + "A" + valid_cookie[41:]
@@ -261,12 +241,10 @@ class TestSessionValidation:
             assert response.status_code == 401
 
     async def test_valid_programmatic_session(
-        self, litestar_app, test_user, test_settings
+        self, litestar_app, db_session, test_user, test_settings
     ) -> None:
         """Verify programmatically created session works."""
-        # Use TEST settings (same secret key as app)
-        session_manager = SessionManager(test_settings)
-        cookie = session_manager.create_session(test_user.id)
+        cookie = signed_in(db_session, test_user, test_settings)["aa_session"]
 
         async with AsyncTestClient(app=litestar_app) as client:
             client.cookies.set("aa_session", cookie)
@@ -276,43 +254,25 @@ class TestSessionValidation:
 
 
 @pytest.mark.anyio
-class TestLegacyPasswordUpgradeOnLogin:
-    """A user stored under the old scheme logs in and is migrated in place."""
+async def test_a_pbkdf2_password_no_longer_signs_in(litestar_app, db_session) -> None:
+    """Hashes from before 2026-09-14 that no sign-in upgraded since: an
+    administrator resets those passwords."""
+    import hashlib
+    import os
 
-    async def test_legacy_user_can_log_in_and_hash_is_upgraded(
-        self, litestar_app, db_session
-    ) -> None:
-        import hashlib
-        import os
+    salt = os.urandom(32)
+    key = hashlib.pbkdf2_hmac("sha256", b"legacy-password", salt, 100000)
+    user = User.new("legacy@example.com", "legacy")
+    user.subject.hashed_password = f"{salt.hex()}${key.hex()}"
+    add_user(db_session, user)
 
-        password = "legacy-password"
-        salt = os.urandom(32)
-        key = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, 100000)
-
-        user = User(
-            username="legacyuser",
-            email="legacy@example.com",
-            is_active=True,
-            password_hash=f"{salt.hex()}${key.hex()}",
+    async with AsyncTestClient(app=litestar_app) as client:
+        response = await client.post(
+            "/auth/login",
+            data={"email": "legacy@example.com", "password": "legacy-password"},
         )
-        db_session.add(user)
-        db_session.commit()
-        db_session.refresh(user)
 
-        async with AsyncTestClient(app=litestar_app) as client:
-            response = await client.post(
-                "/auth/login",
-                data={"email": "legacy@example.com", "password": password},
-                follow_redirects=False,
-            )
-
-        assert response.status_code in (301, 302, 303, 307, 308)
-        assert response.headers["location"] == "/dashboard/"
-
-        db_session.expire_all()
-        refreshed = db_session.query(User).filter_by(email="legacy@example.com").one()
-        assert refreshed.password_hash.startswith("$argon2id$")
-        assert refreshed.check_password(password) is True
+    assert response.status_code == 401
 
 
 @pytest.mark.anyio

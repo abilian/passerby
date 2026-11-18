@@ -1,6 +1,7 @@
 """What the database code shares: the current time as stored, enums as
 stored, the key-value store's table, the import of every area's models,
-and whether the schema is at the latest migration."""
+the tables made at once (for the tests) and whether the schema is at the
+latest migration, ours and NeoZen's."""
 
 from __future__ import annotations
 
@@ -11,6 +12,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from advanced_alchemy.base import UUIDAuditBase
+from neozen.storage.sqlalchemy.base import Base as NeoZenBase
 from sqlalchemy import Enum, LargeBinary, String
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -63,6 +65,21 @@ def load_models() -> None:
         importlib.import_module(module)
 
 
+def create_tables(connection: Connection) -> None:
+    """Every table, as the models define them: NeoZen's first, since ours
+    point at its subjects. A deployed database is migrated instead."""
+    load_models()
+    NeoZenBase.metadata.create_all(connection)
+    UUIDAuditBase.metadata.create_all(connection)
+
+
+def drop_tables(connection: Connection) -> None:
+    """Every table, ours first."""
+    load_models()
+    UUIDAuditBase.metadata.drop_all(connection)
+    NeoZenBase.metadata.drop_all(connection)
+
+
 # A store's namespace and a client's address, with Litestar's prefix.
 MAX_STORE_KEY = 255
 
@@ -98,8 +115,25 @@ def migration_heads() -> frozenset[str]:
 
 
 def schema_is_current(connection: Connection) -> bool:
-    """True when the database has every migration applied (and no other)."""
+    """True when the database has every migration applied (and no other):
+    ours, and NeoZen's, which `upgrade_schemas` runs first."""
     from alembic.runtime.migration import MigrationContext  # noqa: PLC0415 - above
+    from neozen.storage.sqlalchemy.schema import (  # noqa: PLC0415 - above
+        SCHEMA_REVISION,
+        current_revision,
+    )
 
     applied = set(MigrationContext.configure(connection).get_current_heads())
-    return applied == migration_heads()
+    return (
+        applied == migration_heads() and current_revision(connection) == SCHEMA_REVISION
+    )
+
+
+def upgrade_schemas(url: str) -> None:
+    """Run every migration: NeoZen's, then ours, whose tables point at
+    NeoZen's (the deploy's first step, `abilian-analytics db upgrade`)."""
+    from alembic import command  # noqa: PLC0415 - above
+    from neozen.storage.sqlalchemy.schema import upgrade_schema  # noqa: PLC0415
+
+    upgrade_schema(url)
+    command.upgrade(alembic_config(), "head")

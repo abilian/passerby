@@ -68,7 +68,7 @@ async def test_an_unknown_link(litestar_app) -> None:
 
 
 async def test_only_the_owner_shares(litestar_app, db_session, owner_cookies) -> None:
-    stranger = User(username="s", email="s@example.com", password_hash="x")
+    stranger = User.new("s@example.com", "s")
     db_session.add(stranger)
     db_session.commit()
     theirs = make_project(db_session, stranger, "example.org")
@@ -148,7 +148,7 @@ async def test_a_link_embedded_on_a_site(
 
 
 async def test_only_the_owner_embeds(litestar_app, db_session, owner_cookies) -> None:
-    stranger = User(username="s", email="s@example.com", password_hash="x")
+    stranger = User.new("s@example.com", "s")
     db_session.add(stranger)
     db_session.commit()
     theirs = make_project(db_session, stranger, "example.org")

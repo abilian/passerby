@@ -1,82 +1,34 @@
+"""Accounts: who signs in, as NeoZen keeps them (`Subject`: the email, the
+password's hash, the active flag, and the sessions), and what analytics
+knows of them (`User`: the username, the timezone, the roles until they
+move to NeoZen too). This module is where the two meet: the rest of the
+app reads a `User`, and imports nothing of NeoZen's."""
+
 from __future__ import annotations
 
 import hashlib
-import hmac
 import re
 import secrets
 from datetime import datetime, timedelta
-from functools import cache
+from uuid import uuid4
 
 from advanced_alchemy.base import UUIDAuditBase
-from argon2 import PasswordHasher
-from argon2.exceptions import (
-    InvalidHashError,
-    VerificationError,
-    VerifyMismatchError,
-)
-from sqlalchemy import CheckConstraint, String
-from sqlalchemy.orm import Mapped, mapped_column, validates
+from neozen.storage.sqlalchemy.models import Subject
+from pwdlib import PasswordHash
+from pwdlib.exceptions import UnknownHashError
+from sqlalchemy import CheckConstraint, ForeignKey, Select, String, select
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import utcnow
 
-# Argon2id with the library's RFC 9106 defaults.
-_hasher = PasswordHasher()
-
-# Hashes written before the move to Argon2: "<salt hex>$<pbkdf2 key hex>".
-_LEGACY_PBKDF2_ITERATIONS = 100000
-
-
-def _hash_password(password: str) -> str:
-    """Hash a password using Argon2id."""
-    return _hasher.hash(password)
-
-
-def _verify_legacy_password(password: str, password_hash: str) -> bool:
-    """Verify a password against the superseded PBKDF2-SHA256 format."""
-    try:
-        salt_hex, key_hex = password_hash.split("$")
-        salt = bytes.fromhex(salt_hex)
-        expected_key = bytes.fromhex(key_hex)
-    except ValueError:
-        return False
-
-    actual_key = hashlib.pbkdf2_hmac(
-        "sha256", password.encode(), salt, _LEGACY_PBKDF2_ITERATIONS
-    )
-    return hmac.compare_digest(actual_key, expected_key)
-
-
-def _is_argon2(password_hash: str) -> bool:
-    """Check whether a stored hash is in Argon2 format."""
-    return password_hash.startswith("$argon2")
-
-
-def _verify_password(password: str, password_hash: str) -> bool:
-    """Verify a password against a stored hash of either supported format."""
-    if not _is_argon2(password_hash):
-        return _verify_legacy_password(password, password_hash)
-    try:
-        return _hasher.verify(password_hash, password)
-    except (VerifyMismatchError, VerificationError, InvalidHashError):
-        return False
+# Argon2id. Hashes from before 2026-09-14 (PBKDF2) that no sign-in upgraded
+# since don't verify: an administrator resets those passwords.
+PASSWORDS = PasswordHash.recommended()
 
 
 def hash_api_token(token: str) -> str:
     """Hash an API token using SHA256."""
     return hashlib.sha256(token.encode()).hexdigest()
-
-
-@cache
-def _no_account_hash() -> str:
-    return _hash_password(secrets.token_urlsafe(16))
-
-
-def check_password_of_no_account(password: str) -> bool:
-    """False, after as long as checking a real account's password takes:
-    signing in with an unknown email mustn't answer faster, which would
-    tell which emails have an account."""
-    _verify_password(password, _no_account_hash())
-    return False
 
 
 def normalize_email(email: str) -> str:
@@ -89,20 +41,19 @@ class User(UUIDAuditBase):
         CheckConstraint("is_staff OR NOT is_superuser", name="superusers_are_staff"),
     )
 
+    # Who signs in: the email, the password and the active flag are the
+    # subject's, and nowhere else. Loaded with the user, always.
+    subject_id: Mapped[str] = mapped_column(
+        ForeignKey(Subject.id, ondelete="CASCADE"), unique=True
+    )
+    subject: Mapped[Subject] = relationship(Subject, lazy="joined", innerjoin=True)
+
     username: Mapped[str] = mapped_column(String(150), unique=True)
-    email: Mapped[str] = mapped_column(String(254), unique=True)
 
     # API token stored as SHA256 hash (plaintext never stored)
     api_token_hash: Mapped[str | None] = mapped_column(String(64), default=None)
     api_token_expires_at: Mapped[datetime | None] = mapped_column(default=None)
 
-    password_hash: Mapped[str] = mapped_column(String(256))
-
-    is_active: Mapped[bool] = mapped_column(default=True)
-    # Sessions created before this are refused: set when the password
-    # changes, or to sign out everywhere. Sessions live in cookies, so this
-    # is how one is ended before it expires.
-    sessions_valid_after: Mapped[datetime | None] = mapped_column(default=None)
     # Administrators (superusers) are staff too: the database sees to it,
     # so reading `is_staff` is enough to know who may see staff pages.
     is_staff: Mapped[bool] = mapped_column(default=False)
@@ -114,59 +65,74 @@ class User(UUIDAuditBase):
         String(64), default="UTC", server_default="UTC"
     )
 
-    @validates("email")
-    def validate_email(self, key: str, value: str) -> str:
-        value = normalize_email(value)
-        if not re.match(r"[^@]+@[^@]+\.[^@]+", value):
+    @classmethod
+    def new(
+        cls,
+        email: str,
+        username: str,
+        password: str | None = None,
+        **fields: object,
+    ) -> User:
+        """A new account, with its subject: not added to any session. Without
+        a password, no password signs it in. Raises ValueError for an email
+        that isn't one."""
+        email = normalize_email(email)
+        if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
             msg = "Invalid email address"
             raise ValueError(msg)
-        return value
-
-    def set_password(self, password: str) -> None:
-        """Set the user's password (hashed)."""
-        self.password_hash = _hash_password(password)
-
-    def check_password(self, password: str) -> bool:
-        """Check if the provided password matches the stored hash."""
-        return _verify_password(password, self.password_hash)
+        user_id = uuid4()
+        # The same id on both sides: one less thing to tell apart in the
+        # database. Nothing relies on it: the link is `subject_id`.
+        user = cls(
+            id=user_id,
+            username=username,
+            subject=Subject(id=str(user_id), email=email, is_active=True),
+            **fields,
+        )
+        if password is not None:
+            user.set_password(password)
+        return user
 
     @property
-    def needs_password_rehash(self) -> bool:
-        """Whether the stored hash should be replaced after a successful login.
+    def email(self) -> str:
+        return self.subject.email
 
-        True for hashes still in the superseded PBKDF2 format, and for
-        Argon2 hashes made with weaker parameters than the current ones.
-        Callers must re-hash from the plaintext they just verified.
-        """
-        if not _is_argon2(self.password_hash):
-            return True
-        return _hasher.check_needs_rehash(self.password_hash)
+    @property
+    def is_active(self) -> bool:
+        """Whether the account may sign in, and its sessions count."""
+        return self.subject.is_active
+
+    @is_active.setter
+    def is_active(self, active: bool) -> None:
+        self.subject.is_active = active
+
+    def set_password(self, password: str) -> None:
+        """Set the user's password (hashed). Ending the account's other
+        sessions is the caller's: see `app.accounts.sessions`."""
+        self.subject.hashed_password = PASSWORDS.hash(password)
+        self.subject.password_changed_at = utcnow()
+
+    def check_password(self, password: str) -> bool:
+        """Whether this is the user's password. A hash in a format no
+        longer read (PBKDF2) matches nothing."""
+        hashed = self.subject.hashed_password
+        if hashed is None:
+            return False
+        try:
+            return PASSWORDS.verify(password, hashed)
+        except UnknownHashError:
+            return False
 
     def generate_api_token(self, expires_in_days: int = 365) -> str:
         """Generate a new API token.
 
         The plaintext token is returned once and should be shown to the user.
         Only the hash is stored in the database.
-
-        Args:
-            expires_in_days: Number of days until token expires (default 365)
-
-        Returns:
-            The plaintext token (only returned once, not stored)
         """
         token = secrets.token_urlsafe(32)
         self.api_token_hash = hash_api_token(token)
         self.api_token_expires_at = utcnow() + timedelta(days=expires_in_days)
         return token
-
-    def end_sessions(self) -> None:
-        """Sign out every session of this user, from now."""
-        self.sessions_valid_after = utcnow()
-
-    def accepts_session(self, created_at: datetime) -> bool:
-        """Whether a session created then is still good for this user."""
-        after = self.sessions_valid_after  # aware: a DateTimeUTC column
-        return after is None or created_at >= after
 
     def revoke_api_token(self) -> None:
         """Revoke the current API token."""
@@ -174,4 +140,16 @@ class User(UUIDAuditBase):
         self.api_token_expires_at = None
 
     def __repr__(self) -> str:
-        return f"<User {self.email}>"
+        return f"<User {self.username}>"
+
+
+def user_with_email(email: str) -> Select[tuple[User]]:
+    """The account with this email, to look up (emails are unique)."""
+    return (
+        select(User).join(User.subject).where(Subject.email == normalize_email(email))
+    )
+
+
+def users_by_email() -> Select[tuple[User]]:
+    """Every account, in the order of their emails."""
+    return select(User).join(User.subject).order_by(Subject.email)

@@ -64,7 +64,7 @@ async def make_project(
 ) -> Project:
     user = await db.scalar(select(User))
     if user is None:
-        user = User(username="u", email="u@example.com", password_hash="x")
+        user = User.new("u@example.com", "u")
         db.add(user)
         await db.flush()
     project = Project(

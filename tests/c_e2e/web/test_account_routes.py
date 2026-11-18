@@ -6,9 +6,8 @@ import re
 
 import pytest
 from litestar.testing import AsyncTestClient
-from sqlalchemy import select
 
-from app.accounts.models import User
+from app.accounts.models import User, user_with_email
 from tests.c_e2e.conftest import as_device
 
 pytestmark = pytest.mark.anyio
@@ -16,7 +15,7 @@ pytestmark = pytest.mark.anyio
 
 def stored(db_session, email: str = "owner@example.com") -> User:
     db_session.expire_all()
-    return db_session.scalars(select(User).where(User.email == email)).one()
+    return db_session.scalars(user_with_email(email)).one()
 
 
 async def test_the_account_page(litestar_app, owner_cookies) -> None:

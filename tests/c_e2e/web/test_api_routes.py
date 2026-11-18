@@ -10,7 +10,7 @@ from uuid import uuid4
 import pytest
 from litestar.testing import AsyncTestClient
 
-from app.accounts.models import User
+from app.accounts.models import User, user_with_email
 from app.projects.models import HostPattern, Project
 from app.reporting.models import Funnel, Goal, GoalKind
 from tests.c_e2e.conftest import add_visit
@@ -75,7 +75,7 @@ class TestApiMeEndpoint:
 @pytest.fixture
 def api_user_token(db_session) -> str:
     """Create a user with an API token and return the plaintext token."""
-    user = User(username="apiuser", email="api@example.com", is_active=True)
+    user = User.new("api@example.com", "apiuser")
     user.set_password("pw")
     token = user.generate_api_token()
     db_session.add(user)
@@ -87,7 +87,7 @@ def api_user_token(db_session) -> str:
 @pytest.fixture
 def api_project(db_session, api_user_token) -> Project:
     """Create a project owned by the API user."""
-    user = db_session.query(User).filter_by(email="api@example.com").one()
+    user = db_session.scalars(user_with_email("api@example.com")).one()
     project = Project(name="API Site", owner_id=user.id)
     db_session.add(project)
     db_session.commit()
@@ -158,7 +158,7 @@ class TestApiPaginationLimits:
 @pytest.fixture
 def other_users_project(db_session, api_user_token) -> Project:
     """A project owned by somebody other than the authenticated API user."""
-    stranger = User(username="stranger", email="stranger@example.com", is_active=True)
+    stranger = User.new("stranger@example.com", "stranger")
     stranger.set_password("pw")
     db_session.add(stranger)
     db_session.commit()

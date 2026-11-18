@@ -7,7 +7,7 @@ from ipaddress import ip_network
 
 import pytest
 
-from app.accounts.models import User, check_password_of_no_account, hash_api_token
+from app.accounts.models import User, hash_api_token
 from app.projects.models import (
     Project,
     candidate_patterns,
@@ -23,7 +23,7 @@ NOW = datetime(2026, 6, 15, 12, 0, tzinfo=UTC)
 
 
 def make_user() -> User:
-    return User(username="u", email="u@example.com")
+    return User.new("u@example.com", "u")
 
 
 class TestApiToken:
@@ -63,16 +63,10 @@ class TestEmailValidation:
     @pytest.mark.parametrize("bad", ["", "no-at-sign", "a@b", "@example.com"])
     def test_invalid_email_is_rejected(self, bad: str) -> None:
         with pytest.raises(ValueError, match="email"):
-            User(username="u", email=bad)
+            User.new(bad, "u")
 
     def test_valid_email_is_kept(self) -> None:
-        assert User(username="u", email="a.b@example.org").email == "a.b@example.org"
-
-
-def test_no_account_never_signs_in() -> None:
-    """It checks a password all the same, against a hash nobody knows."""
-    assert not check_password_of_no_account("")
-    assert not check_password_of_no_account("admin123")
+        assert User.new("a.b@example.org", "u").email == "a.b@example.org"
 
 
 class TestVisit:

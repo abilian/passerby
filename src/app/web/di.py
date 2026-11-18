@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import (
 )
 
 from app.accounts.models import User  # noqa: TC001 - Dishka resolves this at runtime
+from app.accounts.sessions import Sessions
 from app.config import Settings
 from app.db import utcnow
 from app.projects.icons import IconFetcher, icon_client
@@ -73,15 +74,6 @@ class CoreProvider(Provider):
         return GeoIP(settings)
 
     @provide
-    def session_manager(self, settings: Settings) -> SessionManager:
-        """Provide the auth session manager.
-
-        APP-scoped: it derives a Fernet key from the secret on construction,
-        which is wasted work if repeated per request.
-        """
-        return SessionManager(settings)
-
-    @provide
     async def icon_fetcher(self) -> AsyncIterator[IconFetcher]:
         """The favicon fetcher, and the HTTP client it keeps open."""
         async with icon_client() as client:
@@ -108,6 +100,16 @@ class RepositoryProvider(Provider):
     """Repository providers (REQUEST scope)."""
 
     scope = Scope.REQUEST
+
+    @provide
+    def sessions(self, session: AsyncSession, settings: Settings) -> Sessions:
+        """Accounts' sign-in sessions, in the request's database session."""
+        return Sessions(session, settings)
+
+    @provide
+    def session_manager(self, settings: Settings, sessions: Sessions) -> SessionManager:
+        """The session cookie."""
+        return SessionManager(settings, sessions)
 
     @provide
     def user_repository(self, session: AsyncSession) -> AsyncUserRepository:

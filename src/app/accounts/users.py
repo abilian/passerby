@@ -5,9 +5,16 @@ from __future__ import annotations
 import secrets
 from typing import TYPE_CHECKING
 
+from neozen.core.exceptions import InvalidRequestError
+from neozen.core.factors.password import (
+    InvalidCredentialsError,
+    create_password_factor,
+)
+from neozen.core.identifiers.email import create_email_identifier
+from neozen.storage.sqlalchemy.repositories import SubjectRepository
 from sqlalchemy import select
 
-from app.accounts.models import User, normalize_email
+from app.accounts.models import PASSWORDS, Subject, User, normalize_email
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
@@ -33,7 +40,7 @@ async def create_user(
     """A new user, added to the session. The username defaults to the
     email's local part; an administrator is staff too."""
     email = normalize_email(email)
-    if await db.scalar(select(User).where(User.email == email)):
+    if await db.scalar(select(Subject.id).where(Subject.email == email)):
         msg = f"A user with email {email} already exists"
         raise UserError(msg)
     username = username.strip() or email.split("@", maxsplit=1)[0]
@@ -41,14 +48,27 @@ async def create_user(
         msg = f"The username {username} is taken"
         raise UserError(msg)
     try:
-        user = User(
-            email=email,
-            username=username,
-            is_staff=superuser,
-            is_superuser=superuser,
+        user = User.new(
+            email, username, password, is_staff=superuser, is_superuser=superuser
         )
     except ValueError as e:  # the model's own checks (the email's form)
         raise UserError(str(e)) from e
-    user.set_password(password)
     db.add(user)
     return user
+
+
+async def authenticate(db: AsyncSession, email: str, password: str) -> User | None:
+    """The active account this email and password sign in, or None. NeoZen's
+    password factor checks them: an unknown email takes as long as a wrong
+    password, and a hash made with weaker parameters is rewritten."""
+    subjects = SubjectRepository(session=db)
+    factor = create_password_factor(
+        create_email_identifier(subjects), subjects, PASSWORDS
+    )
+    try:
+        subject = await factor.authenticate(
+            {"identifier": normalize_email(email), "password": password}
+        )
+    except (InvalidCredentialsError, InvalidRequestError):
+        return None
+    return await db.scalar(select(User).where(User.subject_id == subject.id))

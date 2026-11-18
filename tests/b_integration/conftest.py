@@ -12,13 +12,12 @@ from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 
 import pytest
-from advanced_alchemy.base import UUIDAuditBase
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.accounts.models import User
 from app.config import Settings, get_settings
-from app.db import load_models
+from app.db import create_tables, drop_tables, load_models
 from app.projects.models import Project, Site
 from app.tracking.models import Event, EventType, Visit
 from app.web.main import create_app
@@ -45,12 +44,12 @@ async def db_session() -> AsyncIterator[AsyncSession]:
     """A session on an empty database with the full schema."""
     engine = create_async_engine(test_database_url())
     async with engine.begin() as conn:
-        await conn.run_sync(UUIDAuditBase.metadata.drop_all)
-        await conn.run_sync(UUIDAuditBase.metadata.create_all)
+        await conn.run_sync(drop_tables)
+        await conn.run_sync(create_tables)
     async with async_sessionmaker(engine, expire_on_commit=False)() as session:
         yield session
     async with engine.begin() as conn:
-        await conn.run_sync(UUIDAuditBase.metadata.drop_all)
+        await conn.run_sync(drop_tables)
     await engine.dispose()
 
 
@@ -77,7 +76,7 @@ class World:
     async def project(self, name: str = "Lab", **fields: object) -> Project:
         """A project, with any of its settings (blocked_countries, …)."""
         if self.user is None:
-            self.user = User(username="u", email="u@example.com", password_hash="x")
+            self.user = User.new("u@example.com", "u")
             self.db.add(self.user)
             await self.db.flush()
         project = Project(name=name, owner_id=self.user.id, **fields)

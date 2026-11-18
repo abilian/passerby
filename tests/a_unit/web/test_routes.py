@@ -122,16 +122,14 @@ class TestPagination:
 
 class TestResponseDTOs:
     def test_user_read_exposes_no_secrets(self) -> None:
-        user = User(username="u", email="u@example.com", is_staff=True)
-        user.id = uuid4()
-        user.set_password("pw")
+        user = User.new("u@example.com", "u", "pw", is_staff=True)
         user.generate_api_token()
 
         dto = UserRead.from_model(user)
 
         assert dto.id == str(user.id)
         assert dto.is_staff is True
-        assert not {"password_hash", "api_token_hash"} & set(vars(dto))
+        assert not {"hashed_password", "subject", "api_token_hash"} & set(vars(dto))
 
     def test_project_read(self) -> None:
         project = Project(

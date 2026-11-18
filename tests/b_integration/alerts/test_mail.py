@@ -110,7 +110,7 @@ async def test_a_refused_report_goes_at_the_next_turn(world, db_session, relay) 
 
 async def test_a_former_viewer_loses_the_report(world, db_session, relay) -> None:
     project = await world.project("Lab")
-    viewer = User(username="v", email="v@example.com", password_hash="x")
+    viewer = User.new("v@example.com", "v")
     db_session.add(viewer)
     await db_session.flush()
     db_session.add(ProjectViewer(project_id=project.id, user_id=viewer.id))

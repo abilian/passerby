@@ -6,7 +6,7 @@ authors = [
     {name = "S. Fermigier", email = "sf@abilian.com"},
 ]
 license = {text = "Apache-2.0"}
-requires-python = "<4.0,>=3.12"
+requires-python = "<4.0,>=3.12.4"
 dependencies = [
     # Litestar stack
     "litestar[standard]>=2.21.0",
@@ -34,11 +34,10 @@ dependencies = [
     "beartype<1.0,>=0.18",
     "pyyaml<7,>=6",
     "toolz<2.0.0,>=1.1.0",
-    "cryptography>=46.0.5",
-    "argon2-cffi>=25.1.0",
     "alembic>=1.13",
     "pillow>=11",
     "myxo[postgresql]>=0.2.2,<0.3",
+    "neozen",
 ]
 
 [dependency-groups]
@@ -144,3 +143,6 @@ stylesheet = [
     "src/app/web/static/ads/ads.css",
     "src/app/web/static/theme.css",
 ]
+
+[tool.uv.sources]
+neozen = { path = "/Users/fermigier/projects/neozen", editable = true }

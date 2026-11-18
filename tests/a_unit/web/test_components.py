@@ -9,7 +9,6 @@ from datetime import UTC, datetime, timedelta
 from ipaddress import ip_address
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, cast
-from uuid import uuid4
 
 import pytest
 import user_agents
@@ -24,7 +23,6 @@ from app.tracking.ingest import _in_networks, get_device_type, is_dnt_enabled
 from app.tracking.models import Event, Visit
 from app.web.auth.api_auth import get_bearer_token
 from app.web.auth.guards import get_current_user
-from app.web.auth.session import SessionData
 from app.web.repositories import (
     AsyncEventRepository,
     AsyncProjectRepository,
@@ -177,66 +175,6 @@ class TestConfigSettings:
         assert settings.auth_cookie_name == "aa_session"
 
 
-class TestSessionDataClass:
-    """Test SessionData dataclass."""
-
-    def test_session_data_to_dict(self) -> None:
-        """Verify SessionData serialization."""
-        user_id = uuid4()
-        now = datetime.now(tz=UTC)
-        expires = now + timedelta(hours=1)
-
-        session = SessionData(
-            user_id=user_id,
-            created_at=now,
-            expires_at=expires,
-        )
-
-        data = session.to_dict()
-        assert data["user_id"] == str(user_id)
-        assert data["created_at"] == now.isoformat()
-        assert data["expires_at"] == expires.isoformat()
-
-    def test_session_data_from_dict(self) -> None:
-        """Verify SessionData deserialization."""
-        user_id = uuid4()
-        now = datetime.now(tz=UTC)
-        expires = now + timedelta(hours=1)
-
-        data = {
-            "user_id": str(user_id),
-            "created_at": now.isoformat(),
-            "expires_at": expires.isoformat(),
-        }
-
-        session = SessionData.from_dict(data)
-        assert session.user_id == user_id
-        assert session.created_at == now
-        assert session.expires_at == expires
-
-    def test_session_data_is_expired_false(self) -> None:
-        """Verify non-expired session check."""
-        now = datetime.now(tz=UTC)
-        session = SessionData(
-            user_id=uuid4(),
-            created_at=now,
-            expires_at=now + timedelta(hours=1),
-        )
-
-        assert session.is_expired() is False
-
-    def test_session_data_is_expired_true(self) -> None:
-        """Verify expired session check."""
-        now = datetime.now(tz=UTC)
-        session = SessionData(
-            user_id=uuid4(),
-            created_at=now - timedelta(hours=2),
-            expires_at=now - timedelta(hours=1),
-        )
-
-        assert session.is_expired() is True
-
-
 class TestGuards:
     """Test route guards."""
 
@@ -248,7 +186,7 @@ class TestGuards:
 
     def test_get_current_user_returns_user_when_present(self) -> None:
         """Verify get_current_user returns the user held in the scope."""
-        user = User(username="u", email="u@example.com")
+        user = User.new("u@example.com", "u")
         connection = SimpleNamespace(scope={"user": user})
 
         assert get_current_user(connection) is user

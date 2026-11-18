@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy import delete, select
 
-from app.accounts.models import User
+from app.accounts.models import Subject, User
 from app.alerts.models import Frequency, ReportSubscription
 from app.mail import message as mail_message, send as send_mail
 from app.projects.models import Project, StatusEnum
@@ -124,8 +124,9 @@ async def send_reports(stats: AsyncStatsService, sender: Sender) -> None:
     rows = await db.execute(
         select(ReportSubscription, User, Project)
         .join(User, User.id == ReportSubscription.user_id)
+        .join(User.subject)
         .join(Project, Project.id == ReportSubscription.project_id)
-        .where(User.is_active, Project.status == StatusEnum.ACTIVE)
+        .where(Subject.is_active, Project.status == StatusEnum.ACTIVE)
     )
     for subscription, user, project in rows.tuples():
         owner = project.owner_id == user.id

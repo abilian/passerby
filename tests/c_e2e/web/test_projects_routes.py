@@ -126,7 +126,7 @@ async def test_invalid_form_is_shown_again_with_the_error(
 async def test_a_pattern_cannot_be_claimed_twice(
     litestar_app, db_session, owner, owner_cookies
 ) -> None:
-    stranger = User(username="s", email="s@example.com", password_hash="x")
+    stranger = User.new("s@example.com", "s")
     db_session.add(stranger)
     db_session.commit()
     make_project(db_session, stranger, "example.com", name="Theirs")
@@ -290,7 +290,7 @@ async def test_delete_removes_the_data(
 async def test_someone_elses_project_is_not_found(
     litestar_app, db_session, owner_cookies
 ) -> None:
-    stranger = User(username="s", email="s@example.com", password_hash="x")
+    stranger = User.new("s@example.com", "s")
     db_session.add(stranger)
     db_session.commit()
     project = make_project(db_session, stranger, "example.com")
@@ -480,7 +480,7 @@ async def test_attach_rejects_a_pattern_not_covering_the_host(
 async def test_attach_only_to_ones_own_projects(
     litestar_app, db_session, owner_cookies, unclaimed
 ) -> None:
-    stranger = User(username="s", email="s@example.com", password_hash="x")
+    stranger = User.new("s@example.com", "s")
     db_session.add(stranger)
     db_session.commit()
     theirs = make_project(db_session, stranger, "example.org")
@@ -580,7 +580,7 @@ async def test_no_icon_until_there_is_one(
 
 
 async def test_someone_elses_icon(litestar_app, db_session, owner_cookies) -> None:
-    stranger = User(username="s", email="s@example.com", password_hash="x")
+    stranger = User.new("s@example.com", "s")
     db_session.add(stranger)
     db_session.commit()
     theirs = make_project(db_session, stranger, "example.org")
@@ -688,7 +688,7 @@ async def test_visit_log_as_csv(litestar_app, owner_cookies, mixed_visits) -> No
 async def test_someone_elses_visits_as_csv(
     litestar_app, db_session, owner_cookies
 ) -> None:
-    stranger = User(username="s", email="s@example.com", password_hash="x")
+    stranger = User.new("s@example.com", "s")
     db_session.add(stranger)
     db_session.commit()
     theirs = make_project(db_session, stranger, "example.org")
@@ -727,7 +727,7 @@ async def test_reapply_the_rules_from_the_filtering_page(
 async def test_reapply_only_ones_own_project(
     litestar_app, db_session, owner_cookies
 ) -> None:
-    stranger = User(username="s", email="s@example.com", password_hash="x")
+    stranger = User.new("s@example.com", "s")
     db_session.add(stranger)
     db_session.commit()
     theirs = make_project(db_session, stranger, "example.org")
@@ -901,7 +901,7 @@ async def test_archive_then_restore_a_site(
     project = make_project(db_session, owner, "*.example.com")
     add_visit(db_session, project, "old.example.com", "/")
     site = db_session.scalar(select(Site).where(Site.hostname == "old.example.com"))
-    stranger = User(username="s", email="s@example.com", password_hash="x")
+    stranger = User.new("s@example.com", "s")
     db_session.add(stranger)
     db_session.commit()
     theirs = make_project(db_session, stranger, "*.example.org")
@@ -1007,7 +1007,7 @@ async def test_the_privacy_notice_follows_the_settings(
 async def test_archive_only_ones_own_project(
     litestar_app, db_session, owner_cookies
 ) -> None:
-    stranger = User(username="s", email="s@example.com", password_hash="x")
+    stranger = User.new("s@example.com", "s")
     db_session.add(stranger)
     db_session.commit()
     theirs = make_project(db_session, stranger, "example.org")
@@ -1061,7 +1061,7 @@ HTML = {"Accept": "text/html,application/xhtml+xml"}
 async def test_errors_are_pages_for_browsers(
     litestar_app, db_session, owner_cookies
 ) -> None:
-    stranger = User(username="s", email="s@example.com", password_hash="x")
+    stranger = User.new("s@example.com", "s")
     db_session.add(stranger)
     db_session.commit()
     theirs = make_project(db_session, stranger, "example.org")
@@ -1135,7 +1135,7 @@ async def test_search(litestar_app, db_session, owner, owner_cookies) -> None:
     lab = make_project(db_session, owner, "*.lab.example.com", name="Lab")
     add_visit(db_session, lab, "econ.lab.example.com", "/")
     make_project(db_session, owner, "shop.example.org", name="Shop")
-    stranger = User(username="s", email="s@example.com", password_hash="x")
+    stranger = User.new("s@example.com", "s")
     db_session.add(stranger)
     db_session.commit()
     make_project(db_session, stranger, "lab.example.net", name="Their lab")
@@ -1405,7 +1405,7 @@ async def test_funnels(litestar_app, db_session, owner, owner_cookies) -> None:
 async def test_viewers_cant_add_goals(
     litestar_app, db_session, owner, owner_cookies
 ) -> None:
-    stranger = User(username="s", email="s@example.com", password_hash="x")
+    stranger = User.new("s@example.com", "s")
     db_session.add(stranger)
     db_session.flush()
     theirs = make_project(db_session, stranger, "theirs.example.com")

@@ -21,7 +21,7 @@ from litestar.response import Redirect, Template
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession  # noqa: TC002 - Dishka
 
-from app.accounts.models import User
+from app.accounts.models import Subject, User
 from app.alerts.models import PostedAlert, ReportSubscription
 from app.db import utcnow
 from app.housekeeping.health import exemption_checks, monitoring
@@ -309,10 +309,11 @@ async def share_links(db: AsyncSession, project: Project) -> list[ShareLink]:
 async def project_viewers(db: AsyncSession, project: Project) -> list[Any]:
     """Who may read the project's report besides its owner: (id, email)."""
     rows = await db.execute(
-        select(ProjectViewer.id, User.email)
+        select(ProjectViewer.id, Subject.email)
         .join(User, User.id == ProjectViewer.user_id)
+        .join(User.subject)
         .where(ProjectViewer.project_id == project.id)
-        .order_by(User.email)
+        .order_by(Subject.email)
     )
     return list(rows.tuples())
 

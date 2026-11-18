@@ -19,20 +19,18 @@ from typing import TYPE_CHECKING
 
 import httpx
 import pytest
-from advanced_alchemy.base import UUIDAuditBase as Base
 from dishka import provide
+from neozen.core.crypto import generate_token_hash_pair
+from neozen.storage.sqlalchemy.models import Session as SessionRow
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.accounts.models import User
 from app.config import Settings
-from app.db import utcnow
+from app.db import create_tables, drop_tables, utcnow
 from app.projects.icons import IconFetcher, icon_client
 from app.projects.models import HostPattern, Project, Site
 from app.tracking.models import Event, Visit
-
-# Import models to ensure they're registered with Base
-from app.web.auth.session import SessionManager
 from app.web.di import CoreProvider, get_providers
 from app.web.main import create_app
 
@@ -72,8 +70,9 @@ def test_settings() -> E2ETestSettings:
 def db_session() -> Generator[Session, None, None]:
     """Create database session for test setup (sync)."""
     engine = create_engine(TEST_DB_URI, echo=False)
-    Base.metadata.drop_all(engine)
-    Base.metadata.create_all(engine)
+    with engine.begin() as connection:
+        drop_tables(connection)
+        create_tables(connection)
 
     SessionLocal = sessionmaker(bind=engine)
     session = SessionLocal()
@@ -83,7 +82,8 @@ def db_session() -> Generator[Session, None, None]:
         session.commit()
     finally:
         session.close()
-        Base.metadata.drop_all(engine)
+        with engine.begin() as connection:
+            drop_tables(connection)
         engine.dispose()
         if TEST_DB_URI.startswith("sqlite"):
             Path(TEST_DB_PATH).unlink(missing_ok=True)
@@ -130,11 +130,27 @@ def litestar_app(db_session, test_settings) -> Litestar:
 # -----------------------------------------------------------------------------
 
 
-@pytest.fixture
-def owner(db_session: Session) -> User:
-    """A user who owns the projects made by `make_project`."""
-    user = User(username="owner", email="owner@example.com")
-    user.set_password("owner-password")
+def signed_in(db_session: Session, user: User, settings: Settings) -> dict[str, str]:
+    """The cookies of a new session for the user, as signing in makes it
+    (app.accounts.sessions), written in the test's own database session."""
+    token, token_hash = generate_token_hash_pair(
+        settings.secret_key, prefix="nz_session_"
+    )
+    now = utcnow()
+    db_session.add(
+        SessionRow(
+            token_hash=token_hash,
+            subject_id=user.subject_id,
+            created_at=now,
+            expires_at=now + timedelta(seconds=settings.auth_session_timeout),
+            last_activity_at=now,
+        )
+    )
+    db_session.commit()
+    return {settings.auth_cookie_name: token}
+
+
+def add_user(db_session: Session, user: User) -> User:
     db_session.add(user)
     db_session.commit()
     db_session.refresh(user)
@@ -142,46 +158,53 @@ def owner(db_session: Session) -> User:
 
 
 @pytest.fixture
-def owner_cookies(owner: User, test_settings: E2ETestSettings) -> dict[str, str]:
+def owner(db_session: Session) -> User:
+    """A user who owns the projects made by `make_project`."""
+    return add_user(
+        db_session, User.new("owner@example.com", "owner", "owner-password")
+    )
+
+
+@pytest.fixture
+def owner_cookies(
+    db_session: Session, owner: User, test_settings: E2ETestSettings
+) -> dict[str, str]:
     """Cookies of a logged-in session for `owner`."""
-    cookie = SessionManager(test_settings).create_session(owner.id)
-    return {test_settings.auth_cookie_name: cookie}
+    return signed_in(db_session, owner, test_settings)
 
 
 @pytest.fixture
 def client_user(db_session) -> User:
     """Someone with an account who owns nothing: a client, a viewer."""
-    user = User(username="client", email="client@example.com", password_hash="x")
-    db_session.add(user)
-    db_session.commit()
-    db_session.refresh(user)
-    return user
+    return add_user(db_session, User.new("client@example.com", "client"))
 
 
 @pytest.fixture
-def client_cookies(client_user, test_settings) -> dict[str, str]:
-    cookie = SessionManager(test_settings).create_session(client_user.id)
-    return {test_settings.auth_cookie_name: cookie}
+def client_cookies(db_session, client_user, test_settings) -> dict[str, str]:
+    return signed_in(db_session, client_user, test_settings)
 
 
 @pytest.fixture
 def admin(db_session: Session) -> User:
     """An administrator (superuser)."""
-    user = User(
-        username="admin", email="admin@example.com", is_staff=True, is_superuser=True
+    return add_user(
+        db_session,
+        User.new(
+            "admin@example.com",
+            "admin",
+            "admin-password",
+            is_staff=True,
+            is_superuser=True,
+        ),
     )
-    user.set_password("admin-password")
-    db_session.add(user)
-    db_session.commit()
-    db_session.refresh(user)
-    return user
 
 
 @pytest.fixture
-def admin_cookies(admin: User, test_settings: E2ETestSettings) -> dict[str, str]:
+def admin_cookies(
+    db_session: Session, admin: User, test_settings: E2ETestSettings
+) -> dict[str, str]:
     """Cookies of a logged-in session for `admin`."""
-    cookie = SessionManager(test_settings).create_session(admin.id)
-    return {test_settings.auth_cookie_name: cookie}
+    return signed_in(db_session, admin, test_settings)
 
 
 def make_project(

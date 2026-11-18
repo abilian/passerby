@@ -6,16 +6,12 @@ from typing import TYPE_CHECKING
 
 from litestar.connection import ASGIConnection
 
-from app.web.repositories import AsyncUserRepository
 from app.web.ui import STATIC_URL
 
 from .session import SessionManager
 
 if TYPE_CHECKING:
-    from dishka import AsyncContainer
     from litestar.types import ASGIApp, Receive, Scope, Send
-
-    from app.accounts.models import User
 
 
 class AuthMiddleware:
@@ -39,36 +35,5 @@ class AuthMiddleware:
         # user is loaded in the request's session, so handlers can change it.
         container = scope["state"]["dishka_container"]
         session_manager = await container.get(SessionManager)
-        scope["user"] = await self._get_user_from_session(
-            scope, container, session_manager
-        )
+        scope["user"] = await session_manager.user_of(ASGIConnection(scope))
         await self.app(scope, receive, send)
-
-    async def _get_user_from_session(
-        self,
-        scope: Scope,
-        container: AsyncContainer,
-        session_manager: SessionManager,
-    ) -> User | None:
-        """Extract and validate user from session cookie."""
-        session_cookie = ASGIConnection(scope).cookies.get(session_manager.cookie_name)
-
-        if not session_cookie:
-            return None
-
-        # Validate session
-        session_data = session_manager.validate_session(session_cookie)
-        if not session_data:
-            return None
-
-        # Load user from database
-        user_repo = await container.get(AsyncUserRepository)
-        user = await user_repo.get_one_or_none(id=session_data.user_id)
-
-        # Deactivated, or signed out everywhere since this session began.
-        if user and (
-            not user.is_active or not user.accepts_session(session_data.created_at)
-        ):
-            return None
-
-        return user

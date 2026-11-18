@@ -89,7 +89,7 @@ async def test_a_note_needs_a_moment_and_a_text(
 async def test_only_the_owner_adds_notes(
     litestar_app, db_session, owner, owner_cookies
 ) -> None:
-    stranger = User(username="s", email="s@example.com", password_hash="x")
+    stranger = User.new("s@example.com", "s")
     db_session.add(stranger)
     db_session.commit()
     theirs = make_project(db_session, stranger, "example.org")

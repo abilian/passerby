@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Accounts, passwords and sessions are [NeoZen](https://neozen.lab.abilian.com/)'s**, Abilian's library for sign-in and permissions. Everyone signs in again once, after the upgrade. Sessions are kept in the database: signing out, a password change, a reset or a deactivation ends them for good, where a copied cookie used to last until it expired.
+- **Deploying runs `abilian-analytics db upgrade`**, in place of `alembic upgrade head`: NeoZen's migrations, then the app's.
+- **Passwords set before 2026-09-14 and never used since** (an older hashing scheme) no longer sign in: an administrator resets them. Count them before upgrading: `SELECT count(*) FROM "user" WHERE password_hash NOT LIKE '$argon2%';`
+- **A deactivated account** is told "Invalid email or password", as a wrong password is, so the page doesn't tell that the account exists.
 - **`/health`** checks the database: it fails when the database doesn't answer, and answers `Migrations to apply` (a 503) when the schema is behind the code, so that a deploy whose migrations didn't run fails its health check.
 
 ## [0.5.1] - 2026-11-17

@@ -14,6 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession  # noqa: TC002 - Dishka
 
 from app.accounts.models import User  # noqa: TC001 - Dishka
+from app.accounts.sessions import Sessions  # noqa: TC001 - Dishka
 from app.alerts.models import Frequency, ReportSubscription
 from app.db import utcnow
 from app.web.auth.guards import auth_guard
@@ -94,9 +95,11 @@ class AccountController(Controller):
     @inject
     async def change_password(
         self,
+        request: Request,
         user: FromDishka[User],
         sidebar: FromDishka[Sidebar],
         session_manager: FromDishka[SessionManager],
+        sessions: FromDishka[Sessions],
         db: FromDishka[AsyncSession],
         data: Annotated[PasswordForm, FormBody],
     ) -> Redirect | Template:
@@ -107,25 +110,35 @@ class AccountController(Controller):
         user.set_password(data.new)
         # Whoever else held a session (a stolen cookie, a forgotten
         # computer) is out; this device stays in with a fresh one.
-        return self.everyone_out_but_here(user, session_manager, "password")
+        return await self.everyone_out_but_here(
+            request, user, sessions, session_manager, "password"
+        )
 
     @post("/sessions/end")
     @inject
     async def end_sessions(
         self,
+        request: Request,
         user: FromDishka[User],
+        sessions: FromDishka[Sessions],
         session_manager: FromDishka[SessionManager],
     ) -> Redirect:
         """Sign out every other device."""
-        return self.everyone_out_but_here(user, session_manager, "sessions")
+        return await self.everyone_out_but_here(
+            request, user, sessions, session_manager, "sessions"
+        )
 
     @staticmethod
-    def everyone_out_but_here(
-        user: User, session_manager: SessionManager, done: str
+    async def everyone_out_but_here(
+        request: Request,
+        user: User,
+        sessions: Sessions,
+        session_manager: SessionManager,
+        done: str,
     ) -> Redirect:
-        user.end_sessions()
+        await sessions.end_all(user)
         response = Redirect(path="/account/", query_params={"done": done})
-        session_manager.sign_in(response, user.id)
+        await session_manager.sign_in(request, response, user)
         return response
 
     @post("/token")

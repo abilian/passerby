@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import pytest
 from litestar.testing import AsyncTestClient
+from neozen.storage.sqlalchemy.schema import SCHEMA_REVISION, VERSION_TABLE
 from sqlalchemy import text
 
 from app.db import migration_heads
@@ -12,20 +13,27 @@ from app.db import migration_heads
 pytestmark = pytest.mark.anyio
 
 
-def record_migrations(db_session, heads: frozenset[str]) -> None:
-    """What `alembic upgrade` leaves in the database: the tests build the
-    tables from the models, without it."""
-    db_session.execute(
-        text(
-            "CREATE TABLE IF NOT EXISTS alembic_version "
-            "(version_num VARCHAR(32) NOT NULL PRIMARY KEY)"
-        )
-    )
-    db_session.execute(text("DELETE FROM alembic_version"))
-    for head in heads:
+def record_migrations(
+    db_session, heads: frozenset[str], neozen: str = SCHEMA_REVISION
+) -> None:
+    """What `abilian-analytics db upgrade` leaves in the database, ours and
+    NeoZen's: the tests build the tables from the models, without it."""
+    for table, revisions in (
+        ("alembic_version", heads),
+        (VERSION_TABLE, {neozen}),
+    ):
         db_session.execute(
-            text("INSERT INTO alembic_version VALUES (:head)"), {"head": head}
+            text(
+                f"CREATE TABLE IF NOT EXISTS {table} "
+                "(version_num VARCHAR(32) NOT NULL PRIMARY KEY)"
+            )
         )
+        db_session.execute(text(f"DELETE FROM {table}"))
+        for revision in revisions:
+            db_session.execute(
+                text(f"INSERT INTO {table} VALUES (:revision)"),
+                {"revision": revision},
+            )
     db_session.commit()
 
 
@@ -48,3 +56,15 @@ async def test_migrations_to_apply_are_unhealthy(litestar_app, db_session) -> No
 
     assert response.status_code == 503
     assert response.json() == {"status": "error", "detail": "Migrations to apply"}
+
+
+async def test_neozen_migrations_to_apply_are_unhealthy(
+    litestar_app, db_session
+) -> None:
+    """NeoZen's run first, in the same deploy step: they count too."""
+    record_migrations(db_session, migration_heads(), neozen="an-older-one")
+
+    async with AsyncTestClient(app=litestar_app) as client:
+        response = await client.get("/health")
+
+    assert response.status_code == 503

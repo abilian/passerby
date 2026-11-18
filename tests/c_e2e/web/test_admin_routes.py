@@ -8,7 +8,7 @@ import pytest
 from litestar.testing import AsyncTestClient
 from sqlalchemy import select
 
-from app.accounts.models import User
+from app.accounts.models import User, user_with_email
 from app.filtering.models import (
     BlockedCountry,
     ExcludedReason,
@@ -25,7 +25,7 @@ PASSWORD = re.compile(r'aria-label="Password of [^"]+">([^<]+)<')
 
 def stored(db_session, email: str) -> User:
     db_session.expire_all()
-    return db_session.scalars(select(User).where(User.email == email)).one()
+    return db_session.scalars(user_with_email(email)).one()
 
 
 async def signs_in(client: AsyncTestClient, email: str, password: str) -> bool:
@@ -104,9 +104,17 @@ async def test_deactivate_then_reactivate(
         await client.post(f"/admin/users/{owner.id}/reactivate")
         as_device(client, owner_cookies)
         after = await client.get("/dashboard/")
+        as_device(client, {})
+        signed_in_again = await client.post(
+            "/auth/login",
+            data={"email": "owner@example.com", "password": "owner-password"},
+            follow_redirects=False,
+        )
 
     assert while_deactivated.status_code == 401
-    assert after.status_code == 200
+    # Deactivating ended the account's sessions: it signs in again.
+    assert after.status_code == 401
+    assert signed_in_again.headers["location"] == "/dashboard/"
 
 
 async def test_promote_then_demote(
