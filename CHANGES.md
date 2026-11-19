@@ -3,7 +3,9 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.6.0] - 2026-11-19
+
+**Upgrading**: everyone signs in again once, as sessions move to the database. Passwords set before 2026-09-14 and not used since can't sign in: count them before upgrading (below), and an administrator resets them. `alembic upgrade head` runs the new migrations, as before.
 
 ### Added
 
@@ -25,7 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A report's header is lighter**: the project's other pages (live, visits, excluded traffic, settings) are in the menu only, no longer repeated beside the period; the comparison's button says "vs. previous", "vs. last year" or "No comparison".
 - **The menu lists at most 6 projects**: past that, the starred ones only (the 6 latest starred), and **More projects** opens a panel of the others, with a filter; the overview lists them all. **New project** is on the overview only.
 - **The search box is a quick finder**: projects and the menu's pages show under it as you type, by name or hostname; arrows choose and Enter opens. ⌘K (Ctrl K) reaches it from anywhere, as / did.
-- **Archived projects** are on the overview, under **Archived**, no longer in the menu. The page that listed the projects is gone: its address leads to the overview, as deleting a project does.
+- **Archived projects** are on the overview, under **Archived**, no longer in the menu. The page that listed the projects is gone: `/projects/` leads to the overview, as deleting a project does.
 - **The folded menu opens smoothly**: its entries stay in place and their labels fade in as it widens; they used to drop down, wrap and spill over.
 - **`/health`** checks the database: it fails when the database doesn't answer, and answers `Migrations to apply` (a 503) when the schema is behind the code, so that a deploy whose migrations didn't run fails its health check.
 
