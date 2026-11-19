@@ -56,8 +56,10 @@ async def db_session() -> AsyncIterator[AsyncSession]:
 
 @pytest.fixture
 def litestar_app(monkeypatch: pytest.MonkeyPatch) -> Iterator[Litestar]:
-    """Create Litestar app for testing, on the test database."""
+    """Create Litestar app for testing, on the test database, in debug mode
+    (which accepts the placeholder secret key), whatever the environment."""
     monkeypatch.setenv("DATABASE_URL", test_database_url())
+    monkeypatch.setenv("DEBUG", "true")
     get_settings.cache_clear()
     yield create_app()
     get_settings.cache_clear()
