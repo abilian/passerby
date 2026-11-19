@@ -95,3 +95,74 @@ document.addEventListener("click", function (event) {
   setInterval(refresh, Number(live.dataset.aaRefresh) * 1000);
   document.addEventListener("visibilitychange", refresh);
 })();
+
+// "More projects" in the menu opens the panel of the projects the menu
+// leaves out (`#more-projects`, a popover), beside the menu, its filter
+// focused.
+(function () {
+  const panel = document.getElementById("more-projects");
+  const link = document.querySelector('.ads-nav a[href="#more-projects"]');
+  if (!panel || !link) return;
+  const filter = panel.querySelector("[data-aa-filter]");
+  const rows = [...panel.querySelectorAll("li")];
+  const none = panel.querySelector("[data-aa-filter-none]");
+  const gap = 8;
+  link.setAttribute("aria-haspopup", "true");
+  link.setAttribute("aria-controls", panel.id);
+  link.setAttribute("aria-expanded", "false");
+
+  // A click on the link while the panel is open first closes it, as any
+  // click outside a popover does: the click mustn't open it again.
+  let closedAt = 0;
+  link.addEventListener("click", (event) => {
+    event.preventDefault();
+    if (performance.now() - closedAt < 300) return;
+    // Beside the menu; folded, beside the rail it folds back to: the panel
+    // is drawn above the page, so it doesn't keep the menu open.
+    const sidebar = link.closest(".ads-sidebar");
+    const left = sidebar.getBoundingClientRect().left;
+    const edge = sidebar.closest(".ads-app--folded")
+      ? left + remToPx(getComputedStyle(sidebar).getPropertyValue("--ads-sidebar-folded"))
+      : sidebar.getBoundingClientRect().right;
+    panel.showPopover();
+    const box = panel.getBoundingClientRect();
+    const top = link.getBoundingClientRect().top;
+    panel.style.top = `${Math.max(gap, Math.min(top, innerHeight - box.height - gap))}px`;
+    panel.style.left = `${Math.max(gap, Math.min(edge + gap, innerWidth - box.width - gap))}px`;
+  });
+  panel.addEventListener("toggle", (event) => {
+    const open = event.newState === "open";
+    link.setAttribute("aria-expanded", String(open));
+    if (open) {
+      filter.focus();
+    } else {
+      closedAt = performance.now();
+    }
+  });
+
+  filter.addEventListener("input", () => {
+    const words = filter.value.trim().toLowerCase();
+    let shown = 0;
+    for (const row of rows) {
+      row.hidden = !row.textContent.toLowerCase().includes(words);
+      if (!row.hidden) shown += 1;
+    }
+    none.hidden = shown > 0;
+  });
+  // Escape closes the panel at once (in a search box, it would first
+  // clear the text); Enter opens the first project left.
+  filter.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      panel.hidePopover();
+      link.focus();
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      rows.find((row) => !row.hidden)?.querySelector("a").click();
+    }
+  });
+
+  function remToPx(value) {
+    return parseFloat(value) * parseFloat(getComputedStyle(document.documentElement).fontSize);
+  }
+})();

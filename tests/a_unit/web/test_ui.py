@@ -12,6 +12,7 @@ from app.filtering.models import ExcludedReason
 from app.projects.models import Project
 from app.text import DASH, duration
 from app.web.ui import (
+    MENU_PROJECTS,
     REASONS,
     Asset,
     Sidebar,
@@ -176,11 +177,52 @@ def test_the_menu_by_role() -> None:
 
 
 def test_projects_in_the_menu_show_their_favicon() -> None:
-    lab, docs, new = sidebar().nav("/dashboard/")[1]["items"]
+    lab, docs = sidebar().nav("/dashboard/")[1]["items"]
 
     assert lab["image"].endswith("/icon/abc")
     assert docs["image"] == ""  # its initial, then
-    assert new["href"] == "/projects/create/"
+
+
+def test_a_long_menu_lists_the_starred_projects_only() -> None:
+    def labels(menu: Sidebar) -> list[str]:
+        return [entry["label"] for entry in menu.nav("/dashboard/")[1]["items"]]
+
+    many = [Project(id=uuid4(), name=f"P{i:02}") for i in range(MENU_PROJECTS + 3)]
+    old = Project(id=uuid4(), name="Old")
+    few = Sidebar(projects=many[:MENU_PROJECTS], is_staff=False, archived=[])
+    unstarred = Sidebar(projects=many, is_staff=False, archived=[])
+    # Starred: two of them; then all of them, the last ones latest.
+    two = Sidebar(
+        projects=many, is_staff=False, archived=[], stars=[many[5].id, many[2].id]
+    )
+    every = Sidebar(
+        projects=many, is_staff=False, archived=[old], stars=[p.id for p in many][::-1]
+    )
+
+    assert labels(few) == [p.name for p in many[:MENU_PROJECTS]]
+    assert few.more() == []
+    assert labels(unstarred) == [
+        *(p.name for p in many[:MENU_PROJECTS]),
+        "More projects",
+    ]
+    assert labels(two) == ["P02", "P05", "More projects"]
+    assert labels(every) == [*(p.name for p in many[3:]), "More projects"]
+
+    def more(menu: Sidebar) -> list[str]:
+        return [entry["label"] for entry in menu.more()]
+
+    assert more(unstarred) == ["P06", "P07", "P08"]
+    assert more(two) == [p.name for p in many if p.name not in ("P02", "P05")]
+    assert more(every) == ["P00", "P01", "P02"]  # not the archived one
+
+
+def test_more_projects_includes_those_shared() -> None:
+    mine = [Project(id=uuid4(), name=f"M{i}") for i in range(2)]
+    theirs = [Project(id=uuid4(), name=f"T{i}") for i in range(MENU_PROJECTS + 1)]
+    menu = Sidebar(projects=mine, is_staff=False, archived=[], shared=theirs)
+
+    assert [entry["label"] for entry in menu.more()] == [f"T{MENU_PROJECTS}"]
+    assert menu.nav("/dashboard/")[1]["items"][-1]["label"] == "More projects"
 
 
 def test_a_project_page_belongs_to_its_menu_entry() -> None:

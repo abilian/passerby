@@ -173,11 +173,14 @@ class RequestContextProvider(Provider):
         """What the frame shows: the user's projects, starred ones first,
         then by name whatever its case (the database would put "Zeta" before
         "alpha"), and the bell's count."""
-        stars = set(
+        latest_stars = list(
             await project_repo.session.scalars(
-                select(ProjectStar.project_id).where(ProjectStar.user_id == user.id)
+                select(ProjectStar.project_id)
+                .where(ProjectStar.user_id == user.id)
+                .order_by(ProjectStar.created_at.desc())
             )
         )
+        stars = set(latest_stars)
 
         def by_name(projects: Iterable[Project]) -> list[Project]:
             return sorted(
@@ -198,6 +201,7 @@ class RequestContextProvider(Provider):
             is_superuser=user.is_superuser,
             shared=[p for p in by_name(shared) if p.is_active],
             attention=await bell_count(request, stats, user, active),
+            stars=latest_stars,
         )
 
 

@@ -127,13 +127,15 @@ class DashboardController(Controller):
         end: FromQuery[str] = "",
         sort: FromQuery[str] = DEFAULT_SORT,
         starred: FromQuery[str] = "",
+        archived: FromQuery[str] = "",
     ) -> Template:
         """The user's projects, and those shared with them, and their figures
         over a range, compared with the period before. `sort` names a column
-        ("-" reverses it); `starred` keeps the starred projects only."""
+        ("-" reverses it); `starred` keeps the starred projects only;
+        `archived` shows the archived ones instead, their figures alone."""
         if sort.removeprefix("-") not in SORTS:
             sort = DEFAULT_SORT
-        projects = sidebar.projects + sidebar.shared
+        projects = sidebar.archived if archived else sidebar.projects + sidebar.shared
         stars = set(
             await db.scalars(
                 select(ProjectStar.project_id).where(ProjectStar.user_id == user.id)
@@ -146,8 +148,9 @@ class DashboardController(Controller):
         overview = await stats_service.get_overview(projects, choice.period, tz)
         hidden = await dismissed(db, user, now)
         shown = [p for p in projects if p.id in stars or not starred]
-        # The owner's to fix: a viewer sees the figures only.
-        mine = [p for p in shown if p.owner_id == user.id]
+        # The owner's to fix: a viewer sees the figures only, and an archived
+        # project records nothing, so it has nothing to fix.
+        mine = [] if archived else [p for p in shown if p.owner_id == user.id]
         problems = {
             p.id: project_problems(overview[p.id], now, user.timezone) for p in mine
         }
@@ -175,8 +178,12 @@ class DashboardController(Controller):
             "rows": sort_rows(rows, sort),
             "sort": sort,
             "starred": bool(starred),
+            "archived": bool(archived),
+            "any_archived": bool(sidebar.archived),
             "any_star": bool(stars),
             "totals": totals([overview[p.id] for p in shown]) if shown else None,
-            **range_context(choice, now, start, end, sort=sort, starred=starred),
+            **range_context(
+                choice, now, start, end, sort=sort, starred=starred, archived=archived
+            ),
         }
         return Template("dashboard/index.html", context=context)

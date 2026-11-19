@@ -27,6 +27,7 @@ from app.text import duration, num, when
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
+    from uuid import UUID
 
     from app.projects.models import Project
 
@@ -41,6 +42,30 @@ PROJECT_PAGE = re.compile(
 )
 
 
+# The most projects a menu section lists, so that the menu fits on a screen
+# without scrolling: past it, the starred ones, the latest starred first.
+MENU_PROJECTS = 6
+
+
+# The menu's entry that opens the panel of the projects it leaves out; the
+# panel's id is in the address, for app.js to find.
+MORE_PROJECTS = {"href": "#more-projects", "label": "More projects", "icon": "dots"}
+
+
+def entries(projects: list[Project]) -> list[dict[str, str]]:
+    """Projects as menu entries: a favicon stands for each, or its initial."""
+    return [
+        {
+            "href": f"/projects/{p.id}/",
+            "label": p.name,
+            "image": f"/projects/{p.id}/icon/{p.icon_version}"
+            if p.icon_version
+            else "",
+        }
+        for p in projects
+    ]
+
+
 @dataclass(frozen=True)
 class Sidebar:
     """What every signed-in page's frame shows: in the menu, the user's
@@ -53,26 +78,39 @@ class Sidebar:
     is_superuser: bool = False
     shared: list[Project] = field(default_factory=list)
     attention: int = 0
+    # The starred projects' ids, the latest starred first.
+    stars: list[UUID] = field(default_factory=list)
+
+    def shown(self, projects: list[Project]) -> list[Project]:
+        """The projects a menu section lists: all of them up to
+        `MENU_PROJECTS`; past it, the starred ones only, the latest starred
+        (or the first ones, with none starred)."""
+        if len(projects) <= MENU_PROJECTS:
+            return projects
+        starred = [p for p in projects if p.id in self.stars]
+        if not starred:
+            return projects[:MENU_PROJECTS]
+        latest = sorted(starred, key=lambda p: self.stars.index(p.id))
+        keep = set(latest[:MENU_PROJECTS])
+        return [p for p in projects if p in keep]
+
+    def more(self) -> list[dict[str, str]]:
+        """The projects the menu leaves out, theirs then those shared with
+        them: the "More projects" panel lists them."""
+        hidden: list[Project] = []
+        for projects in (self.projects, self.shared):
+            kept = self.shown(projects)
+            hidden += [p for p in projects if p not in kept]
+        return entries(hidden)
 
     def nav(self, path: str) -> list[dict[str, Any]]:
         """The menu, as the design system's nav macro takes it, on the page
         at `path`: on one of the user's own projects, the project's pages
         first. A project's favicon stands for it; one without shows its
-        initial when folded."""
-
-        def entries(projects: list[Project]) -> list[dict[str, str]]:
-            return [
-                {
-                    "href": f"/projects/{p.id}/",
-                    "label": p.name,
-                    "image": f"/projects/{p.id}/icon/{p.icon_version}"
-                    if p.icon_version
-                    else "",
-                }
-                for p in projects
-            ]
-
-        new = {"href": "/projects/create/", "label": "New project", "icon": "plus"}
+        initial when folded. Past `MENU_PROJECTS`, a section lists some
+        projects only (`shown`), and "More projects" opens a panel of the
+        others (`more`, `#more-projects` in the page); the overview lists
+        them all, and the archived ones."""
         groups: list[dict[str, Any]] = [
             {
                 "section": None,
@@ -89,11 +127,20 @@ class Sidebar:
         own = {str(p.id): p for p in (*self.projects, *self.archived)}
         if match and (project := own.get(match["id"])):
             groups.append({"section": project.name, "items": project_pages(project)})
-        groups.append({"section": "Projects", "items": [*entries(self.projects), new]})
+        more = [MORE_PROJECTS] if self.more() else []
+        groups.append(
+            {
+                "section": "Projects",
+                "items": [*entries(self.shown(self.projects)), *more],
+            }
+        )
         if self.shared:
-            groups.append({"section": "Shared with you", "items": entries(self.shared)})
-        if self.archived:
-            groups.append({"section": "Archived", "items": entries(self.archived)})
+            groups.append(
+                {
+                    "section": "Shared with you",
+                    "items": entries(self.shown(self.shared)),
+                }
+            )
         if self.is_staff:
             admin = [
                 {

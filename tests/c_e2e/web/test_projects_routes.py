@@ -881,18 +881,21 @@ async def test_archive_then_restore(
     async with AsyncTestClient(app=litestar_app, cookies=owner_cookies) as client:
         await client.post(f"/projects/{project.id}/archive/")
         overview = await client.get("/dashboard/")
+        archived = await client.get("/dashboard/?archived=1")
         report = await client.get(f"/projects/{project.id}/")
         await client.post(f"/projects/{project.id}/restore/")
         restored = await client.get("/dashboard/")
 
-    # Archived: out of the overview, in the sidebar's archived group.
+    # Archived: out of the overview, but for its Archived view.
     assert f'href="/projects/{active.id}/?range=7d"' in overview.text
     assert f'href="/projects/{project.id}/?range=7d"' not in overview.text
-    assert 'data-nav-group="Archived"' in overview.text
+    assert "Archived</a>" in overview.text
+    assert f'href="/projects/{project.id}/?range=7d' in archived.text
+    assert f'href="/projects/{active.id}/?range=7d' not in archived.text
     assert "This project is archived" in report.text
     # Restored: back in the overview.
     assert f'href="/projects/{project.id}/?range=7d"' in restored.text
-    assert 'data-nav-group="Archived"' not in restored.text
+    assert "Archived</a>" not in restored.text
 
 
 async def test_archive_then_restore_a_site(

@@ -17,7 +17,25 @@
 {% block brand_mark %}<span class="ads-brand__mark"><img src="{{ static }}/abilian-mark.png" alt=""></span>{% endblock %}
 {% block brand_name %}<span class="aa-brandname">Abilian Analytics</span>{% endblock %}
 
-{% block nav %}{{ ads_nav.menu(sidebar.nav(path), sidebar.current(path)) }}{% endblock %}
+{% block nav %}{{ ads_nav.menu(sidebar.nav(path), sidebar.current(path)) }}
+{#- The projects the menu leaves out, which its "More projects" opens (app.js): in the
+    sidebar, so that a folded one stays open while the panel is in use. -#}
+{% set more = sidebar.more() %}
+{% if more %}
+<div id="more-projects" class="ads-popover__panel aa-more" popover aria-label="More projects">
+  <input class="ads-input" type="search" placeholder="Filter" aria-label="Filter the projects" data-aa-filter>
+  <ul class="aa-more__list">
+    {% for entry in more %}
+    <li><a class="ads-menu__item" href="{{ entry.href }}">
+      {%- if entry.image %}<span class="ads-nav__icon"><img src="{{ entry.image }}" alt=""></span>
+      {%- else %}<span class="ads-nav__icon ads-nav__initial" aria-hidden="true">{{ entry.label[:1] }}</span>{% endif %}
+      <span>{{ entry.label }}</span></a></li>
+    {% endfor %}
+  </ul>
+  <p class="ads-muted aa-more__none" hidden data-aa-filter-none>No project matches.</p>
+</div>
+{% endif %}
+{% endblock %}
 
 {% block topbar_start %}
 <form class="ads-input-icon" method="get" action="/projects/search/" role="search">

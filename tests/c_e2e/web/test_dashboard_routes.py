@@ -7,6 +7,7 @@ from datetime import timedelta
 import pytest
 from litestar.testing import AsyncTestClient
 
+from app.web.ui import MENU_PROJECTS
 from tests.c_e2e.conftest import add_visit, make_project
 
 pytestmark = pytest.mark.anyio
@@ -65,6 +66,27 @@ async def test_the_menu_lists_starred_projects_first(
 
     menu = response.text.split('id="content"')[0]
     assert menu.index(">Beta<") < menu.index(">alpha<")
+
+
+async def test_more_projects_opens_those_the_menu_leaves_out(
+    litestar_app, db_session, owner, owner_cookies
+) -> None:
+    starred = make_project(db_session, owner, "s.example.com", name="Starred")
+    for i in range(MENU_PROJECTS - 1):
+        make_project(db_session, owner, f"p{i}.example.com", name=f"Other {i}")
+
+    async with AsyncTestClient(app=litestar_app, cookies=owner_cookies) as client:
+        few = await client.get("/dashboard/")
+        make_project(db_session, owner, "last.example.com", name="Other last")
+        await client.post(f"/projects/{starred.id}/star")
+        many = await client.get("/dashboard/")
+
+    assert 'id="more-projects"' not in few.text  # all fit: all in the menu
+    menu, panel = many.text.split('id="more-projects"')
+    assert ">Starred<" in menu
+    assert ">Other 0<" not in menu
+    assert 'href="#more-projects"' in menu
+    assert ">Other 0<" in panel.split('id="content"')[0]
 
 
 async def test_a_project_with_several_sites_lists_them(

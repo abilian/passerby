@@ -192,6 +192,56 @@
   border-radius: var(--ads-radius-xs);
 }
 
+/* Folded, ADS draws a section's heading as a 1px line and takes the labels out of
+   the entries' flow, centring the icons: as the menu opens under the pointer, the
+   entries move down and the labels come back while it is still narrow, wrapping and
+   spilling past its edge. Here nothing moves: the heading keeps its height, its text
+   hidden and a line across it; the labels stay in place, unwrapped, clipped by the
+   menu's edge and faded out, and fade in as it widens (ADS request 33). */
+.ads-app--folded .ads-sidebar { overflow-x: hidden; }
+.ads-app--folded .ads-sidebar :is(.ads-nav__link, .ads-nav__section, .ads-brand a) { white-space: nowrap; }
+.ads-app--folded .ads-sidebar :is(.ads-nav__link, .ads-brand a) > :not(.ads-nav__icon):not(.ads-brand__mark),
+.ads-app--folded .ads-sidebar .ads-nav__section { transition: opacity .15s ease-out, color .15s ease-out; }
+.ads-app--folded .ads-sidebar:not(:hover):not(:focus-within) :is(.ads-nav__link, .ads-brand a) { justify-content: flex-start; }
+.ads-app--folded .ads-sidebar:not(:hover):not(:focus-within) .ads-nav__list .ads-nav__link { padding-inline: var(--ads-space-3); }
+.ads-app--folded .ads-sidebar:not(:hover):not(:focus-within) :is(.ads-nav__link, .ads-brand a) > :not(.ads-nav__icon):not(.ads-brand__mark) {
+  position: static;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
+  opacity: 0;
+}
+.ads-app--folded .ads-sidebar:not(:hover):not(:focus-within) .ads-nav__section {
+  height: auto;
+  min-height: var(--ads-tap);
+  margin: 0;
+  padding: var(--ads-space-4) var(--ads-space-3) var(--ads-space-1);
+  text-indent: 0;
+  color: transparent;
+  background: linear-gradient(var(--ads-line-soft), var(--ads-line-soft)) center / calc(100% - 2 * var(--ads-space-3)) var(--ads-border-width) no-repeat;
+}
+.ads-app--folded .ads-sidebar:not(:hover):not(:focus-within) .ads-nav__group:first-child .ads-nav__section { padding-top: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .ads-app--folded .ads-sidebar :is(.ads-nav__link, .ads-brand a) > *,
+  .ads-app--folded .ads-sidebar .ads-nav__section { transition: none; }
+}
+
+/* "More projects": the projects the menu leaves out, in a panel beside the menu, where
+   app.js puts it. A popover, so that the folded menu's clipped edge doesn't cut it. */
+.aa-more[popover] {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  border: 0;
+  width: 18rem;
+  max-height: min(28rem, calc(100vh - 2 * var(--ads-space-4)));
+  padding: var(--ads-space-2);
+}
+.aa-more:popover-open { display: flex; flex-direction: column; gap: var(--ads-space-2); }
+.aa-more__list { list-style: none; margin: 0; padding: 0; overflow-y: auto; }
+.aa-more__none { margin: 0; padding: var(--ads-space-2) var(--ads-space-3); }
+
 /* A project whose site has no favicon: its initial, in lists. */
 .aa-initial {
   display: grid;
@@ -342,7 +392,7 @@
 .aa-buttons { justify-content: flex-end; }
 
 /* A small button's icon at the small line's size: at its own 24px it makes
-   the button taller than one without an icon (ADS request 32). */
+   the button taller than one without an icon (ADS request 33). */
 .ads-btn--sm > .ads-icon { width: var(--ads-line-sm); height: var(--ads-line-sm); }
 
 /* The theme toggle shows where it leads: a moon in light mode, a sun in dark. */
