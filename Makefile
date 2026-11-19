@@ -46,7 +46,7 @@ test-postgres:
 ## in an environment of its own: what works on ours may not work there.
 ## CI does the same through nox (noxfile.py), on each Python it lists
 test-oldest:
-	UV_PROJECT_ENVIRONMENT=.venv-oldest uv run --python 3.12 pytest
+	UV_PROJECT_ENVIRONMENT=.venv-oldest uv run --python 3.12.4 pytest
 
 test-cov:
 	uv run --active pytest --cov=$(PKG) --cov-report=html --cov-report=term tests

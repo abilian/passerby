@@ -4,17 +4,28 @@ from __future__ import annotations
 
 import nox
 
-PYTHONS = ["3.12", "3.13", "3.14"]
+# Each Python the tests run on, as uv asks for it: uv finds it, or downloads
+# it, whatever the machine has. NeoZen needs 3.12.4 or later, which a system's
+# 3.12 may not be (Ubuntu 24.04 has 3.12.3).
+PYTHONS = {"3.12": ">=3.12.4,<3.13", "3.13": "3.13", "3.14": "3.14"}
 
 
-@nox.session(python=PYTHONS)
-def tests(session: nox.Session):
-    """Run the test suite."""
-    session.env["UV_PYTHON"] = session.python
-    session.run("make", "test", external=True)
+@nox.session(venv_backend="none")
+@nox.parametrize("version", list(PYTHONS))
+def tests(session: nox.Session, version: str) -> None:
+    """Run the test suite, in an environment of its own for each Python."""
+    session.run(
+        "uv",
+        "run",
+        "--python",
+        PYTHONS[version],
+        "pytest",
+        external=True,
+        env={"UV_PROJECT_ENVIRONMENT": f".nox/tests-{version}"},
+    )
 
 
 @nox.session
-def check(session: nox.Session):
+def check(session: nox.Session) -> None:
     """Run all checks (lint, typecheck, tests)."""
     session.run("make", "check", external=True)
