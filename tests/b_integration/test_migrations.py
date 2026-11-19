@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 from alembic import command
 
 from app.config import get_settings
-from app.db import alembic_config, upgrade_schemas
+from app.db import alembic_config
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -25,7 +25,7 @@ def test_migrations_match_the_models(
     get_settings.cache_clear()
     config = alembic_config()
     try:
-        upgrade_schemas(get_settings().database_url)  # NeoZen's first: ours need them
+        command.upgrade(config, "head")  # NeoZen's first: ours need them
         command.check(config)
         command.downgrade(config, "base")
     finally:

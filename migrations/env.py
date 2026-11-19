@@ -8,7 +8,10 @@ from typing import TYPE_CHECKING, Any
 from advanced_alchemy.base import UUIDAuditBase
 from advanced_alchemy.types import GUID
 from alembic import context
-from neozen.storage.sqlalchemy.schema import exclude_neozen_tables
+from neozen.storage.sqlalchemy.schema import (
+    exclude_neozen_tables,
+    run_neozen_migrations,
+)
 from sqlalchemy import pool
 from sqlalchemy.ext.asyncio import create_async_engine
 
@@ -38,8 +41,8 @@ def include_name(
     name: str | None, type_: str, parent_names: Mapping[str, str | None]
 ) -> bool:
     """Leave Myxo's tables (myxo_*) to `myxo migrate`, and NeoZen's to its
-    own migrations (`abilian-analytics db upgrade` runs them first):
-    autogenerate would otherwise drop them."""
+    own migrations (`run_sync` runs them first): autogenerate would
+    otherwise drop them."""
     if type_ == "table" and name is not None and name.startswith("myxo_"):
         return False
     return exclude_neozen_tables(name, type_, parent_names)
@@ -63,8 +66,12 @@ def run_offline() -> None:
 
 
 def run_sync(connection: Connection) -> None:
+    """NeoZen's migrations, then ours, whose tables point at NeoZen's: one
+    transaction where the database allows it. Offline (`--sql`), NeoZen's
+    can't run: they need a connection."""
     configure(connection=connection)
     with context.begin_transaction():
+        run_neozen_migrations(connection)
         context.run_migrations()
 
 

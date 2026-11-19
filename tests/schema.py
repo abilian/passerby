@@ -1,5 +1,5 @@
 """The tests' tables, made from the models at once: a deployed database is
-migrated instead (`abilian-analytics db upgrade`)."""
+migrated instead (`alembic upgrade head`)."""
 
 from __future__ import annotations
 

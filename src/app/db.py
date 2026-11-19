@@ -99,7 +99,7 @@ def migration_heads() -> frozenset[str]:
 
 def schema_is_current(connection: Connection) -> bool:
     """True when the database has every migration applied (and no other):
-    ours, and NeoZen's, which `upgrade_schemas` runs first."""
+    ours, and NeoZen's, which our Alembic environment runs first."""
     from alembic.runtime.migration import MigrationContext  # noqa: PLC0415 - above
     from neozen.storage.sqlalchemy.schema import (  # noqa: PLC0415 - above
         SCHEMA_REVISION,
@@ -110,13 +110,3 @@ def schema_is_current(connection: Connection) -> bool:
     return (
         applied == migration_heads() and current_revision(connection) == SCHEMA_REVISION
     )
-
-
-def upgrade_schemas(url: str) -> None:
-    """Run every migration: NeoZen's, then ours, whose tables point at
-    NeoZen's (the deploy's first step, `abilian-analytics db upgrade`)."""
-    from alembic import command  # noqa: PLC0415 - above
-    from neozen.storage.sqlalchemy.schema import upgrade_schema  # noqa: PLC0415
-
-    upgrade_schema(url)
-    command.upgrade(alembic_config(), "head")

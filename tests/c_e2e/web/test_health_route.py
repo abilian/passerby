@@ -16,7 +16,7 @@ pytestmark = pytest.mark.anyio
 def record_migrations(
     db_session, heads: frozenset[str], neozen: str = SCHEMA_REVISION
 ) -> None:
-    """What `abilian-analytics db upgrade` leaves in the database, ours and
+    """What `alembic upgrade head` leaves in the database, ours and
     NeoZen's: the tests build the tables from the models, without it."""
     for table, revisions in (
         ("alembic_version", heads),

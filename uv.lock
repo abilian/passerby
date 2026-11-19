@@ -70,7 +70,7 @@ requires-dist = [
     { name = "geoip2", specifier = ">=5.2.0,<6.0.0" },
     { name = "litestar", extras = ["standard"], specifier = ">=2.21.0" },
     { name = "myxo", extras = ["postgresql"], specifier = ">=0.2.2,<0.3" },
-    { name = "neozen", specifier = ">=0.10.0" },
+    { name = "neozen", specifier = ">=0.10.1" },
     { name = "pagebar", extras = ["sqlalchemy"], specifier = ">=0.2.0" },
     { name = "pillow", specifier = ">=11" },
     { name = "psycopg2", specifier = ">=2.9.9,<3.0.0" },
@@ -2239,7 +2239,7 @@ postgresql = [
 
 [[package]]
 name = "neozen"
-version = "0.10.0"
+version = "0.10.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "advanced-alchemy" },
@@ -2254,9 +2254,9 @@ dependencies = [
     { name = "sqlalchemy" },
     { name = "uvicorn" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/76/7e/7633c626dcbc8534f9267dac97385c61c97ab7ec880ca2502c3e0f247f6d/neozen-0.10.0.tar.gz", hash = "sha256:ace92b82695e46abc3704cef1cd4aa57d66cd1fae54085039819110862c0fe94", size = 467656, upload-time = "2026-11-19T11:03:27.002Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/ce/76/3120767f00909d9c9eabe4e6b5c284c64a0ba361195d6e08e57bc0cd0d92/neozen-0.10.1.tar.gz", hash = "sha256:e5bd5745eda906a5f711ddd76e17df38964acb827a81308e737fd97ef030ceaa", size = 468343, upload-time = "2026-11-19T16:32:24.846Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/f0/92/54a6cffc71b11f5300f60915e3412d255f9ff6611aebe9bfcf8dc5536b00/neozen-0.10.0-py3-none-any.whl", hash = "sha256:943599314d7a0ce0f8c2a2e39ededd0d7ede6ccdb0618c0893fe5c39bde85186", size = 597204, upload-time = "2026-11-19T11:03:25.287Z" },
+    { url = "https://files.pythonhosted.org/packages/e5/32/647248d0ecfb077921150d7eefd56669bf861749457f2961342b30ef5b91/neozen-0.10.1-py3-none-any.whl", hash = "sha256:70f302e7d286c67100e0327acf408818d4e2ef5914f309d67081e213d21cc58c", size = 597987, upload-time = "2026-11-19T16:32:23.341Z" },
 ]
 
 [[package]]

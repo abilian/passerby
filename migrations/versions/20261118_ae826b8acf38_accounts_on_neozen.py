@@ -1,5 +1,5 @@
 """accounts on neozen: each user's email, password hash and active flag
-move to NeoZen's subjects, which `abilian-analytics db upgrade` creates
+move to NeoZen's subjects, which our Alembic environment migrates
 first; sessions move there too, so the old cookies sign nobody in
 
 Revision ID: ae826b8acf38

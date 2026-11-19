@@ -27,7 +27,7 @@ def db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Session]:
     monkeypatch.setenv("DATABASE_URL", f"sqlite+aiosqlite:///{path}")
     monkeypatch.setenv("DEBUG", "true")
     get_settings.cache_clear()
-    assert cli.main(["db", "upgrade"]) == 0  # NeoZen's migrations, then ours
+    command.upgrade(alembic_config(), "head")  # NeoZen's migrations, then ours
     engine = create_engine(f"sqlite:///{path}")
     with Session(engine) as session:
         yield session
