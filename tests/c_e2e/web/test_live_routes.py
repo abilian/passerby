@@ -30,7 +30,7 @@ async def test_the_last_30_minutes(
         as_device(client, client_cookies)
         viewers = await client.get(live)
 
-    assert f'href="{live}">' in report.text
+    assert f'href="{live}"' in report.text  # from the menu
     assert 'data-aa-refresh="15"' in owners.text
     assert ">/now<" in owners.text
     assert "/old" not in owners.text

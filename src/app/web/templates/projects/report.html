@@ -1,10 +1,11 @@
 {#- A project's report: figures, the chart against the previous period, breakdowns. -#}
 {% extends "base.html" %}
-{% set active = filters.active() %}
 {% block page_title %}{{ project.name }}{% endblock %}
 {% block pretitle %}<a href="/dashboard/">Projects</a> › {{ project.host_patterns | map(attribute="pattern") | join(", ") }}{% endblock %}
 {% block heading %}{{ project.name }}{% endblock %}
 {% block actions %}
+{#- The owner reaches the project's other pages from the menu; a viewer, the live page from here. -#}
+{% if read_only %}<a class="ads-btn ads-btn--ghost" href="/projects/{{ project.id }}/live/">{{ icon("heartbeat") }} Live</a>{% endif %}
 <form method="post" action="/projects/{{ project.id }}/star">
   <input type="hidden" name="next" value="/projects/{{ project.id }}/{{ url_with() }}">
   <button class="ads-btn ads-btn--ghost aa-star" aria-pressed="{{ 'true' if starred else 'false' }}">{{ icon("star") }} {{ "Starred" if starred else "Star" }}</button>
@@ -12,14 +13,7 @@
 {% endblock %}
 
 {% block body %}
-{% call m.period_bar() %}
-<a class="ads-btn ads-btn--ghost" href="/projects/{{ project.id }}/live/">{{ icon("heartbeat") }} Live</a>
-{% if not read_only %}
-{% if not project.consent_exempt %}<a class="ads-btn ads-btn--ghost" href="/projects/{{ project.id }}/visits/">{{ icon("list-check") }} Visits</a>{% endif %}
-<a class="ads-btn ads-btn--ghost" href="/projects/{{ project.id }}/filtering/{{ url_with(**dict.fromkeys(active)) }}">{{ icon("filter") }} Excluded traffic</a>
-<a class="ads-btn ads-btn--ghost" href="/projects/{{ project.id }}/settings/">{{ icon("settings") }} Settings</a>
-{% endif %}
-{% endcall %}
+{{ m.period_bar() }}
 {# What needs the owner's look, over the last 7 days (reporting.attention), whatever the range. #}
 {% for problem in alerts %}
 <div class="ads-alert {{ tones[problem.tone] }}" role="status"><div class="ads-alert__desc">

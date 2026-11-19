@@ -80,7 +80,7 @@
    say (pages.compare_context). #}
 {% macro compare_picker() %}
 <details class="ads-dropdown">
-  <summary class="ads-btn">{{ icon("history") }} {{ "No comparison" if compare == "none" else "Compared with " ~ compared_with }}</summary>
+  <summary class="ads-btn" aria-label="Compared with {{ compared_with }}">{{ icon("history") }} {{ {"previous": "vs. previous", "year": "vs. last year", "none": "No comparison"}[compare] }}</summary>
   <div class="ads-menu">
     {% for key, label in [("previous", "The period before"), ("year", "A year earlier, same weekdays"), ("none", "No comparison")] %}
     <a class="ads-menu__item" href="{{ url_with(compare=key) }}"{{ ' aria-current="true"' | safe if compare == key }}>{{ label }}</a>
@@ -90,12 +90,9 @@
 {% endmacro %}
 
 {#- The row under a page's title, where the period is chosen: the same place
-    whatever the title's length. What the caller gives goes at its end. -#}
+    whatever the title's length. -#}
 {% macro period_bar() %}
-<div class="ads-spread">
-  <div class="ads-cluster ads-gap-sm">{{ range_picker() }}</div>
-  {% if caller %}<div class="ads-cluster ads-gap-sm">{{ caller() }}</div>{% endif %}
-</div>
+<div class="ads-cluster ads-gap-sm">{{ range_picker() }}</div>
 {% endmacro %}
 
 {#- A project's icon: its site's favicon (or an uploaded image), served by us; its

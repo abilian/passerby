@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`alembic upgrade head` migrates NeoZen's tables too**, before the app's, so deploying runs the same command as before.
 - **Passwords set before 2026-09-14 and never used since** (an older hashing scheme) no longer sign in: an administrator resets them. Count them before upgrading: `SELECT count(*) FROM "user" WHERE password_hash NOT LIKE '$argon2%';`
 - **A deactivated account** is told "Invalid email or password", as a wrong password is, so the page doesn't tell that the account exists.
+- **A report's header is lighter**: the project's other pages (live, visits, excluded traffic, settings) are in the menu only, no longer repeated beside the period; the comparison's button says "vs. previous", "vs. last year" or "No comparison".
 - **`/health`** checks the database: it fails when the database doesn't answer, and answers `Migrations to apply` (a 503) when the schema is behind the code, so that a deploy whose migrations didn't run fails its health check.
 
 ## [0.5.1] - 2026-11-17
