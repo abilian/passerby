@@ -143,6 +143,3 @@ stylesheet = [
     "src/app/web/static/ads/ads.css",
     "src/app/web/static/theme.css",
 ]
-
-[tool.uv.sources]
-neozen = { path = "/Users/fermigier/projects/neozen", editable = true }
