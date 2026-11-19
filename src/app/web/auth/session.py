@@ -33,21 +33,26 @@ class SessionManager:
             ip_address=str(ip) if (ip := get_client_ip(request)) else None,
             user_agent=request.headers.get("user-agent"),
         )
-        response.set_cookie(
-            key=self.cookie_name,
-            value=token,
-            max_age=self._max_age,
-            path="/",
-            httponly=True,
-            samesite="lax",
-            secure=self._secure_cookie,  # plain HTTP in development
-        )
+        self._cookie(response, token, self._max_age)
 
     async def sign_out(self, request: Request, response: Response) -> None:
         """End the request's session, and drop its cookie."""
         if token := request.cookies.get(self.cookie_name):
             await self._sessions.end(token)
-        response.delete_cookie(key=self.cookie_name, path="/")
+        self._cookie(response, "", 0)
+
+    def _cookie(self, response: Response, value: str, max_age: int) -> None:
+        """Set the cookie, or with no value and no age, delete it: with the
+        same attributes either way, so that the deletion replaces it."""
+        response.set_cookie(
+            key=self.cookie_name,
+            value=value,
+            max_age=max_age,
+            path="/",
+            httponly=True,
+            samesite="lax",
+            secure=self._secure_cookie,  # plain HTTP in development
+        )
 
     async def user_of(self, connection: ASGIConnection) -> User | None:
         """The account the request's cookie signs in, or None."""

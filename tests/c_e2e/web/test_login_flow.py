@@ -182,9 +182,14 @@ class TestLoginFlow:
             assert logout_response.status_code == 302
             assert logout_response.headers.get("location") == "/"
 
-            # Cookie should be cleared (max-age=0 or expires in past)
-            logout_cookie = logout_response.headers.get("set-cookie", "")
+            # Cleared with the attributes it was set with, so that it replaces it.
+            logout_cookie = logout_response.headers.get("set-cookie", "").lower()
+            set_cookie = login_response.headers.get("set-cookie", "").lower()
             assert "aa_session=" in logout_cookie
+            assert "max-age=0" in logout_cookie
+            for attribute in ("path=/", "httponly", "samesite=lax"):
+                assert attribute in set_cookie
+                assert attribute in logout_cookie
 
     async def test_protected_route_after_logout(self, litestar_app, test_user) -> None:
         """Verify protected routes are inaccessible after logout."""
