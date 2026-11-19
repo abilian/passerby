@@ -200,7 +200,7 @@ def test_a_long_menu_lists_the_starred_projects_only() -> None:
     )
 
     assert labels(few) == [p.name for p in many[:MENU_PROJECTS]]
-    assert few.more() == []
+    assert few.more == []
     assert labels(unstarred) == [
         *(p.name for p in many[:MENU_PROJECTS]),
         "More projects",
@@ -209,7 +209,7 @@ def test_a_long_menu_lists_the_starred_projects_only() -> None:
     assert labels(every) == [*(p.name for p in many[3:]), "More projects"]
 
     def more(menu: Sidebar) -> list[str]:
-        return [entry["label"] for entry in menu.more()]
+        return [entry["label"] for entry in menu.more]
 
     assert more(unstarred) == ["P06", "P07", "P08"]
     assert more(two) == [p.name for p in many if p.name not in ("P02", "P05")]
@@ -221,7 +221,7 @@ def test_more_projects_includes_those_shared() -> None:
     theirs = [Project(id=uuid4(), name=f"T{i}") for i in range(MENU_PROJECTS + 1)]
     menu = Sidebar(projects=mine, is_staff=False, archived=[], shared=theirs)
 
-    assert [entry["label"] for entry in menu.more()] == [f"T{MENU_PROJECTS}"]
+    assert [entry["label"] for entry in menu.more] == [f"T{MENU_PROJECTS}"]
     assert menu.nav("/dashboard/")[1]["items"][-1]["label"] == "More projects"
 
 

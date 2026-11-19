@@ -418,7 +418,7 @@ def details_csv(project: Project, table: str, page: dict[str, Any]) -> Stream:
     engagement = page["engagement"]
     header = [meta.column, meta.counts]
     if engagement:
-        header += ENGAGEMENT_COLUMNS
+        header += [column for _, column in ENGAGEMENT_CSV]
     else:
         header.append("Share (%)")
         if compare != "none":
@@ -429,7 +429,7 @@ def details_csv(project: Project, table: str, page: dict[str, Any]) -> Stream:
         if engagement:
             measured = engagement[row["value"]]
             return values + [
-                _rounded(getattr(measured, name)) for name in ENGAGEMENT_FIELDS
+                _rounded(getattr(measured, name)) for name, _ in ENGAGEMENT_CSV
             ]
         values.append(round(row["count"] * 100 / total, 1) if total else "")
         if compare != "none":
@@ -461,16 +461,16 @@ def flow_csv(project: Project, page: dict[str, Any]) -> Stream:
     return csv_download(lines, f"flow-{slugify(project.name)}.csv")
 
 
-# The engagement table's figures, as its CSV names them (stats.Engagement).
-ENGAGEMENT_FIELDS = ("time", "scroll", "lcp_ms", "inp_ms", "cls", "load_time")
-ENGAGEMENT_COLUMNS = [
-    "Median time (s)",
-    "Median scroll (%)",
-    "LCP, 75th percentile (ms)",
-    "INP, 75th percentile (ms)",
-    "CLS, 75th percentile",
-    "Load time, 75th percentile (ms)",
-]
+# The engagement table's figures (stats.Engagement), and the CSV's column
+# for each.
+ENGAGEMENT_CSV = (
+    ("time", "Median time (s)"),
+    ("scroll", "Median scroll (%)"),
+    ("lcp_ms", "LCP, 75th percentile (ms)"),
+    ("inp_ms", "INP, 75th percentile (ms)"),
+    ("cls", "CLS, 75th percentile"),
+    ("load_time", "Load time, 75th percentile (ms)"),
+)
 
 
 def _rounded(value: float | None) -> float | int | str:

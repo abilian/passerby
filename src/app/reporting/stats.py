@@ -1351,7 +1351,7 @@ class AsyncStatsService:
         self, project: Project, period: Period, filters: Filters
     ) -> dict[str, Counter[str]]:
         """For each of CAMPAIGN_TABLES, the visits by what their first
-        page's UTM parameters name. None in a consent-exempt project, which
+        page's UTM parameters name. Empty in a consent-exempt project, which
         keeps no campaign parameters."""
         counts: dict[str, Counter[str]] = {
             table: Counter() for table in CAMPAIGN_TABLES

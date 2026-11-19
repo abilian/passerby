@@ -102,11 +102,11 @@ document.addEventListener("click", function (event) {
 })();
 
 // "More projects" in the menu opens the panel of the projects the menu
-// leaves out (`#more-projects`, a popover), beside the menu, its filter
-// focused.
+// leaves out (`data-aa-more`, a popover; the link names its id), beside
+// the menu, its filter focused.
 (function () {
-  const panel = document.getElementById("more-projects");
-  const link = document.querySelector('.ads-nav a[href="#more-projects"]');
+  const panel = document.querySelector("[data-aa-more]");
+  const link = panel && document.querySelector(`.ads-nav a[href="#${panel.id}"]`);
   if (!panel || !link) return;
   const filter = panel.querySelector("[data-aa-filter]");
   const rows = [...panel.querySelectorAll("li")];
@@ -127,7 +127,7 @@ document.addEventListener("click", function (event) {
     const sidebar = link.closest(".ads-sidebar");
     const left = sidebar.getBoundingClientRect().left;
     const edge = sidebar.closest(".ads-app--folded")
-      ? left + remToPx(getComputedStyle(sidebar).getPropertyValue("--ads-sidebar-folded"))
+      ? left + foldedWidth(sidebar)
       : sidebar.getBoundingClientRect().right;
     panel.showPopover();
     const box = panel.getBoundingClientRect();
@@ -167,8 +167,14 @@ document.addEventListener("click", function (event) {
     }
   });
 
-  function remToPx(value) {
-    return parseFloat(value) * parseFloat(getComputedStyle(document.documentElement).fontSize);
+  // The rail's width, in whatever unit the theme gives it: measured.
+  function foldedWidth(sidebar) {
+    const probe = document.createElement("div");
+    probe.style.cssText = "position: absolute; visibility: hidden; width: var(--ads-sidebar-folded)";
+    sidebar.append(probe);
+    const width = probe.getBoundingClientRect().width;
+    probe.remove();
+    return width;
   }
 })();
 

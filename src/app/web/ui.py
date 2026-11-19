@@ -12,10 +12,10 @@ import math
 import re
 from dataclasses import dataclass, field
 from datetime import datetime
-from functools import cache
+from functools import cache, cached_property
 from hashlib import sha256
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, ClassVar
 
 import pycountry
 from markupsafe import Markup
@@ -47,9 +47,10 @@ PROJECT_PAGE = re.compile(
 MENU_PROJECTS = 6
 
 
-# The menu's entry that opens the panel of the projects it leaves out; the
-# panel's id is in the address, for app.js to find.
-MORE_PROJECTS = {"href": "#more-projects", "label": "More projects", "icon": "dots"}
+# The panel of the projects the menu leaves out (its id in the page), and
+# the menu's entry that opens it: app.js finds the one from the other.
+MORE_PANEL = "more-projects"
+MORE_PROJECTS = {"href": f"#{MORE_PANEL}", "label": "More projects", "icon": "dots"}
 
 
 def entries(projects: list[Project]) -> list[dict[str, str]]:
@@ -80,6 +81,7 @@ class Sidebar:
     attention: int = 0
     # The starred projects' ids, the latest starred first.
     stars: list[UUID] = field(default_factory=list)
+    more_panel: ClassVar[str] = MORE_PANEL
 
     def shown(self, projects: list[Project]) -> list[Project]:
         """The projects a menu section lists: all of them up to
@@ -94,6 +96,7 @@ class Sidebar:
         keep = set(latest[:MENU_PROJECTS])
         return [p for p in projects if p in keep]
 
+    @cached_property
     def more(self) -> list[dict[str, str]]:
         """The projects the menu leaves out, theirs then those shared with
         them: the "More projects" panel lists them."""
@@ -109,7 +112,7 @@ class Sidebar:
         first. A project's favicon stands for it; one without shows its
         initial when folded. Past `MENU_PROJECTS`, a section lists some
         projects only (`shown`), and "More projects" opens a panel of the
-        others (`more`, `#more-projects` in the page); the overview lists
+        others (`more`, in the page's MORE_PANEL); the overview lists
         them all, and the archived ones."""
         groups: list[dict[str, Any]] = [
             {
@@ -127,7 +130,7 @@ class Sidebar:
         own = {str(p.id): p for p in (*self.projects, *self.archived)}
         if match and (project := own.get(match["id"])):
             groups.append({"section": project.name, "items": project_pages(project)})
-        more = [MORE_PROJECTS] if self.more() else []
+        more = [MORE_PROJECTS] if self.more else []
         groups.append(
             {
                 "section": "Projects",

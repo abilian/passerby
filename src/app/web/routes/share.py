@@ -3,6 +3,7 @@ its share links. No account, no session: the link is the key."""
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -39,18 +40,31 @@ from app.web.pages import (
 PRIVATE_PAGE = {"X-Robots-Tag": "noindex"}
 
 
-async def shared(db: AsyncSession, token: str) -> tuple[Project, ShareLink]:
-    """The project a share link opens, and the link. A revoked or mistyped
-    link is a plain "not found"."""
+@dataclass(frozen=True)
+class Shared:
+    """What a share link opens: the project, the link, and the owner's
+    timezone, which the shared pages' days are in."""
+
+    project: Project
+    link: ShareLink
+    tz: ZoneInfo
+
+
+async def shared(db: AsyncSession, token: str) -> Shared:
+    """What a share link opens. A revoked or mistyped link is a plain "not
+    found"."""
     found = (
         await db.execute(
-            select(Project, ShareLink).join(ShareLink).where(ShareLink.token == token)
+            select(Project, ShareLink, User.timezone)
+            .join(ShareLink)
+            .join(User, User.id == Project.owner_id)
+            .where(ShareLink.token == token)
         )
     ).one_or_none()
     if found is None:
         raise NotFoundException(detail="No such link")
-    project, link = found
-    return project, link
+    project, link, timezone = found
+    return Shared(project, link, ZoneInfo(timezone))
 
 
 def page_headers(link: ShareLink) -> dict[str, str]:
@@ -94,12 +108,12 @@ class ShareController(Controller):
     ) -> Template | Redirect:
         """The report a share link opens, in its owner's timezone. A revoked
         or mistyped link is a plain "not found"."""
-        project, link = await shared(db, token)
-        owner = await db.get_one(User, project.owner_id)
+        opened = await shared(db, token)
+        project = opened.project
         page = await report_page(
             request,
             project,
-            ZoneInfo(owner.timezone),
+            opened.tz,
             stats_service,
             report_query,
         )
@@ -108,7 +122,7 @@ class ShareController(Controller):
         return Template(
             "share/report.html",
             context={"read_only": True, **framed(request, page)},
-            headers=page_headers(link),
+            headers=page_headers(opened.link),
         )
 
     @get("/{token:str}/details/{table:str}/", dependencies=DETAILS_QUERY)
@@ -123,12 +137,12 @@ class ShareController(Controller):
         details_query: NamedDependency[DetailsQuery],
     ) -> Template:
         """One of the shared report's tables in full."""
-        project, link = await shared(db, token)
-        owner = await db.get_one(User, project.owner_id)
+        opened = await shared(db, token)
+        project = opened.project
         page = await details_page(
             request,
             project,
-            ZoneInfo(owner.timezone),
+            opened.tz,
             stats_service,
             table,
             details_query,
@@ -136,7 +150,7 @@ class ShareController(Controller):
         return Template(
             "share/details.html",
             context=framed(request, page),
-            headers=page_headers(link),
+            headers=page_headers(opened.link),
         )
 
     @get("/{token:str}/flow/", dependencies=DETAILS_QUERY)
@@ -150,15 +164,15 @@ class ShareController(Controller):
         details_query: NamedDependency[DetailsQuery],
     ) -> Template:
         """Where a page of the shared report was reached from, and left for."""
-        project, link = await shared(db, token)
-        owner = await db.get_one(User, project.owner_id)
+        opened = await shared(db, token)
+        project = opened.project
         page = await flow_page(
-            request, project, ZoneInfo(owner.timezone), stats_service, details_query
+            request, project, opened.tz, stats_service, details_query
         )
         return Template(
             "share/flow.html",
             context=framed(request, page),
-            headers=page_headers(link),
+            headers=page_headers(opened.link),
         )
 
     @get("/{token:str}/details/{table:str}/csv", dependencies=DETAILS_QUERY)
@@ -173,12 +187,12 @@ class ShareController(Controller):
         details_query: NamedDependency[DetailsQuery],
     ) -> Stream:
         """One of the shared report's tables in full, as CSV."""
-        project, _ = await shared(db, token)
-        owner = await db.get_one(User, project.owner_id)
+        opened = await shared(db, token)
+        project = opened.project
         page = await details_page(
             request,
             project,
-            ZoneInfo(owner.timezone),
+            opened.tz,
             stats_service,
             table,
             details_query,
@@ -199,10 +213,10 @@ class ShareController(Controller):
         details_query: NamedDependency[DetailsQuery],
     ) -> Stream:
         """A page of the shared report's flow, as CSV."""
-        project, _ = await shared(db, token)
-        owner = await db.get_one(User, project.owner_id)
+        opened = await shared(db, token)
+        project = opened.project
         page = await flow_page(
-            request, project, ZoneInfo(owner.timezone), stats_service, details_query
+            request, project, opened.tz, stats_service, details_query
         )
         csv = flow_csv(project, page)
         csv.headers.update(PRIVATE_PAGE)

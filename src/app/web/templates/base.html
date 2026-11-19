@@ -20,9 +20,9 @@
 {% block nav %}{{ ads_nav.menu(sidebar.nav(path), sidebar.current(path)) }}
 {#- The projects the menu leaves out, which its "More projects" opens (app.js): in the
     sidebar, so that a folded one stays open while the panel is in use. -#}
-{% set more = sidebar.more() %}
+{% set more = sidebar.more %}
 {% if more %}
-<div id="more-projects" class="ads-popover__panel aa-more" popover aria-label="More projects">
+<div id="{{ sidebar.more_panel }}" class="ads-popover__panel aa-more" popover aria-label="More projects" data-aa-more>
   <input class="ads-input" type="search" placeholder="Filter" aria-label="Filter the projects" data-aa-filter>
   <ul class="aa-more__list">
     {% for entry in more %}
