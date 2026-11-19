@@ -18,9 +18,22 @@ def slugify(name: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "project"
 
 
+# What makes a spreadsheet read a cell as a formula. Paths, referrers and
+# campaign terms come from whoever sends hits: such a text is written with a
+# quote first, so that it opens as the text it is.
+FORMULA_STARTS = ("=", "+", "-", "@", "\t", "\r")
+
+
 def csv_line(values: Sequence[Any]) -> str:
+    """One CSV line; texts that a spreadsheet would run as formulas are
+    defused (FORMULA_STARTS)."""
     out = io.StringIO()
-    csv.writer(out).writerow(values)
+    csv.writer(out).writerow(
+        f"'{value}"
+        if isinstance(value, str) and value.startswith(FORMULA_STARTS)
+        else value
+        for value in values
+    )
     return out.getvalue()
 
 

@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **The API's stats** failed for a project with goals or funnels.
+- **CSV files** open safely in a spreadsheet: a text that starts as a formula would (`=`, `+`, `-`, `@`) is written after a quote. Paths, referrers and campaign terms come from whoever sends hits.
 
 ### Changed
 
