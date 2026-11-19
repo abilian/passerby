@@ -283,9 +283,19 @@ async def test_delete_removes_the_data(
         )
 
     assert response.status_code in {301, 302, 303}
+    assert response.headers["location"] == "/dashboard/"
     db_session.expire_all()
     for model in (Project, HostPattern, Site, Visit, Event):
         assert db_session.scalar(select(model)) is None, model
+
+
+async def test_the_old_list_of_projects_leads_to_the_overview(
+    litestar_app, owner_cookies
+) -> None:
+    async with AsyncTestClient(app=litestar_app, cookies=owner_cookies) as client:
+        response = await client.get("/projects/", follow_redirects=False)
+
+    assert response.headers["location"] == "/dashboard/"
 
 
 async def test_someone_elses_project_is_not_found(

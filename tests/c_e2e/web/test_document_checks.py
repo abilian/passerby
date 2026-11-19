@@ -26,7 +26,6 @@ async def test_every_page_passes_the_document_checks(
         "/admin/health/",
         "/admin/rules/",
         "/admin/users/",
-        "/projects/",
         "/projects/unclaimed/",
         "/projects/create/",
         "/projects/search/?q=nowhere",

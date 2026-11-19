@@ -366,14 +366,10 @@ class ProjectsController(Controller):
     include_in_schema = False  # pages, not the API: /docs is the API's
 
     @get("/")
-    @inject
-    async def list_projects(
-        self, sidebar: FromDishka[Sidebar], user: FromDishka[User]
-    ) -> Template:
-        """The user's projects and the hostnames they claim."""
-        projects = [*sidebar.projects, *sidebar.archived]
-        context = {"user": user, "sidebar": sidebar, "projects": projects}
-        return Template("projects/list.html", context=context)
+    async def list_projects(self) -> Redirect:
+        """The overview lists the projects, the archived ones under
+        Archived: this address, once a page of its own, leads there."""
+        return Redirect(path="/dashboard/")
 
     @get("/finder.json")
     @inject
@@ -762,4 +758,4 @@ class ProjectsController(Controller):
         self, project: FromDishka[Project], db: FromDishka[AsyncSession]
     ) -> Redirect:
         await delete_project(db, project)
-        return Redirect(path="/projects/")
+        return Redirect(path="/dashboard/")
