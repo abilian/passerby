@@ -89,7 +89,7 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "abilian-devtools", specifier = ">=0.5.13,<1.0.0" },
+    { name = "abilian-devtools", specifier = ">=0.10.0,<1.0.0" },
     { name = "abilian-ds", specifier = "==0.3.0" },
     { name = "devtools", specifier = ">=0.12.2,<1.0.0" },
     { name = "faker", specifier = ">=40,<41" },
@@ -110,7 +110,7 @@ dev = [
 
 [[package]]
 name = "abilian-devtools"
-version = "0.9.4"
+version = "0.10.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "cleez" },
@@ -125,15 +125,16 @@ dependencies = [
     { name = "pytest-cov" },
     { name = "pytest-random-order" },
     { name = "pytest-xdist" },
+    { name = "pyyaml" },
     { name = "reuse" },
     { name = "ruff" },
     { name = "tomlkit" },
     { name = "ty" },
     { name = "vulture" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/ca/30/611e865e4fcbcad8c12212aa42fe2c29744706192804720fe124a62e909d/abilian_devtools-0.9.4.tar.gz", hash = "sha256:d082475e276d22d293f5a0d49285c39a21acd358a276873115123e5099c68c75", size = 26165, upload-time = "2026-07-01T15:32:50.377Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/52/c3/9d9fd006b79a86a410ff52caef06ad52fd8e236b0f53b8bf0bca0c23d993/abilian_devtools-0.10.0.tar.gz", hash = "sha256:54bb48c6192fcf28f39deda904aee2b7475d9ae5d3124088582583fd34320bb8", size = 28441, upload-time = "2026-11-19T22:52:22.284Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/39/d4/a1ad8a86c12ece819bf5a08d9240688439bb9d11faa71e8b9348385c63cb/abilian_devtools-0.9.4-py3-none-any.whl", hash = "sha256:89d06b39994c6a68af7273c198be17ebe3244a7e4e4f5a57ed69e97912216af6", size = 37862, upload-time = "2026-07-01T15:32:49.43Z" },
+    { url = "https://files.pythonhosted.org/packages/cc/d9/5e98161076b834affa9aca0ee7552d889014681ac21cc4fca54aa733d10f/abilian_devtools-0.10.0-py3-none-any.whl", hash = "sha256:209bd594b765a43c6b3504af91eea360ef4e9af27cb0031964413441b595ed2a", size = 40437, upload-time = "2026-11-19T22:52:21.163Z" },
 ]
 
 [[package]]

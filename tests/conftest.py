@@ -14,24 +14,9 @@ Run specific test types:
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
 
 import pytest
-
-from app.config import Settings
-
-# The suite reads nothing of the developer's machine: no setting from the
-# shell (direnv exports DEBUG and DATABASE_URL here), and no .env file (which
-# holds a SECRET_KEY). Either would pass a test that fails on a build machine.
-# Tests choose their database with TEST_DATABASE_URL, and set what else they
-# need themselves.
-SETTINGS_FROM_ENVIRONMENT = sorted(
-    field.alias for field in Settings.model_fields.values() if field.alias
-)
-for name in SETTINGS_FROM_ENVIRONMENT:
-    os.environ.pop(name, None)
-Settings.model_config["env_file"] = None
 
 
 def pytest_collection_modifyitems(config, items):

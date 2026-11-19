@@ -1,13 +1,15 @@
-"""The suite's own guard: tests read no setting of the developer's machine
-(tests/conftest.py)."""
+"""The suite reads no setting of the developer's machine: abilian-devtools'
+pytest plugin, configured by `settings_class` in pyproject.toml, removes the
+variables the settings read and turns off their .env file."""
 
 from __future__ import annotations
 
 import os
 from typing import TYPE_CHECKING
 
+from abilian_devtools.pytest_plugin import environment_names
+
 from app.config import Settings
-from tests.conftest import SETTINGS_FROM_ENVIRONMENT
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -16,8 +18,10 @@ if TYPE_CHECKING:
 
 
 def test_no_setting_comes_from_the_shell() -> None:
-    assert {"DATABASE_URL", "DEBUG", "SECRET_KEY"} <= set(SETTINGS_FROM_ENVIRONMENT)
-    assert not set(SETTINGS_FROM_ENVIRONMENT) & set(os.environ)
+    names = set(environment_names(Settings))
+
+    assert {"DATABASE_URL", "DEBUG", "SECRET_KEY"} <= names
+    assert not names & {name.upper() for name in os.environ}
 
 
 def test_no_setting_comes_from_a_dotenv_file(

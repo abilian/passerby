@@ -42,7 +42,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
-    "abilian-devtools<1.0.0,>=0.5.13",
+    "abilian-devtools<1.0.0,>=0.10.0",
     "devtools<1.0.0,>=0.12.2",
     "snoop<1.0.0,>=0.4.3",
     "pytest-archon<1.0.0,>=0.0.6",
@@ -86,6 +86,8 @@ ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 addopts = "--tb=short"
+# abilian-devtools' plugin: the tests ignore the shell's settings and .env.
+settings_class = "app.config:Settings"
 testpaths = ["tests", "src"]
 markers = [
     "unit: Unit tests (fast, isolated, no I/O)",
