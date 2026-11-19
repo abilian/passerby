@@ -13,6 +13,15 @@ packages:
   - python3-pip
   # Extra
   - nodejs
+  # pg_config, to build psycopg2
+  - libpq-dev
+
+# The repository is private: the SSH key to clone it.
+secrets:
+  - b88a4c2c-944c-42a6-9fbb-7483049c458a
+
+sources:
+  - git@git.sr.ht:~sfermigier/abilian-analytics
 
 tasks:
   - setup: |
