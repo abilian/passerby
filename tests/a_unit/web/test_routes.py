@@ -8,7 +8,7 @@ from uuid import uuid4
 import pytest
 from litestar.exceptions import ClientException
 
-from app.accounts.models import User
+from app.accounts.models import Role, User
 from app.filtering.models import ExcludedReason
 from app.projects.models import HostPattern, Project, StatusEnum
 from app.tracking.models import Event, EventType, Visit
@@ -122,7 +122,7 @@ class TestPagination:
 
 class TestResponseDTOs:
     def test_user_read_exposes_no_secrets(self) -> None:
-        user = User.new("u@example.com", "u", "pw", is_staff=True)
+        user = User.new("u@example.com", "u", "pw", roles=(Role.STAFF,))
         user.generate_api_token()
 
         dto = UserRead.from_model(user)

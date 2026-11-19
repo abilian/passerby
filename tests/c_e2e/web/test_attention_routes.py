@@ -8,6 +8,7 @@ import pytest
 from litestar.testing import AsyncTestClient
 from sqlalchemy import select, update
 
+from app.accounts.models import Role
 from app.db import utcnow
 from app.projects.models import UnclaimedHost
 from app.reporting.models import Dismissal
@@ -21,7 +22,7 @@ async def test_the_bell_counts_and_its_page_lists(
 ) -> None:
     project = make_project(db_session, owner, "quiet.example.com", name="Quiet")
     add_visit(db_session, project, "quiet.example.com", "/", ago=timedelta(days=3))
-    owner.is_staff = True
+    owner.grant(Role.STAFF)
     db_session.add(UnclaimedHost(hostname="new.lab.example.com", hits=3))
     db_session.commit()
 

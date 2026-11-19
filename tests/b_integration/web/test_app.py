@@ -55,13 +55,15 @@ async def test_pagebar_in_development_only(
 def test_pagebar_for_administrators_in_production(
     debug: bool, superuser: bool | None, shown: bool
 ) -> None:
-    from app.accounts.models import User
+    from app.accounts.models import Role, User
     from app.web.main import _pagebar_wanted
 
     user = (
         None
         if superuser is None
-        else User.new("a@example.com", "a", is_staff=superuser, is_superuser=superuser)
+        else User.new(
+            "a@example.com", "a", roles=(Role.SUPERUSER,) if superuser else ()
+        )
     )
     page = {"path": "/dashboard/", "user": user}
     tracker = {"path": "/t.js", "user": user}

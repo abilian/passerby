@@ -17,10 +17,11 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.accounts.models import User
 from app.config import Settings, get_settings
-from app.db import create_tables, drop_tables, load_models
+from app.db import load_models
 from app.projects.models import Project, Site
 from app.tracking.models import Event, EventType, Visit
 from app.web.main import create_app
+from tests.schema import create_tables, drop_tables
 
 load_models()  # registers every table
 

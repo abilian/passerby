@@ -110,7 +110,7 @@ async def staff_guard(connection: ASGIConnection, _: BaseRouteHandler) -> None:
     user = get_current_user(connection)
     if user is None:
         raise NotAuthorizedException(detail="Authentication required")
-    if not user.is_staff:  # administrators are staff (User's constraint)
+    if not user.is_staff:  # administrators are staff (User.is_staff)
         raise PermissionDeniedException(detail="Staff access required")
 
 

@@ -6,8 +6,9 @@ from datetime import UTC, datetime, timedelta
 from ipaddress import ip_network
 
 import pytest
+from neozen.core.authz.models import ScopeType
 
-from app.accounts.models import User, hash_api_token
+from app.accounts.models import Role, User, hash_api_token
 from app.projects.models import (
     Project,
     candidate_patterns,
@@ -202,3 +203,37 @@ def test_campaign_query(query: str, kept: str) -> None:
 )
 def test_without_query(url: str, kept: str) -> None:
     assert without_query(url) == kept
+
+
+class TestRoles:
+    def test_an_administrator_is_staff_too(self) -> None:
+        user = User.new("u@example.com", "u", roles=(Role.SUPERUSER,))
+
+        assert (user.is_superuser, user.is_staff) == (True, True)
+
+    def test_staff_alone(self) -> None:
+        user = User.new("u@example.com", "u", roles=(Role.STAFF,))
+
+        assert (user.is_superuser, user.is_staff) == (False, True)
+
+    def test_grant_once_then_revoke(self) -> None:
+        user = User.new("u@example.com", "u")
+
+        user.grant(Role.SUPERUSER)
+        user.grant(Role.SUPERUSER)
+        assert len(user.role_assignments) == 1
+        user.revoke(Role.SUPERUSER)
+
+        assert (user.is_superuser, user.is_staff) == (False, False)
+
+    def test_an_expired_role_counts_no_more(self) -> None:
+        user = User.new("u@example.com", "u", roles=(Role.STAFF,))
+        user.role_assignments[0].expires_at = NOW - timedelta(days=1)
+
+        assert not user.is_staff
+
+    def test_a_role_in_a_team_isnt_the_instances(self) -> None:
+        user = User.new("u@example.com", "u", roles=(Role.STAFF,))
+        user.role_assignments[0].scope_type = ScopeType.TEAM
+
+        assert not user.is_staff

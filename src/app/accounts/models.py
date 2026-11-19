@@ -9,15 +9,18 @@ from __future__ import annotations
 import hashlib
 import re
 import secrets
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
+from enum import StrEnum
 from uuid import uuid4
 
 from advanced_alchemy.base import UUIDAuditBase
-from neozen.storage.sqlalchemy.models import Subject
+from neozen.core.authz.models import BUILTIN_ROLES, ScopeType
+from neozen.core.crypto import generate_token
+from neozen.storage.sqlalchemy.models import RoleAssignment, Subject
 from pwdlib import PasswordHash
 from pwdlib.exceptions import UnknownHashError
-from sqlalchemy import CheckConstraint, ForeignKey, Select, String, select
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy import ForeignKey, Select, String, select
+from sqlalchemy.orm import Mapped, foreign, mapped_column, relationship
 
 from app.db import utcnow
 
@@ -31,16 +34,44 @@ def hash_api_token(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
+def as_utc(moment: datetime) -> datetime:
+    """A time from NeoZen's tables: SQLite gives it back without its UTC."""
+    return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
+
+
 def normalize_email(email: str) -> str:
     """An email as stored, and as looked up: trimmed, in lower case."""
     return email.strip().lower()
 
 
-class User(UUIDAuditBase):
-    __table_args__ = (
-        CheckConstraint("is_staff OR NOT is_superuser", name="superusers_are_staff"),
-    )
+class Role(StrEnum):
+    """The instance's roles, as NeoZen keeps them. An administrator (a
+    superuser) is staff too."""
 
+    STAFF = "staff"  # sees how the instance runs (/admin/health)
+    SUPERUSER = "superuser"  # and manages accounts and the instance's rules
+
+
+# The rows of NeoZen's `roles` table for them: the migration adds them, as
+# do the tests' tables. The superuser is NeoZen's built-in role.
+ROLE_ROWS = {
+    Role.SUPERUSER: {
+        "id": BUILTIN_ROLES["superuser"].id,
+        "name": "superuser",
+        "description": BUILTIN_ROLES["superuser"].description,
+        "permissions": "*:*",
+    },
+    Role.STAFF: {
+        "id": "analytics:staff",
+        "name": "staff",
+        "description": "Sees how the instance runs",
+        "permissions": "instance:read",
+    },
+}
+ROLE_IDS = {role: row["id"] for role, row in ROLE_ROWS.items()}
+
+
+class User(UUIDAuditBase):
     # Who signs in: the email, the password and the active flag are the
     # subject's, and nowhere else. Loaded with the user, always.
     subject_id: Mapped[str] = mapped_column(
@@ -54,10 +85,14 @@ class User(UUIDAuditBase):
     api_token_hash: Mapped[str | None] = mapped_column(String(64), default=None)
     api_token_expires_at: Mapped[datetime | None] = mapped_column(default=None)
 
-    # Administrators (superusers) are staff too: the database sees to it,
-    # so reading `is_staff` is enough to know who may see staff pages.
-    is_staff: Mapped[bool] = mapped_column(default=False)
-    is_superuser: Mapped[bool] = mapped_column(default=False)
+    # The subject's roles, NeoZen's assignments: loaded with the user, as
+    # every page's menu asks. Only global ones count here.
+    role_assignments: Mapped[list[RoleAssignment]] = relationship(
+        RoleAssignment,
+        primaryjoin=lambda: User.subject_id == foreign(RoleAssignment.subject_id),
+        lazy="selectin",
+        cascade="all, delete-orphan",
+    )
 
     # IANA name of the timezone the user's browser reports. Calendar views
     # (days, "yesterday", "this month") are in this timezone.
@@ -71,11 +106,13 @@ class User(UUIDAuditBase):
         email: str,
         username: str,
         password: str | None = None,
+        *,
+        roles: tuple[Role, ...] = (),
         **fields: object,
     ) -> User:
-        """A new account, with its subject: not added to any session. Without
-        a password, no password signs it in. Raises ValueError for an email
-        that isn't one."""
+        """A new account, with its subject and roles: not added to any
+        session. Without a password, no password signs it in. Raises
+        ValueError for an email that isn't one."""
         email = normalize_email(email)
         if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
             msg = "Invalid email address"
@@ -91,7 +128,50 @@ class User(UUIDAuditBase):
         )
         if password is not None:
             user.set_password(password)
+        for role in roles:
+            user.grant(role)
         return user
+
+    def has_role(self, role: Role) -> bool:
+        """Whether the account holds the role, globally and unexpired."""
+        now = utcnow()
+        return any(
+            a.role_id == ROLE_IDS[role]
+            and a.scope_type == ScopeType.GLOBAL
+            and (a.expires_at is None or as_utc(a.expires_at) > now)
+            for a in self.role_assignments
+        )
+
+    @property
+    def is_superuser(self) -> bool:
+        """An administrator: manages accounts and the instance's rules."""
+        return self.has_role(Role.SUPERUSER)
+
+    @property
+    def is_staff(self) -> bool:
+        """Sees the staff pages; administrators do too."""
+        return self.is_superuser or self.has_role(Role.STAFF)
+
+    def grant(self, role: Role) -> None:
+        """Give the account a role, globally (none twice)."""
+        if not self.has_role(role):
+            # As NeoZen's RoleService.assign_role makes them.
+            self.role_assignments.append(
+                RoleAssignment(
+                    id=generate_token(prefix="role_"),
+                    role_id=ROLE_IDS[role],
+                    scope_type=ScopeType.GLOBAL,
+                    granted_at=utcnow(),
+                )
+            )
+
+    def revoke(self, role: Role) -> None:
+        """Take a global role back from the account."""
+        self.role_assignments = [
+            a
+            for a in self.role_assignments
+            if not (a.role_id == ROLE_IDS[role] and a.scope_type == ScopeType.GLOBAL)
+        ]
 
     @property
     def email(self) -> str:

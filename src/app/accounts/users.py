@@ -14,7 +14,7 @@ from neozen.core.identifiers.email import create_email_identifier
 from neozen.storage.sqlalchemy.repositories import SubjectRepository
 from sqlalchemy import select
 
-from app.accounts.models import PASSWORDS, Subject, User, normalize_email
+from app.accounts.models import PASSWORDS, Role, Subject, User, normalize_email
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
@@ -49,7 +49,7 @@ async def create_user(
         raise UserError(msg)
     try:
         user = User.new(
-            email, username, password, is_staff=superuser, is_superuser=superuser
+            email, username, password, roles=(Role.SUPERUSER,) if superuser else ()
         )
     except ValueError as e:  # the model's own checks (the email's form)
         raise UserError(str(e)) from e

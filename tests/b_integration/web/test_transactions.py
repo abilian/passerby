@@ -25,9 +25,9 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 
 from app.accounts.models import User
 from app.config import Settings
-from app.db import create_tables, drop_tables
 from app.web.di import DatabaseProvider
 from app.web.transactions import RequestScopeMiddleware, commit_on_success
+from tests.schema import create_tables, drop_tables
 
 if TYPE_CHECKING:
     from pathlib import Path

@@ -25,14 +25,15 @@ from neozen.storage.sqlalchemy.models import Session as SessionRow
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.accounts.models import User
+from app.accounts.models import Role, User
 from app.config import Settings
-from app.db import create_tables, drop_tables, utcnow
+from app.db import utcnow
 from app.projects.icons import IconFetcher, icon_client
 from app.projects.models import HostPattern, Project, Site
 from app.tracking.models import Event, Visit
 from app.web.di import CoreProvider, get_providers
 from app.web.main import create_app
+from tests.schema import create_tables, drop_tables
 
 if TYPE_CHECKING:
     from litestar import Litestar
@@ -193,8 +194,7 @@ def admin(db_session: Session) -> User:
             "admin@example.com",
             "admin",
             "admin-password",
-            is_staff=True,
-            is_superuser=True,
+            roles=(Role.SUPERUSER,),
         ),
     )
 

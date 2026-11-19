@@ -8,7 +8,7 @@ import pytest
 from litestar.testing import AsyncTestClient
 from sqlalchemy import select
 
-from app.accounts.models import User, user_with_email
+from app.accounts.models import Role, User, user_with_email
 from app.filtering.models import (
     BlockedCountry,
     ExcludedReason,
@@ -166,7 +166,7 @@ async def test_instance_health_is_for_staff(
 ) -> None:
     async with AsyncTestClient(app=litestar_app, cookies=owner_cookies) as client:
         as_user = await client.get("/admin/health/")
-        owner.is_staff = True
+        owner.grant(Role.STAFF)
         db_session.commit()
         as_staff = await client.get("/admin/health/")
         users = await client.get("/admin/users/")

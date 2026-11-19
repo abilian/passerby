@@ -12,7 +12,7 @@ import pytest
 from litestar.testing import AsyncTestClient
 from sqlalchemy import select, update
 
-from app.accounts.models import User
+from app.accounts.models import Role, User
 from app.db import utcnow
 from app.filtering.models import ExcludedReason, HostingNetwork, SpamReferrer
 from app.projects.models import HostPattern, Project, Site, UnclaimedHost
@@ -408,7 +408,7 @@ async def test_filtering_page(litestar_app, db_session, owner, owner_cookies) ->
 
 @pytest.fixture
 def unclaimed(db_session, owner) -> UnclaimedHost:
-    owner.is_staff = True
+    owner.grant(Role.STAFF)
     host = UnclaimedHost(hostname="new.lab.example.com", hits=3)
     db_session.add(host)
     db_session.commit()

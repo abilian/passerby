@@ -1,7 +1,6 @@
 """What the database code shares: the current time as stored, enums as
 stored, the key-value store's table, the import of every area's models,
-the tables made at once (for the tests) and whether the schema is at the
-latest migration, ours and NeoZen's."""
+and whether the schema is at the latest migration, ours and NeoZen's."""
 
 from __future__ import annotations
 
@@ -12,7 +11,6 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from advanced_alchemy.base import UUIDAuditBase
-from neozen.storage.sqlalchemy.base import Base as NeoZenBase
 from sqlalchemy import Enum, LargeBinary, String
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -63,21 +61,6 @@ def load_models() -> None:
     """Import every area's models."""
     for module in MODEL_MODULES:
         importlib.import_module(module)
-
-
-def create_tables(connection: Connection) -> None:
-    """Every table, as the models define them: NeoZen's first, since ours
-    point at its subjects. A deployed database is migrated instead."""
-    load_models()
-    NeoZenBase.metadata.create_all(connection)
-    UUIDAuditBase.metadata.create_all(connection)
-
-
-def drop_tables(connection: Connection) -> None:
-    """Every table, ours first."""
-    load_models()
-    UUIDAuditBase.metadata.drop_all(connection)
-    NeoZenBase.metadata.drop_all(connection)
 
 
 # A store's namespace and a client's address, with Litestar's prefix.

@@ -19,7 +19,7 @@ from litestar.response import Redirect, Template
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession  # noqa: TC002 - Dishka
 
-from app.accounts.models import User, users_by_email
+from app.accounts.models import Role, User, users_by_email
 from app.accounts.sessions import Sessions  # noqa: TC001 - Dishka
 from app.accounts.users import UserError, create_user, generated_password
 from app.config import Settings  # noqa: TC001 - Dishka
@@ -142,8 +142,11 @@ async def apply(action: Action, target: User, sessions: Sessions) -> None:
         target.is_active = action == "reactivate"
         if not target.is_active:
             await sessions.end_all(target)
-    else:
-        target.is_superuser = target.is_staff = action == "promote"
+    elif action == "promote":
+        target.grant(Role.SUPERUSER)
+    else:  # demote: staff no more either
+        target.revoke(Role.SUPERUSER)
+        target.revoke(Role.STAFF)
 
 
 class AdminController(Controller):
