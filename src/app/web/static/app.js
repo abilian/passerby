@@ -10,13 +10,18 @@ document.addEventListener("click", function (event) {
   });
 });
 
-// "/" focuses the search box, unless one is typing somewhere already.
+// "/" focuses the search box, unless one is typing somewhere already;
+// ⌘K (Ctrl K elsewhere) wherever one is.
 document.addEventListener("keydown", function (event) {
   var field = document.querySelector("[data-aa-search]");
+  if (!field) return;
   var typing = event.target.closest("input, textarea, select, [contenteditable]");
-  if (event.key !== "/" || !field || typing || event.metaKey || event.ctrlKey) return;
+  var slash = event.key === "/" && !typing && !event.metaKey && !event.ctrlKey;
+  var k = event.key.toLowerCase() === "k" && (event.metaKey || event.ctrlKey) && !event.altKey;
+  if (!slash && !k) return;
   event.preventDefault();
   field.focus();
+  field.select();
 });
 
 // Tabs whose panels are all on the page (`data-aa-tabs` on the list,
@@ -165,4 +170,151 @@ document.addEventListener("click", function (event) {
   function remToPx(value) {
     return parseFloat(value) * parseFloat(getComputedStyle(document.documentElement).fontSize);
   }
+})();
+
+// The search box is a quick finder: as one types, the projects (by name or
+// hostname, `/projects/finder.json`, fetched on first use) and the menu's
+// pages that match, in a list under it. Arrows choose, Enter opens the one
+// chosen (or, with none, the search page), Escape closes the list.
+(function () {
+  const form = document.querySelector("[data-aa-finder]");
+  if (!form) return;
+  const field = form.querySelector("[data-aa-search]");
+  const list = form.querySelector("#finder");
+  const most = 8;
+  const mac = /Mac|iPhone|iPad/.test(navigator.platform);
+  field.placeholder = `Search   ${mac ? "⌘K" : "Ctrl K"}`;
+  field.setAttribute("role", "combobox");
+  field.setAttribute("aria-controls", list.id);
+  field.setAttribute("aria-expanded", "false");
+  field.setAttribute("aria-autocomplete", "list");
+
+  // The menu's pages (not its projects: the finder's own list has them all).
+  const pages = [...document.querySelectorAll(".ads-nav a.ads-nav__link")]
+    .filter((link) => !link.getAttribute("href").startsWith("#"))
+    .map((link) => ({
+      href: link.getAttribute("href"),
+      label: link.lastElementChild.textContent.trim(),
+      icon: link.querySelector(".ads-nav__icon"),
+      hosts: [],
+    }));
+  let projects = null;
+  let found = [];
+  let chosen = -1;
+
+  function load() {
+    if (projects) return;
+    projects = [];
+    fetch("/projects/finder.json", { credentials: "same-origin" })
+      .then((response) => (response.ok ? response.json() : []))
+      .then((data) => {
+        projects = data;
+        if (document.activeElement === field) show();
+      })
+      .catch(() => {}); // the menu's pages and the search page still work
+  }
+
+  function rank(item, words) {
+    const label = item.label.toLowerCase();
+    const text = [label, ...item.hosts].join(" ").toLowerCase();
+    if (!words.every((word) => text.includes(word))) return -1;
+    const where = label.startsWith(words[0]) ? 0 : words.every((w) => label.includes(w)) ? 1 : 2;
+    return where + (item.archived ? 3 : 0);
+  }
+
+  function row(item, index) {
+    const option = document.createElement("li");
+    option.id = `finder-${index}`;
+    option.setAttribute("role", "option");
+    option.setAttribute("aria-selected", "false");
+    const link = document.createElement("a");
+    link.className = "ads-menu__item";
+    link.href = item.href;
+    link.tabIndex = -1;
+    if (item.icon) {
+      link.append(item.icon.cloneNode(true));
+    } else {
+      const icon = document.createElement("span");
+      icon.className = "ads-nav__icon";
+      if (item.image) {
+        const img = document.createElement("img");
+        img.src = item.image;
+        img.alt = "";
+        icon.append(img);
+      } else {
+        icon.classList.add("ads-nav__initial");
+        icon.setAttribute("aria-hidden", "true");
+        icon.textContent = item.label.slice(0, 1);
+      }
+      link.append(icon);
+    }
+    const label = document.createElement("span");
+    label.textContent = item.label;
+    link.append(label);
+    const host = item.hosts.find((h) => h !== item.label);
+    const note = item.archived ? "archived" : host;
+    if (note) {
+      const muted = document.createElement("span");
+      muted.className = "ads-muted";
+      muted.textContent = note;
+      link.append(muted);
+    }
+    option.append(link);
+    return option;
+  }
+
+  function show() {
+    const words = field.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    if (!words.length) return close();
+    const known = new Set((projects || []).map((p) => p.href));
+    const items = [...pages.filter((p) => !known.has(p.href)), ...(projects || [])];
+    found = items
+      .map((item) => [rank(item, words), item])
+      .filter(([score]) => score >= 0)
+      .sort((a, b) => a[0] - b[0])
+      .slice(0, most)
+      .map(([, item]) => item);
+    list.replaceChildren(...found.map(row));
+    list.hidden = !found.length;
+    field.setAttribute("aria-expanded", String(!list.hidden));
+    choose(found.length ? 0 : -1);
+  }
+
+  function choose(index) {
+    chosen = index;
+    [...list.children].forEach((option, i) => option.setAttribute("aria-selected", String(i === index)));
+    if (index < 0) {
+      field.removeAttribute("aria-activedescendant");
+    } else {
+      field.setAttribute("aria-activedescendant", `finder-${index}`);
+      list.children[index].scrollIntoView({ block: "nearest" });
+    }
+  }
+
+  function close() {
+    list.hidden = true;
+    field.setAttribute("aria-expanded", "false");
+    choose(-1);
+  }
+
+  field.addEventListener("focus", load);
+  field.addEventListener("input", show);
+  field.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !list.hidden) {
+      event.preventDefault();
+      close();
+    } else if ((event.key === "ArrowDown" || event.key === "ArrowUp") && found.length) {
+      event.preventDefault();
+      if (list.hidden) return show();
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      choose((chosen + step + found.length) % found.length);
+    } else if (event.key === "Enter" && !list.hidden && chosen >= 0) {
+      event.preventDefault();
+      location.href = found[chosen].href;
+    }
+  });
+  // Keep the focus in the field when the list is clicked, so that the
+  // click reaches the link before the list closes.
+  list.addEventListener("mousedown", (event) => event.preventDefault());
+  field.addEventListener("blur", close);
 })();

@@ -68,7 +68,7 @@ from app.web.repositories import (
     AsyncProjectRepository,  # noqa: TC001 - Dishka
     AsyncUnclaimedHostRepository,  # noqa: TC001 - Dishka
 )
-from app.web.ui import Sidebar  # noqa: TC001 - Dishka
+from app.web.ui import Sidebar, entries
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -347,6 +347,19 @@ class StarForm:
     next: str = ""  # the project's page, with its range and filters
 
 
+async def sites_of(db: AsyncSession, projects: list[Project]) -> dict[Any, list[str]]:
+    """The hostnames of the projects' sites, by project id."""
+    sites = await db.execute(
+        select(Site.project_id, Site.hostname).where(
+            Site.project_id.in_([p.id for p in projects])
+        )
+    )
+    hostnames: dict[Any, list[str]] = {}
+    for project_id, hostname in sites.tuples():
+        hostnames.setdefault(project_id, []).append(hostname)
+    return hostnames
+
+
 class ProjectsController(Controller):
     path = "/projects"
     guards = [auth_guard]  # noqa: RUF012
@@ -362,6 +375,26 @@ class ProjectsController(Controller):
         context = {"user": user, "sidebar": sidebar, "projects": projects}
         return Template("projects/list.html", context=context)
 
+    @get("/finder.json")
+    @inject
+    async def finder(
+        self, sidebar: FromDishka[Sidebar], db: FromDishka[AsyncSession]
+    ) -> list[dict[str, Any]]:
+        """Every project the user can open, for the top bar's quick finder
+        (app.js): its menu entry, and the hostnames it is found by."""
+        projects = [*sidebar.projects, *sidebar.shared, *sidebar.archived]
+        hostnames = await sites_of(db, projects)
+        return [
+            entry
+            | {
+                "hosts": sorted(
+                    {*(h.pattern for h in p.host_patterns), *hostnames.get(p.id, [])}
+                ),
+                "archived": not p.is_active,
+            }
+            for p, entry in zip(projects, entries(projects), strict=True)
+        ]
+
     @get("/search/")
     @inject
     async def search(
@@ -375,14 +408,7 @@ class ProjectsController(Controller):
         words; straight to the project when only one does."""
         words = q.lower().split()
         projects = [*sidebar.projects, *sidebar.archived]
-        sites = await db.execute(
-            select(Site.project_id, Site.hostname).where(
-                Site.project_id.in_([p.id for p in projects])
-            )
-        )
-        hostnames: dict[Any, list[str]] = {}
-        for project_id, hostname in sites.tuples():
-            hostnames.setdefault(project_id, []).append(hostname)
+        hostnames = await sites_of(db, projects)
 
         def text(project: Project) -> str:
             patterns = [p.pattern for p in project.host_patterns]

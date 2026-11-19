@@ -18,6 +18,7 @@ from app.filtering.models import ExcludedReason, HostingNetwork, SpamReferrer
 from app.projects.models import HostPattern, Project, Site, UnclaimedHost
 from app.reporting import stats
 from app.reporting.models import Funnel, Goal
+from app.sharing.models import ProjectViewer
 from app.tracking.models import Event, Visit
 from tests.c_e2e.conftest import (
     E2ETestSettings,
@@ -1154,6 +1155,32 @@ async def test_search(litestar_app, db_session, owner, owner_cookies) -> None:
     assert ">Shop<" in several.text
     assert "Nothing found" in none.text
     assert "Their lab" not in theirs.text
+
+
+async def test_the_quick_finders_projects(
+    litestar_app, db_session, owner, owner_cookies
+) -> None:
+    lab = make_project(db_session, owner, "*.lab.example.com", name="Lab")
+    add_visit(db_session, lab, "econ.lab.example.com", "/")
+    old = make_project(db_session, owner, "old.example.org", name="Old")
+    stranger = User.new("s@example.com", "s")
+    db_session.add(stranger)
+    db_session.commit()
+    shared = make_project(db_session, stranger, "shared.example.net", name="Shared")
+    make_project(db_session, stranger, "theirs.example.net", name="Theirs")
+    db_session.add(ProjectViewer(project_id=shared.id, user_id=owner.id))
+    db_session.commit()
+
+    async with AsyncTestClient(app=litestar_app, cookies=owner_cookies) as client:
+        await client.post(f"/projects/{old.id}/archive/")
+        found = (await client.get("/projects/finder.json")).json()
+
+    by_name = {entry["label"]: entry for entry in found}
+    assert sorted(by_name) == ["Lab", "Old", "Shared"]  # not "Theirs"
+    assert by_name["Lab"]["href"] == f"/projects/{lab.id}/"
+    assert by_name["Lab"]["hosts"] == ["*.lab.example.com", "econ.lab.example.com"]
+    assert by_name["Old"]["archived"]
+    assert not by_name["Shared"]["archived"]
 
 
 async def test_a_table_in_full(litestar_app, db_session, owner, owner_cookies) -> None:

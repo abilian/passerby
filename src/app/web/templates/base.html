@@ -38,9 +38,12 @@
 {% endblock %}
 
 {% block topbar_start %}
-<form class="ads-input-icon" method="get" action="/projects/search/" role="search">
+{#- A quick finder (app.js): the projects and the menu's pages that match, as one types.
+    Without the script, or on Enter with nothing chosen, the search page. -#}
+<form class="ads-input-icon" method="get" action="/projects/search/" role="search" data-aa-finder>
   <span class="ads-input-icon__addon">{{ icon("search") }}</span>
-  <input class="ads-input" type="search" name="q" value="{{ q if q is defined }}" placeholder="Search   /" aria-label="Search projects and sites" data-aa-search>
+  <input class="ads-input" type="search" name="q" value="{{ q if q is defined }}" placeholder="Search   /" aria-label="Search projects and sites" autocomplete="off" data-aa-search>
+  <ul class="ads-menu aa-finder__list" id="finder" role="listbox" aria-label="Found" hidden></ul>
 </form>
 {% endblock %}
 
