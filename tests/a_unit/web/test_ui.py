@@ -25,6 +25,7 @@ from app.web.ui import (
     icon,
     num,
     points_change,
+    project_pages,
     spark,
     value_label,
     when,
@@ -234,6 +235,13 @@ def test_a_project_page_belongs_to_its_menu_entry() -> None:
     assert Sidebar.current(project) == project
     assert Sidebar.current("/projects/create/") == "/projects/create/"
     assert Sidebar.current("/admin/users/") == "/admin/users/"
+
+
+def test_each_page_of_a_project_is_its_own_menu_entry() -> None:
+    project = Project(id=uuid4(), name="P", consent_exempt=False)
+
+    for page in project_pages(project):
+        assert Sidebar.current(page["href"]) == page["href"], page["label"]
 
 
 def test_the_menu_lists_the_pages_of_ones_own_project() -> None:

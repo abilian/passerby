@@ -38,7 +38,7 @@ STATIC_URL = "/static"
 # A project's page, and the part of it the menu names: its report (tables in
 # full included), visits, filtering or settings.
 PROJECT_PAGE = re.compile(
-    r"/projects/(?P<id>[0-9a-f-]{36})/((visits|filtering|settings)/)?"
+    r"/projects/(?P<id>[0-9a-f-]{36})/((live|visits|filtering|settings)/)?"
 )
 
 
