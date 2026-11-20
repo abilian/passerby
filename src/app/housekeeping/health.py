@@ -294,6 +294,18 @@ async def exemption_check(db: AsyncSession) -> Check:
     return Check(name, "success", summary)
 
 
+async def last_hit(db: AsyncSession) -> datetime | None:
+    """Every hit sets its visit's last_seen_at: the newest of each project's
+    newest visit, each found through ix_visit_project_last_seen, not by
+    reading every event."""
+    newest = (
+        select(func.max(Visit.last_seen_at))
+        .where(Visit.project_id == Project.id)
+        .scalar_subquery()
+    )
+    return await db.scalar(select(func.max(newest)))
+
+
 async def instance_checks(
     db: AsyncSession, settings: Settings, geoip: GeoIP, now: datetime
 ) -> list[Check]:
@@ -308,9 +320,7 @@ async def instance_checks(
     current = await connection.run_sync(schema_is_current)
     projects = await db.scalar(select(func.count(Project.id)))
     return [
-        collection_check(
-            await db.scalar(select(func.max(Event.last_seen_at))), projects or 0, now
-        ),
+        collection_check(await last_hit(db), projects or 0, now),
         geoip_check("country", geoip.built("country"), now),
         geoip_check("asn", geoip.built("asn"), now),
         await monitoring(db, now),
@@ -334,14 +344,23 @@ async def instance_checks(
 
 async def instance_facts(db: AsyncSession) -> list[tuple[str, str]]:
     """What the instance holds and runs on."""
-    counts = {}
-    for label, model in (
+    counted = (
         ("Projects", Project),
         ("Visits", Visit),
         ("Page views and events", Event),
         ("Unclaimed hostnames", UnclaimedHost),
-    ):
-        counts[label] = num(await db.scalar(select(func.count(model.id))) or 0)
+    )
+    row = (
+        await db.execute(
+            select(
+                *(
+                    select(func.count(model.id)).scalar_subquery()
+                    for _, model in counted
+                )
+            )
+        )
+    ).one()
+    counts = {label: num(n) for (label, _), n in zip(counted, row, strict=True)}
     return [
         ("Version", importlib.metadata.version("abilian-analytics")),
         ("Python", platform.python_version()),

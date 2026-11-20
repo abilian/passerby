@@ -9,7 +9,7 @@ from urllib.parse import parse_qsl, urlencode
 from uuid import UUID
 
 from advanced_alchemy.base import UUIDAuditBase
-from sqlalchemy import ForeignKey, Index, String
+from sqlalchemy import ForeignKey, Index, String, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import string_enum, utcnow
@@ -39,6 +39,9 @@ class EventType(enum.StrEnum):
     CUSTOM = "custom"
 
 
+EXCLUDED = "excluded_reason IS NOT NULL"
+
+
 class Visit(UUIDAuditBase):
     """One visit to a project: consecutive events from one visitor.
 
@@ -50,6 +53,13 @@ class Visit(UUIDAuditBase):
         Index("ix_visit_lookup", "project_id", "visitor_hash", "last_seen_at"),
         Index("ix_visit_project_started", "project_id", "started_at"),
         Index("ix_visit_project_last_seen", "project_id", "last_seen_at"),
+        # The excluded visits only, for their purge and the health page.
+        Index(
+            "ix_visit_excluded_started",
+            "started_at",
+            postgresql_where=text(EXCLUDED),
+            sqlite_where=text(EXCLUDED),
+        ),
     )
 
     project_id: Mapped[UUID] = mapped_column(ForeignKey("project.id"))
