@@ -3,6 +3,20 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.1] - 2026-11-23
+
+**Upgrading**: `alembic upgrade head` adds an index on the excluded visits; Hop3 runs it on release.
+
+### Fixed
+
+- **CSV files** open safely in a spreadsheet: a text that starts as a formula would (`=`, `+`, `-`, `@`) is written after a quote. Paths, referrers and campaign terms come from whoever sends hits.
+- **Signing out** deletes the session cookie with the attributes it was set with, so that the browser drops it.
+- **The menu highlights Live** on a project's live page, as it does the project's other pages.
+
+### Changed
+
+- **The instance health page is faster**: finding the last hit and the oldest excluded visit no longer reads every event and every visit. The daily purge finds the expired excluded visits through the same new index.
+
 ## [0.6.0] - 2026-11-19
 
 **Upgrading**: everyone signs in again once, as sessions move to the database. Passwords set before 2026-09-14 and not used since can't sign in: count them before upgrading (below), and an administrator resets them. `alembic upgrade head` runs the new migrations, as before.
@@ -16,7 +30,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **The API's stats** failed for a project with goals or funnels.
-- **CSV files** open safely in a spreadsheet: a text that starts as a formula would (`=`, `+`, `-`, `@`) is written after a quote. Paths, referrers and campaign terms come from whoever sends hits.
 
 ### Changed
 
