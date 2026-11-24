@@ -14,6 +14,8 @@ dependencies = [
     "pydantic>=2.12.5",
     "pydantic-settings>=2.0.0",
     "uvicorn>=0.40.0",
+    "myxo[postgresql]>=0.3",
+    "neozen>=0.10.1",
     # Persistence
     # advanced-alchemy 1.11 fails on SQLAlchemy 2.1 (no util.portable_instancemethod)
     "sqlalchemy>=2.0.23,<2.1",
@@ -21,9 +23,10 @@ dependencies = [
     "psycopg2<3.0.0,>=2.9.9",
     "asyncpg>=0.31.0",
     "aiosqlite>=0.20.0",
+    "alembic>=1.13",
     # Analytics
     "geoip2<6.0.0,>=5.2.0",
-    "pycountry<25.0.0,>=24.6.0",
+    "pycountry>=25.0.0",
     "user-agents<3.0.0,>=2.2.0",
     "python-ipware<4,>=3",
     "pagebar[sqlalchemy]>=0.2.0",
@@ -34,10 +37,7 @@ dependencies = [
     "beartype<1.0,>=0.18",
     "pyyaml<7,>=6",
     "toolz<2.0.0,>=1.1.0",
-    "alembic>=1.13",
     "pillow>=11",
-    "myxo[postgresql]>=0.2.2,<0.3",
-    "neozen>=0.10.1",
 ]
 
 [dependency-groups]
