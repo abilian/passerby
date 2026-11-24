@@ -227,21 +227,44 @@ def test_more_projects_includes_those_shared() -> None:
 
 
 def test_a_project_page_belongs_to_its_menu_entry() -> None:
+    menu = sidebar()
     project = "/projects/0b9e8c1e-5d1c-4c7a-9a52-3f1e2d4c5b6a/"
 
-    assert Sidebar.current(project + "filtering/") == project + "filtering/"
-    assert Sidebar.current(project + "settings/privacy/") == project + "settings/"
-    assert Sidebar.current(project + "all/pages/") == project
-    assert Sidebar.current(project) == project
-    assert Sidebar.current("/projects/create/") == "/projects/create/"
-    assert Sidebar.current("/admin/users/") == "/admin/users/"
+    assert menu.current(project + "filtering/") == project + "filtering/"
+    assert menu.current(project + "settings/privacy/") == project + "settings/"
+    assert menu.current(project + "all/pages/") == project
+    assert menu.current(project) == project
+    assert menu.current("/projects/create/") == "/projects/create/"
+    assert menu.current("/admin/users/") == "/admin/users/"
 
 
 def test_each_page_of_a_project_is_its_own_menu_entry() -> None:
+    menu = sidebar()
     project = Project(id=uuid4(), name="P", consent_exempt=False)
 
     for page in project_pages(project):
-        assert Sidebar.current(page["href"]) == page["href"], page["label"]
+        assert menu.current(page["href"]) == page["href"], page["label"]
+
+
+def test_the_menu_lists_the_labels_under_the_overview() -> None:
+    menu = sidebar()
+    lab, docs = menu.projects
+    old = Project(id=uuid4(), name="Old")
+    menu.archived.append(old)
+    menu.labels.update(
+        {lab.id: ["R&D", "Clients"], docs.id: ["Clients"], old.id: ["Past"]}
+    )
+
+    overview, *labels = menu.nav("/dashboard/")[0]["items"]
+
+    assert overview["label"] == "Overview"
+    # Once each, by name; not the archived projects' own.
+    assert [entry["label"] for entry in labels] == ["Clients", "R&D"]
+    assert labels[1]["href"] == "/dashboard/?label=R%26D"
+    assert menu.current("/dashboard/", "R&D") == labels[1]["href"]
+    assert menu.current("/dashboard/", "clients") == labels[0]["href"]
+    assert menu.current("/dashboard/") == "/dashboard/"
+    assert menu.current("/account/", "Clients") == "/account/"
 
 
 def test_the_menu_lists_the_pages_of_ones_own_project() -> None:

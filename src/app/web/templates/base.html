@@ -17,7 +17,7 @@
 {% block brand_mark %}<span class="ads-brand__mark"><img src="{{ static }}/abilian-mark.png" alt=""></span>{% endblock %}
 {% block brand_name %}<span class="aa-brandname">Abilian Analytics</span>{% endblock %}
 
-{% block nav %}{{ ads_nav.menu(sidebar.nav(path), sidebar.current(path)) }}
+{% block nav %}{{ ads_nav.menu(sidebar.nav(path), sidebar.current(path, request.query_params.get("label", ""))) }}
 {#- The projects the menu leaves out, which its "More projects" opens (app.js): in the
     sidebar, so that a folded one stays open while the panel is in use. -#}
 {% set more = sidebar.more %}

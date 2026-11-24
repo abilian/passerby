@@ -3,6 +3,18 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+**Upgrading**: `alembic upgrade head` adds a table for labels; Hop3 runs it on release.
+
+### Added
+
+- **Labels** sort projects into sets, such as one's own sites and one's clients'. They are set in a project's General settings. The menu opens an overview of each, with the totals of its projects alone, and the quick finder finds projects by them. Viewers and share links don't see them.
+
+### Changed
+
+- **The overview** with **Starred** or a label computes the figures of the projects it shows only, and **All time** starts at their first visit.
+
 ## [0.6.1] - 2026-11-23
 
 **Upgrading**: `alembic upgrade head` adds an index on the excluded visits; Hop3 runs it on release.

@@ -1,7 +1,7 @@
 {#- The overview: every project at a glance, compared with the period before. -#}
 {% extends "base.html" %}
-{% block page_title %}Overview{% endblock %}
-{% block heading %}All projects{% endblock %}
+{% block page_title %}{{ label or "Overview" }}{% endblock %}
+{% block heading %}{{ label or "All projects" }}{% endblock %}
 {% block actions %}
 <a class="ads-btn ads-btn--primary" href="/projects/create/">{{ icon("plus") }} New project</a>
 {% endblock %}
@@ -21,7 +21,7 @@
 
 {% block body %}
 {{ m.period_bar() }}
-{% if rows or starred %}
+{% if rows or starred or label %}
 {% set t = totals %}
 {# Totals for the projects listed, in one band. #}
 {% if t %}
@@ -55,6 +55,19 @@
       <h2 class="ads-card__title">Projects</h2>
       <p class="ads-card__subtitle">{{ range.label }}, compared with the period before. Click a column's title to sort by it.</p>
     </div>
+    <div class="ads-cluster ads-gap-sm">
+    {% if labels or label %}
+    <details class="ads-dropdown">
+      <summary class="{{ 'ads-btn ads-btn--sm ads-btn--primary' if label else 'ads-btn ads-btn--sm' }}" aria-label="Label: {{ label or 'all' }}">{{ icon("tag") }} {{ label or "Label" }}</summary>
+      <div class="ads-menu">
+        <a class="ads-menu__item" href="{{ url_with(label=None) }}"{{ ' aria-current="true"' | safe if not label }}>All projects</a>
+        <div class="ads-menu__sep"></div>
+        {% for name in labels %}
+        <a class="ads-menu__item" href="{{ url_with(label=name) }}"{{ ' aria-current="true"' | safe if name == label }}>{{ name }}</a>
+        {% endfor %}
+      </div>
+    </details>
+    {% endif %}
     {% if any_star or any_archived %}
     <div class="ads-segmented ads-segmented--sm" role="group" aria-label="Show">
       <a class="ads-segmented__item" href="{{ url_with(starred=None, archived=None) }}"{{ ' aria-current="true"' | safe if not (starred or archived) }}>All</a>
@@ -62,6 +75,7 @@
       {% if any_archived %}<a class="ads-segmented__item" href="{{ url_with(archived='1', starred=None) }}"{{ ' aria-current="true"' | safe if archived }}>{{ icon("archive") }} Archived</a>{% endif %}
     </div>
     {% endif %}
+    </div>
   </div>
   {% if rows %}
   <div class="ads-table-scroll">
@@ -86,7 +100,7 @@
             <div class="aa-with-icon">
               <span class="aa-project-icon">{{ m.project_icon(p) }}</span>
               <div>
-                <a href="/projects/{{ p.id }}/{{ url_with(sort=None, starred=None) }}"><strong>{{ p.name }}</strong></a>{% if row.starred %} <span class="aa-starred" title="Starred">{{ icon("star", "ads-icon aa-starred__icon") }}</span>{% endif %}
+                <a href="/projects/{{ p.id }}/{{ url_with(sort=None, starred=None, label=None) }}"><strong>{{ p.name }}</strong></a>{% if row.starred %} <span class="aa-starred" title="Starred">{{ icon("star", "ads-icon aa-starred__icon") }}</span>{% endif %}
                 {% if s.sites | length > 1 %}
                 <div><button class="aa-disclosure" type="button" aria-expanded="false" data-aa-rows="sites-{{ p.id }}">{{ s.sites | length }} sites {{ icon("chevron-right") }}</button></div>
                 {% else %}
@@ -109,7 +123,7 @@
         {% for site in s.sites %}
         <tr data-aa-row-of="sites-{{ p.id }}" hidden>
           <td><div class="aa-with-icon"><span class="aa-project-icon ads-muted" aria-hidden="true">└</span>
-            <a href="/projects/{{ p.id }}/{{ url_with(sort=None, starred=None, site=site.hostname) }}">{{ site.hostname }}</a></div></td>
+            <a href="/projects/{{ p.id }}/{{ url_with(sort=None, starred=None, label=None, site=site.hostname) }}">{{ site.hostname }}</a></div></td>
           <td class="ads-end">{{ num(site.visits) }}</td>
           <td class="ads-end">{{ change(site.visits, site.prev_visits) }}</td>
           <td class="ads-col--tertiary"></td>
@@ -122,7 +136,7 @@
       </tbody>
       <tfoot>
         <tr>
-          <td><strong>{{ "Archived projects" if archived else "Starred projects" if starred else "All projects" }}</strong></td>
+          <td><strong>{% if label %}{{ label }}{{ ", archived" if archived else ", starred" if starred }}{% else %}{{ "Archived projects" if archived else "Starred projects" if starred else "All projects" }}{% endif %}</strong></td>
           <td class="ads-end"><strong>{{ num(t.visits) }}</strong></td>
           <td class="ads-end">{{ change(t.visits, t.previous.visits) }}</td>
           <td class="ads-col--tertiary">{{ spark(t.spark) }}</td>
@@ -134,6 +148,8 @@
       </tfoot>
     </table>
   </div>
+  {% elif label %}
+  <div class="ads-card__body"><p class="ads-muted">No project here has the label {{ label }}. Labels are set in a project's General settings. See <a href="{{ url_with(label=None, starred=None, archived=None) }}">all projects</a>.</p></div>
   {% else %}
   <div class="ads-card__body"><p class="ads-muted">No starred project. Star one on its page, with the Star button next to the period; starred projects come first here. See <a href="{{ url_with(starred=None) }}">all projects</a>.</p></div>
   {% endif %}

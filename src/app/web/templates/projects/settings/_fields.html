@@ -24,6 +24,19 @@
       <textarea class="ads-textarea" id="patterns" name="patterns" rows="3" placeholder="example.com&#10;*.example.com" aria-describedby="patterns-help" required>{{ form.patterns }}</textarea>
       <span class="ads-help" id="patterns-help">One per line. <code>example.com</code> also covers <code>www.example.com</code>; <code>*.example.com</code> covers every subdomain. A matching hostname becomes a site of this project on its first visit.</span>
     </div>
+    <fieldset class="ads-stack ads-gap-sm" aria-describedby="labels-help">
+      <legend class="ads-label">Labels</legend>
+      {% set names = sidebar.label_names(sidebar.projects + sidebar.archived) %}
+      {% if names %}
+      <div class="ads-cluster">
+        {% for name in names %}
+        <label class="ads-check"><input type="checkbox" name="labels" value="{{ name }}"{{ " checked" if name in form.ticked }}> {{ name }}</label>
+        {% endfor %}
+      </div>
+      {% endif %}
+      <input class="ads-input" name="new_labels" value="{{ form.new_labels }}" placeholder="New labels, comma-separated" aria-label="New labels">
+      <span class="ads-help" id="labels-help">The menu opens an overview of each label, with the totals of its projects alone. Only you see the labels.</span>
+    </fieldset>
   </div>
   {{ buttons }}
 </div>

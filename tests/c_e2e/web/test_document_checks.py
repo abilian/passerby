@@ -8,6 +8,7 @@ import pytest
 from abilian_ds.lint import check_document
 from litestar.testing import AsyncTestClient
 
+from app.projects.models import ProjectLabel
 from app.sharing.models import ShareLink
 from tests.c_e2e.conftest import add_visit, as_device, make_project
 
@@ -19,9 +20,13 @@ async def test_every_page_passes_the_document_checks(
 ) -> None:
     project = make_project(db_session, admin, "example.com", name="Lab")
     add_visit(db_session, project, "example.com", "/pricing")
+    db_session.add(ProjectLabel(project_id=project.id, name="Clients"))
+    db_session.commit()
     p = f"/projects/{project.id}"
     signed_in = [
         "/dashboard/",
+        "/dashboard/?label=Clients",
+        "/dashboard/?label=Nothing",
         "/account/",
         "/admin/health/",
         "/admin/rules/",

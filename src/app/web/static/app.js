@@ -5,9 +5,11 @@ document.addEventListener("click", function (event) {
   if (!button) return;
   var open = button.getAttribute("aria-expanded") !== "true";
   button.setAttribute("aria-expanded", String(open));
-  document.querySelectorAll('[data-aa-row-of="' + button.dataset.aaRows + '"]').forEach(function (row) {
-    row.hidden = !open;
-  });
+  document
+    .querySelectorAll('[data-aa-row-of="' + button.dataset.aaRows + '"]')
+    .forEach(function (row) {
+      row.hidden = !open;
+    });
 });
 
 // "/" focuses the search box, unless one is typing somewhere already;
@@ -15,9 +17,14 @@ document.addEventListener("click", function (event) {
 document.addEventListener("keydown", function (event) {
   var field = document.querySelector("[data-aa-search]");
   if (!field) return;
-  var typing = event.target.closest("input, textarea, select, [contenteditable]");
+  var typing = event.target.closest(
+    "input, textarea, select, [contenteditable]",
+  );
   var slash = event.key === "/" && !typing && !event.metaKey && !event.ctrlKey;
-  var k = event.key.toLowerCase() === "k" && (event.metaKey || event.ctrlKey) && !event.altKey;
+  var k =
+    event.key.toLowerCase() === "k" &&
+    (event.metaKey || event.ctrlKey) &&
+    !event.altKey;
   if (!slash && !k) return;
   event.preventDefault();
   field.focus();
@@ -38,7 +45,14 @@ function withParam(address, key, value) {
 
 document.addEventListener("click", function (event) {
   var tab = event.target.closest("[data-aa-tab]");
-  if (!tab || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return;
+  if (
+    !tab ||
+    event.button !== 0 ||
+    event.metaKey ||
+    event.ctrlKey ||
+    event.shiftKey
+  )
+    return;
   event.preventDefault();
   var list = tab.closest("[data-aa-tabs]");
   list.querySelectorAll("[data-aa-tab]").forEach(function (other) {
@@ -59,7 +73,10 @@ document.addEventListener("click", function (event) {
   });
   document.querySelectorAll('form[method="get"]').forEach(function (form) {
     var input = form.querySelector('input[type="hidden"][name="' + key + '"]');
-    if (!value) { if (input) input.remove(); return; }
+    if (!value) {
+      if (input) input.remove();
+      return;
+    }
     if (!input) {
       input = document.createElement("input");
       input.type = "hidden";
@@ -74,10 +91,14 @@ document.addEventListener("click", function (event) {
 document.addEventListener("click", function (event) {
   var button = event.target.closest("[data-aa-copy]");
   if (!button) return;
-  navigator.clipboard.writeText(button.previousElementSibling.textContent).then(function () {
-    button.lastChild.textContent = " Copied";
-    setTimeout(function () { button.lastChild.textContent = " Copy"; }, 2000);
-  });
+  navigator.clipboard
+    .writeText(button.previousElementSibling.textContent)
+    .then(function () {
+      button.lastChild.textContent = " Copied";
+      setTimeout(function () {
+        button.lastChild.textContent = " Copy";
+      }, 2000);
+    });
 });
 
 // A page that refreshes itself (`data-aa-refresh`, in seconds) asks for
@@ -89,10 +110,14 @@ document.addEventListener("click", function (event) {
   function refresh() {
     if (document.hidden) return;
     fetch(location.href, { credentials: "same-origin" })
-      .then(function (response) { return response.ok ? response.text() : null; })
+      .then(function (response) {
+        return response.ok ? response.text() : null;
+      })
       .then(function (html) {
         if (!html) return;
-        var fresh = new DOMParser().parseFromString(html, "text/html").getElementById(live.id);
+        var fresh = new DOMParser()
+          .parseFromString(html, "text/html")
+          .getElementById(live.id);
         if (fresh) live.innerHTML = fresh.innerHTML;
       })
       .catch(function () {}); // offline for a moment: the next turn tries again
@@ -106,7 +131,8 @@ document.addEventListener("click", function (event) {
 // the menu, its filter focused.
 (function () {
   const panel = document.querySelector("[data-aa-more]");
-  const link = panel && document.querySelector(`.ads-nav a[href="#${panel.id}"]`);
+  const link =
+    panel && document.querySelector(`.ads-nav a[href="#${panel.id}"]`);
   if (!panel || !link) return;
   const filter = panel.querySelector("[data-aa-filter]");
   const rows = [...panel.querySelectorAll("li")];
@@ -163,14 +189,18 @@ document.addEventListener("click", function (event) {
       link.focus();
     } else if (event.key === "Enter") {
       event.preventDefault();
-      rows.find((row) => !row.hidden)?.querySelector("a").click();
+      rows
+        .find((row) => !row.hidden)
+        ?.querySelector("a")
+        .click();
     }
   });
 
   // The rail's width, in whatever unit the theme gives it: measured.
   function foldedWidth(sidebar) {
     const probe = document.createElement("div");
-    probe.style.cssText = "position: absolute; visibility: hidden; width: var(--ads-sidebar-folded)";
+    probe.style.cssText =
+      "position: absolute; visibility: hidden; width: var(--ads-sidebar-folded)";
     sidebar.append(probe);
     const width = probe.getBoundingClientRect().width;
     probe.remove();
@@ -178,8 +208,8 @@ document.addEventListener("click", function (event) {
   }
 })();
 
-// The search box is a quick finder: as one types, the projects (by name or
-// hostname, `/projects/finder.json`, fetched on first use) and the menu's
+// The search box is a quick finder: as one types, the projects (by name,
+// hostname or label, `/projects/finder.json`, fetched on first use) and the menu's
 // pages that match, in a list under it. Arrows choose, Enter opens the one
 // chosen (or, with none, the search page), Escape closes the list.
 (function () {
@@ -203,6 +233,7 @@ document.addEventListener("click", function (event) {
       label: link.lastElementChild.textContent.trim(),
       icon: link.querySelector(".ads-nav__icon"),
       hosts: [],
+      labels: [],
     }));
   let projects = null;
   let found = [];
@@ -222,9 +253,13 @@ document.addEventListener("click", function (event) {
 
   function rank(item, words) {
     const label = item.label.toLowerCase();
-    const text = [label, ...item.hosts].join(" ").toLowerCase();
+    const text = [label, ...item.hosts, ...item.labels].join(" ").toLowerCase();
     if (!words.every((word) => text.includes(word))) return -1;
-    const where = label.startsWith(words[0]) ? 0 : words.every((w) => label.includes(w)) ? 1 : 2;
+    const where = label.startsWith(words[0])
+      ? 0
+      : words.every((w) => label.includes(w))
+        ? 1
+        : 2;
     return where + (item.archived ? 3 : 0);
   }
 
@@ -257,6 +292,12 @@ document.addEventListener("click", function (event) {
     const label = document.createElement("span");
     label.textContent = item.label;
     link.append(label);
+    for (const name of item.labels) {
+      const badge = document.createElement("span");
+      badge.className = "ads-badge ads-tone-info";
+      badge.textContent = name;
+      link.append(badge);
+    }
     const host = item.hosts.find((h) => h !== item.label);
     const note = item.archived ? "archived" : host;
     if (note) {
@@ -273,7 +314,10 @@ document.addEventListener("click", function (event) {
     const words = field.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
     if (!words.length) return close();
     const known = new Set((projects || []).map((p) => p.href));
-    const items = [...pages.filter((p) => !known.has(p.href)), ...(projects || [])];
+    const items = [
+      ...pages.filter((p) => !known.has(p.href)),
+      ...(projects || []),
+    ];
     found = items
       .map((item) => [rank(item, words), item])
       .filter(([score]) => score >= 0)
@@ -288,7 +332,9 @@ document.addEventListener("click", function (event) {
 
   function choose(index) {
     chosen = index;
-    [...list.children].forEach((option, i) => option.setAttribute("aria-selected", String(i === index)));
+    [...list.children].forEach((option, i) =>
+      option.setAttribute("aria-selected", String(i === index)),
+    );
     if (index < 0) {
       field.removeAttribute("aria-activedescendant");
     } else {
@@ -309,7 +355,10 @@ document.addEventListener("click", function (event) {
     if (event.key === "Escape" && !list.hidden) {
       event.preventDefault();
       close();
-    } else if ((event.key === "ArrowDown" || event.key === "ArrowUp") && found.length) {
+    } else if (
+      (event.key === "ArrowDown" || event.key === "ArrowUp") &&
+      found.length
+    ) {
       event.preventDefault();
       if (list.hidden) return show();
       const step = event.key === "ArrowDown" ? 1 : -1;

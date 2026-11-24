@@ -128,26 +128,31 @@ class DashboardController(Controller):
         sort: FromQuery[str] = DEFAULT_SORT,
         starred: FromQuery[str] = "",
         archived: FromQuery[str] = "",
+        label: FromQuery[str] = "",
     ) -> Template:
         """The user's projects, and those shared with them, and their figures
         over a range, compared with the period before. `sort` names a column
         ("-" reverses it); `starred` keeps the starred projects only;
-        `archived` shows the archived ones instead, their figures alone."""
+        `archived` shows the archived ones instead, their figures alone;
+        `label` keeps those of the user's that have it. The totals are those
+        of the projects shown."""
         if sort.removeprefix("-") not in SORTS:
             sort = DEFAULT_SORT
-        projects = sidebar.archived if archived else sidebar.projects + sidebar.shared
+        label = sidebar.label_named(label.strip())
+        listed = sidebar.archived if archived else sidebar.projects + sidebar.shared
         stars = set(
             await db.scalars(
                 select(ProjectStar.project_id).where(ProjectStar.user_id == user.id)
             )
         )
+        projects = sidebar.labelled(listed, label) if label else listed
+        shown = [p for p in projects if p.id in stars or not starred]
         tz = ZoneInfo(user.timezone)
         now = stats_service.now  # one clock for the period, the alerts, "live"
         key = range_key or remembered or DASHBOARD_RANGE
-        choice = await choose_range(db, projects, key, tz, now, start, end)
-        overview = await stats_service.get_overview(projects, choice.period, tz)
+        choice = await choose_range(db, shown, key, tz, now, start, end)
+        overview = await stats_service.get_overview(shown, choice.period, tz)
         hidden = await dismissed(db, user, now)
-        shown = [p for p in projects if p.id in stars or not starred]
         # The owner's to fix: a viewer sees the figures only, and an archived
         # project records nothing, so it has nothing to fix.
         mine = [] if archived else [p for p in shown if p.owner_id == user.id]
@@ -179,11 +184,20 @@ class DashboardController(Controller):
             "sort": sort,
             "starred": bool(starred),
             "archived": bool(archived),
+            "label": label,
+            "labels": sidebar.label_names(listed),
             "any_archived": bool(sidebar.archived),
             "any_star": bool(stars),
             "totals": totals([overview[p.id] for p in shown]) if shown else None,
             **range_context(
-                choice, now, start, end, sort=sort, starred=starred, archived=archived
+                choice,
+                now,
+                start,
+                end,
+                sort=sort,
+                starred=starred,
+                archived=archived,
+                label=label,
             ),
         }
         return Template("dashboard/index.html", context=context)

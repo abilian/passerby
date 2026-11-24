@@ -217,3 +217,17 @@ class ProjectStar(UUIDAuditBase):
 
     user_id: Mapped[UUID] = mapped_column(ForeignKey("user.id"), index=True)
     project_id: Mapped[UUID] = mapped_column(ForeignKey("project.id"), index=True)
+
+
+MAX_LABEL = 50
+
+
+class ProjectLabel(UUIDAuditBase):
+    """A name the owner sorts projects by: the overview shows a label's
+    projects alone. Names that differ by case only are one label (the
+    settings keep the spelling in use)."""
+
+    __table_args__ = (UniqueConstraint("project_id", "name"),)
+
+    project_id: Mapped[UUID] = mapped_column(ForeignKey("project.id"), index=True)
+    name: Mapped[str] = mapped_column(String(MAX_LABEL))

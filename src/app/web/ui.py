@@ -16,6 +16,7 @@ from functools import cache, cached_property
 from hashlib import sha256
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar
+from urllib.parse import urlencode
 
 import pycountry
 from markupsafe import Markup
@@ -26,7 +27,7 @@ from app.reporting.stats import MIN_VISITS
 from app.text import duration, num, when
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Iterable, Sequence
     from uuid import UUID
 
     from app.projects.models import Project
@@ -51,6 +52,14 @@ MENU_PROJECTS = 6
 # the menu's entry that opens it: app.js finds the one from the other.
 MORE_PANEL = "more-projects"
 MORE_PROJECTS = {"href": f"#{MORE_PANEL}", "label": "More projects", "icon": "dots"}
+
+
+OVERVIEW = "/dashboard/"
+
+
+def label_url(name: str) -> str:
+    """The overview of a label's projects."""
+    return f"{OVERVIEW}?{urlencode({'label': name})}"
 
 
 def entries(projects: list[Project]) -> list[dict[str, str]]:
@@ -81,7 +90,29 @@ class Sidebar:
     attention: int = 0
     # The starred projects' ids, the latest starred first.
     stars: list[UUID] = field(default_factory=list)
+    # The labels of the user's own projects, by project id.
+    labels: dict[UUID, list[str]] = field(default_factory=dict)
     more_panel: ClassVar[str] = MORE_PANEL
+
+    def labels_of(self, project: Project) -> list[str]:
+        """A project's labels, by name; none for one that isn't theirs."""
+        return sorted(self.labels.get(project.id, []), key=str.casefold)
+
+    def label_names(self, projects: Iterable[Project]) -> list[str]:
+        """The labels these projects have, by name, each once."""
+        names = {name.casefold(): name for p in projects for name in self.labels_of(p)}
+        return [names[key] for key in sorted(names)]
+
+    def label_named(self, text: str) -> str:
+        """A label as it is spelled, from its name in any case; the text
+        itself when no project has it."""
+        every = self.label_names([*self.projects, *self.archived])
+        return next((n for n in every if n.casefold() == text.casefold()), text)
+
+    def labelled(self, projects: Iterable[Project], label: str) -> list[Project]:
+        """Those of the projects that have the label."""
+        key = label.casefold()
+        return [p for p in projects if key in {n.casefold() for n in self.labels_of(p)}]
 
     def shown(self, projects: list[Project]) -> list[Project]:
         """The projects a menu section lists: all of them up to
@@ -108,8 +139,8 @@ class Sidebar:
 
     def nav(self, path: str) -> list[dict[str, Any]]:
         """The menu, as the design system's nav macro takes it, on the page
-        at `path`: on one of the user's own projects, the project's pages
-        first. A project's favicon stands for it; one without shows its
+        at `path`: the overview, and that of each label; on one of the
+        user's own projects, the project's pages first. A project's favicon stands for it; one without shows its
         initial when folded. Past `MENU_PROJECTS`, a section lists some
         projects only (`shown`), and "More projects" opens a panel of the
         others (`more`, in the page's MORE_PANEL); the overview lists
@@ -119,10 +150,14 @@ class Sidebar:
                 "section": None,
                 "items": [
                     {
-                        "href": "/dashboard/",
+                        "href": OVERVIEW,
                         "label": "Overview",
                         "icon": "layout-dashboard",
-                    }
+                    },
+                    *(
+                        {"href": label_url(name), "label": name, "icon": "tag"}
+                        for name in self.label_names(self.projects)
+                    ),
                 ],
             },
         ]
@@ -171,9 +206,11 @@ class Sidebar:
             groups.append({"section": "Administration", "items": admin})
         return groups
 
-    @staticmethod
-    def current(path: str) -> str:
-        """The menu entry a page belongs to: a project's pages, the project."""
+    def current(self, path: str, label: str = "") -> str:
+        """The menu entry a page belongs to: a project's pages, the project;
+        the overview of a label (`?label=`), the label."""
+        if path == OVERVIEW and label.strip():
+            return label_url(self.label_named(label.strip()))
         match = PROJECT_PAGE.match(path)
         return match.group(0) if match else path
 

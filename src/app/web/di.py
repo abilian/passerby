@@ -6,6 +6,7 @@ from collections.abc import (  # noqa: TC003 - Dishka needs this at runtime
     AsyncIterator,
     Iterable,
 )
+from typing import TYPE_CHECKING
 
 from dishka import Provider, Scope, from_context, provide
 from dishka.integrations.litestar import LitestarProvider
@@ -23,7 +24,7 @@ from app.accounts.sessions import Sessions
 from app.config import Settings
 from app.db import utcnow
 from app.projects.icons import IconFetcher, icon_client
-from app.projects.models import Project, ProjectStar
+from app.projects.models import Project, ProjectLabel, ProjectStar
 from app.reporting.stats import AsyncStatsService
 from app.sharing.models import ProjectViewer
 from app.tracking.geoip import GeoIP
@@ -39,6 +40,9 @@ from .repositories import (
 )
 from .routes.attention import bell_count
 from .ui import Sidebar
+
+if TYPE_CHECKING:
+    from uuid import UUID
 
 
 class CoreProvider(Provider):
@@ -193,6 +197,14 @@ class RequestContextProvider(Provider):
             .join(ProjectViewer, ProjectViewer.project_id == Project.id)
             .where(ProjectViewer.user_id == user.id)
         )
+        # The owner's way of sorting projects: no label of a shared project.
+        labels: dict[UUID, list[str]] = {}
+        for project_id, name in await project_repo.session.execute(
+            select(ProjectLabel.project_id, ProjectLabel.name)
+            .join(Project, Project.id == ProjectLabel.project_id)
+            .where(Project.owner_id == user.id)
+        ):
+            labels.setdefault(project_id, []).append(name)
         active = [p for p in owned if p.is_active]
         return Sidebar(
             active,
@@ -202,6 +214,7 @@ class RequestContextProvider(Provider):
             shared=[p for p in by_name(shared) if p.is_active],
             attention=await bell_count(request, stats, user, active),
             stars=latest_stars,
+            labels=labels,
         )
 
 

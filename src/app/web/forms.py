@@ -14,6 +14,7 @@ from litestar.middleware.rate_limit import RateLimitConfig
 from litestar.params import Body, CookieParameter, QueryParameter
 
 from app.projects.models import (
+    MAX_LABEL,
     host_of,
     is_trackable_hostname,
     normalize_hostname,
@@ -31,6 +32,8 @@ from app.reporting.periods import (
 from app.web.security import client_key
 
 if TYPE_CHECKING:
+    from collections.abc import Iterable
+
     from litestar.types import Message, Scope
 
 FormBody = Body(media_type=RequestEncodingType.URL_ENCODED)
@@ -179,6 +182,29 @@ def parse_asn(text: str) -> int:
 def parse_asns(text: str) -> str:
     asns = {parse_asn(item) for item in text.split(",") if item.strip()}
     return ", ".join(str(asn) for asn in sorted(asns))
+
+
+MAX_LABELS = 10
+
+
+def parse_labels(texts: Iterable[str], in_use: Iterable[str]) -> list[str]:
+    """A project's labels, from names or comma-separated names. Names that
+    differ by case are one label, spelled as it already is where it's
+    `in_use`, else as first given."""
+    spelling = {name.casefold(): name for name in in_use}
+    labels: dict[str, str] = {}
+    for item in ",".join(texts).split(","):
+        name = " ".join(item.split())
+        if len(name) > MAX_LABEL:
+            msg = f"A label has {MAX_LABEL} characters at most."
+            raise FormError(msg)
+        if name:
+            key = name.casefold()
+            labels.setdefault(key, spelling.get(key, name))
+    if len(labels) > MAX_LABELS:
+        msg = f"A project has {MAX_LABELS} labels at most."
+        raise FormError(msg)
+    return sorted(labels.values(), key=str.casefold)
 
 
 def parse_retention(text: str) -> int | None:

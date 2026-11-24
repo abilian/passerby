@@ -3,7 +3,7 @@ the hostnames no project claims yet."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING, Annotated, Any
 from uuid import UUID  # noqa: TC003 - Litestar reads it at runtime
@@ -37,6 +37,7 @@ from app.projects.icons import (
 from app.projects.models import (
     HostPattern,
     Project,
+    ProjectLabel,
     ProjectStar,
     Site,
     StatusEnum,
@@ -58,6 +59,7 @@ from app.web.forms import (
     FormError,
     parse_asns,
     parse_countries,
+    parse_labels,
     parse_networks,
     parse_patterns,
     parse_retention,
@@ -76,10 +78,17 @@ if TYPE_CHECKING:
 
 @dataclass
 class GeneralForm:
-    """The project's name and hostnames."""
+    """The project's name, hostnames and labels: the ticked ones (a string
+    when there is one, as forms are read), and new ones."""
 
     name: str
     patterns: str = ""
+    labels: list[str] | str = field(default_factory=list)
+    new_labels: str = ""
+
+    @property
+    def ticked(self) -> list[str]:
+        return [self.labels] if isinstance(self.labels, str) else self.labels
 
 
 @dataclass
@@ -150,6 +159,25 @@ async def apply_general(db: AsyncSession, project: Project, form: GeneralForm) -
     ]
 
 
+def chosen_labels(
+    sidebar: Sidebar, form: GeneralForm, project: Project | None = None
+) -> list[str]:
+    """The labels a form gives a project (a new one: none yet), spelled as
+    on the user's other projects."""
+    others = [
+        p
+        for p in (*sidebar.projects, *sidebar.archived)
+        if project is None or p.id != project.id
+    ]
+    return parse_labels([*form.ticked, form.new_labels], sidebar.label_names(others))
+
+
+async def set_labels(db: AsyncSession, project: Project, labels: list[str]) -> None:
+    """Replace the project's labels."""
+    await db.execute(delete(ProjectLabel).where(ProjectLabel.project_id == project.id))
+    db.add_all(ProjectLabel(project_id=project.id, name=name) for name in labels)
+
+
 def apply_privacy(project: Project, form: PrivacyForm) -> None:
     """Validate the privacy settings, then copy them onto the project."""
     ignored_ips = parse_networks(form.ignored_ips)
@@ -183,11 +211,13 @@ SETTINGS = {
     "alerts": "Alerts",
     "sharing": "Sharing",
 }
-FORMS: dict[str, Callable[[Project], Any]] = {
-    "": lambda p: GeneralForm(
-        name=p.name, patterns="\n".join(h.pattern for h in p.host_patterns)
+FORMS: dict[str, Callable[[Project, Sidebar], Any]] = {
+    "": lambda p, sidebar: GeneralForm(
+        name=p.name,
+        patterns="\n".join(h.pattern for h in p.host_patterns),
+        labels=sidebar.labels_of(p),
     ),
-    "privacy": lambda p: PrivacyForm(
+    "privacy": lambda p, _: PrivacyForm(
         respect_dnt="on" if p.respect_dnt else "",
         consent_exempt="on" if p.consent_exempt else "",
         ignored_ips=p.ignored_ips,
@@ -195,7 +225,7 @@ FORMS: dict[str, Callable[[Project], Any]] = {
         excluded_asns=p.excluded_asns,
         retention_days=str(p.retention_days or ""),
     ),
-    "alerts": lambda p: AlertsForm(
+    "alerts": lambda p, _: AlertsForm(
         webhook_url=p.webhook_url, email_alerts="on" if p.email_alerts else ""
     ),
 }
@@ -233,7 +263,8 @@ async def settings_page(
         "project": project,
         "section": section,
         "sections": SETTINGS,
-        "form": form or (FORMS[section](project) if section in FORMS else None),
+        "form": form
+        or (FORMS[section](project, sidebar) if section in FORMS else None),
         "sites": sites,
         # The watched sites' status, by site.
         "uptimes": {u.site.id: u for u in await uptimes(db, project.id, utcnow())},
@@ -331,6 +362,7 @@ async def delete_project(db: AsyncSession, project: Project) -> None:
         ShareLink,
         ProjectViewer,
         ProjectStar,
+        ProjectLabel,
         Goal,
         Funnel,
         Segment,
@@ -377,7 +409,7 @@ class ProjectsController(Controller):
         self, sidebar: FromDishka[Sidebar], db: FromDishka[AsyncSession]
     ) -> list[dict[str, Any]]:
         """Every project the user can open, for the top bar's quick finder
-        (app.js): its menu entry, and the hostnames it is found by."""
+        (app.js): its menu entry, and the hostnames and labels it is found by."""
         projects = [*sidebar.projects, *sidebar.shared, *sidebar.archived]
         hostnames = await sites_of(db, projects)
         return [
@@ -386,6 +418,7 @@ class ProjectsController(Controller):
                 "hosts": sorted(
                     {*(h.pattern for h in p.host_patterns), *hostnames.get(p.id, [])}
                 ),
+                "labels": sidebar.labels_of(p),
                 "archived": not p.is_active,
             }
             for p, entry in zip(projects, entries(projects), strict=True)
@@ -400,8 +433,8 @@ class ProjectsController(Controller):
         db: FromDishka[AsyncSession],
         q: FromQuery[str] = "",
     ) -> Template | Redirect:
-        """The user's projects whose name, hostnames or sites contain the
-        words; straight to the project when only one does."""
+        """The user's projects whose name, hostnames, sites or labels contain
+        the words; straight to the project when only one does."""
         words = q.lower().split()
         projects = [*sidebar.projects, *sidebar.archived]
         hostnames = await sites_of(db, projects)
@@ -409,7 +442,12 @@ class ProjectsController(Controller):
         def text(project: Project) -> str:
             patterns = [p.pattern for p in project.host_patterns]
             return " ".join(
-                [project.name, *patterns, *hostnames.get(project.id, [])]
+                [
+                    project.name,
+                    *patterns,
+                    *hostnames.get(project.id, []),
+                    *sidebar.labels_of(project),
+                ]
             ).lower()
 
         found = [p for p in projects if words and all(w in text(p) for w in words)]
@@ -447,6 +485,7 @@ class ProjectsController(Controller):
     ) -> Redirect | Template:
         project = Project(name="", owner_id=user.id, host_patterns=[])
         try:
+            labels = chosen_labels(sidebar, data)
             apply_privacy(project, data)
             await apply_general(db, project, data)
         except FormError as e:
@@ -457,6 +496,7 @@ class ProjectsController(Controller):
         await icons.refresh(project)
         db.add(project)
         await db.flush()
+        await set_labels(db, project, labels)
         return Redirect(path=f"/projects/{project.id}/")
 
     @get("/unclaimed/", guards=[staff_guard])
@@ -561,6 +601,7 @@ class ProjectsController(Controller):
     ) -> Redirect | Template:
         hostnames = [p.pattern for p in project.host_patterns]
         try:
+            labels = chosen_labels(sidebar, data, project)
             await apply_general(db, project, data)
         except FormError as e:
             return await settings_page(
@@ -568,6 +609,7 @@ class ProjectsController(Controller):
             )
         if [p.pattern for p in project.host_patterns] != hostnames:
             await icons.refresh(project)
+        await set_labels(db, project, labels)  # last: the fetch holds no write
         return saved(project, "")
 
     @post("/{project_id:uuid}/settings/privacy/")
