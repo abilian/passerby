@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any, cast
 
+from neozen.storage.sqlalchemy.purge import purge_expired
 from sqlalchemy import delete, select
 
 from app.db import StoreEntry
@@ -50,7 +51,8 @@ async def _delete_visits(db: AsyncSession, *where: Any) -> tuple[int, int]:
 
 async def purge(db: AsyncSession, now: datetime, excluded_days: int) -> Purged:
     """Delete excluded visits older than `excluded_days`, each project's
-    visits older than its retention period, stale unclaimed hostnames, and expired store entries."""
+    visits older than its retention period, stale unclaimed hostnames,
+    expired store entries, and what expired in NeoZen's tables."""
     visits, events = await _delete_visits(
         db,
         Visit.excluded_reason.is_not(None),
@@ -75,4 +77,6 @@ async def purge(db: AsyncSession, now: datetime, excluded_days: int) -> Purged:
     )
     # The rate limits' counts, a minute old.
     await db.execute(delete(StoreEntry).where(StoreEntry.expires_at < now))
+    # Sessions, and sign-ins through the identity provider nobody finished.
+    await purge_expired(db, now)
     return Purged(visits, events, hosts)

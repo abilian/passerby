@@ -6,8 +6,10 @@ from datetime import timedelta
 from typing import TYPE_CHECKING
 
 import pytest
+from neozen.storage.sqlalchemy.models import OAuthState, Session
 from sqlalchemy import func, select
 
+from app.accounts.models import User
 from app.filtering.models import ExcludedReason
 from app.housekeeping.retention import purge
 from app.projects.models import UnclaimedHost
@@ -80,3 +82,37 @@ async def test_stale_unclaimed_hosts(db_session, world) -> None:
     assert purged.unclaimed_hosts == 1
     hostnames = list(await db_session.scalars(select(UnclaimedHost.hostname)))
     assert hostnames == ["new.example.com"]
+
+
+async def test_expired_sessions_and_sign_ins_go(db_session) -> None:
+    user = User.new("ada@example.com", "ada")
+    db_session.add(user)
+    await db_session.flush()
+    for name, expires_at in [
+        ("old", NOW - timedelta(minutes=1)),
+        ("new", NOW + timedelta(minutes=1)),
+    ]:
+        db_session.add_all(
+            [
+                Session(
+                    token_hash=name,
+                    subject_id=user.subject_id,
+                    created_at=NOW,
+                    expires_at=expires_at,
+                    last_activity_at=NOW,
+                ),
+                OAuthState(
+                    state=name,
+                    code_verifier="v",
+                    redirect_uri="https://stats.example.com/",
+                    provider_id="oidc",
+                    expires_at=expires_at,
+                ),
+            ]
+        )
+    await db_session.flush()
+
+    await purge(db_session, NOW, excluded_days=30)
+
+    assert list(await db_session.scalars(select(Session.token_hash))) == ["new"]
+    assert list(await db_session.scalars(select(OAuthState.state))) == ["new"]

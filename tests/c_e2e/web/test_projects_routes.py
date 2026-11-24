@@ -44,6 +44,8 @@ PUBLIC = {
     "/t.gif",
     "/auth/login",
     "/auth/logout",
+    "/auth/oidc",  # signing in, too: test_oidc_sign_in.py
+    "/auth/oidc/callback",
     "/static/{file_path:path}",
     "/share/{token:str}",  # the link is the key
     "/share/{token:str}/details/{table:str}",

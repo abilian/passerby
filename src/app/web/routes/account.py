@@ -8,16 +8,19 @@ from zoneinfo import ZoneInfo
 
 from dishka.integrations.litestar import FromDishka, inject
 from litestar import Controller, Request, get, post
+from litestar.exceptions import ClientException
 from litestar.params import FromQuery  # noqa: TC002 - Litestar reads it at runtime
 from litestar.response import Redirect, Template
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession  # noqa: TC002 - Dishka
 
 from app.accounts.models import User  # noqa: TC001 - Dishka
+from app.accounts.oidc import Identities  # noqa: TC001 - Dishka
 from app.accounts.sessions import Sessions  # noqa: TC001 - Dishka
 from app.alerts.models import Frequency, ReportSubscription
 from app.db import utcnow
 from app.web.auth.guards import auth_guard
+from app.web.auth.identity import oidc_guard, reason, to_provider
 from app.web.auth.session import SessionManager  # noqa: TC001 - Dishka
 from app.web.forms import PASSWORD_ATTEMPTS, FormBody
 from app.web.ui import Sidebar  # noqa: TC001 - Dishka
@@ -31,7 +34,14 @@ NOTICES = {
     "sessions": "Every other device is signed out.",
     "revoked": "The API token is revoked: it no longer opens the API.",
     "reports": "Your email reports are saved.",
+    "linked": "Your identity is linked: it signs you in from now on.",
+    "unlinked": "Your identity is unlinked.",
 }
+
+
+@dataclass
+class LinkForm:
+    current: str
 
 
 @dataclass
@@ -59,7 +69,11 @@ class AccountController(Controller):
 
     @staticmethod
     async def page(
-        db: AsyncSession, user: User, sidebar: Sidebar, **context: Any
+        db: AsyncSession,
+        user: User,
+        sidebar: Sidebar,
+        identities: Identities,
+        **context: Any,
     ) -> Template:
         status = 400 if context.get("error") else 200
         reports = dict(
@@ -75,7 +89,13 @@ class AccountController(Controller):
         )
         return Template(
             "account.html",
-            context={"user": user, "sidebar": sidebar, "reports": reports, **context},
+            context={
+                "user": user,
+                "sidebar": sidebar,
+                "reports": reports,
+                "identity": await identities.linked(user),
+                **context,
+            },
             status_code=status,
         )
 
@@ -83,13 +103,24 @@ class AccountController(Controller):
     @inject
     async def account(
         self,
+        request: Request,
         user: FromDishka[User],
         sidebar: FromDishka[Sidebar],
+        identities: FromDishka[Identities],
         db: FromDishka[AsyncSession],
         done: FromQuery[str] = "",
+        refused: FromQuery[str] = "",
     ) -> Template:
-        """The account page; `done` names what was just changed."""
-        return await self.page(db, user, sidebar, notice=NOTICES.get(done, ""))
+        """The account page; `done` names what was just changed, `refused`
+        why the identity provider's sign-in, or link, was."""
+        return await self.page(
+            db,
+            user,
+            sidebar,
+            identities,
+            notice=NOTICES.get(done, ""),
+            error=reason(request, refused),
+        )
 
     @post("/password", middleware=[PASSWORD_ATTEMPTS.middleware])
     @inject
@@ -100,19 +131,50 @@ class AccountController(Controller):
         sidebar: FromDishka[Sidebar],
         session_manager: FromDishka[SessionManager],
         sessions: FromDishka[Sessions],
+        identities: FromDishka[Identities],
         db: FromDishka[AsyncSession],
         data: Annotated[PasswordForm, FormBody],
     ) -> Redirect | Template:
         """Change one's password, knowing the current one. Rate-limited like
         the login: it checks a password."""
         if problem := password_problem(user, data):
-            return await self.page(db, user, sidebar, error=problem)
+            return await self.page(db, user, sidebar, identities, error=problem)
         user.set_password(data.new)
         # Whoever else held a session (a stolen cookie, a forgotten
         # computer) is out; this device stays in with a fresh one.
         return await self.everyone_out_but_here(
             request, user, sessions, session_manager, "password"
         )
+
+    @post("/identity", guards=[oidc_guard], middleware=[PASSWORD_ATTEMPTS.middleware])
+    @inject
+    async def link_identity(
+        self,
+        request: Request,
+        user: FromDishka[User],
+        sidebar: FromDishka[Sidebar],
+        identities: FromDishka[Identities],
+        db: FromDishka[AsyncSession],
+        data: Annotated[LinkForm, FormBody],
+    ) -> Redirect | Template:
+        """Link one's identity at the provider, knowing the password: a
+        session alone (a borrowed computer) doesn't add a way in."""
+        if not user.check_password(data.current):
+            problem = "The current password is wrong."
+            return await self.page(db, user, sidebar, identities, error=problem)
+        return await to_provider(request, identities, link_to=user)
+
+    @post("/identity/unlink", guards=[oidc_guard])
+    @inject
+    async def unlink_identity(
+        self, user: FromDishka[User], identities: FromDishka[Identities]
+    ) -> Redirect:
+        """Unlink it, as long as a password still signs the account in."""
+        if not user.has_password:
+            msg = "Without a password, only this identity signs you in."
+            raise ClientException(msg)
+        await identities.unlink(user)
+        return Redirect(path="/account/", query_params={"done": "unlinked"})
 
     @post("/sessions/end")
     @inject
@@ -147,12 +209,13 @@ class AccountController(Controller):
         self,
         user: FromDishka[User],
         sidebar: FromDishka[Sidebar],
+        identities: FromDishka[Identities],
         db: FromDishka[AsyncSession],
     ) -> Template:
         """A new API token, replacing any other. Shown once, on this answer:
         never in a URL, and only its hash is stored."""
         token = user.generate_api_token(expires_in_days=TOKEN_DAYS)
-        return await self.page(db, user, sidebar, token=token)
+        return await self.page(db, user, sidebar, identities, token=token)
 
     @post("/reports")
     @inject

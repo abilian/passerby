@@ -10,13 +10,27 @@ from dishka.integrations.litestar import FromDishka, inject
 from litestar import Controller, Request, Response, get, post
 from litestar.enums import RequestEncodingType
 from litestar.exceptions import ClientException
-from litestar.params import Body, JSONBody
+from litestar.params import (
+    Body,
+    FromQuery,
+    JSONBody,
+    QueryParameter,
+)
 from litestar.response import Redirect, Template
 from sqlalchemy.ext.asyncio import AsyncSession  # noqa: TC002 - Dishka
 
 from app.accounts.models import User  # noqa: TC001 - Dishka
+from app.accounts.oidc import CALLBACK_PATH, Identities, SignInRefusedError
 from app.accounts.users import authenticate
-from app.web.auth.guards import auth_guard
+from app.web.auth.guards import auth_guard, get_current_user
+from app.web.auth.identity import (
+    STATE_COOKIE,
+    oidc_guard,
+    reason,
+    set_state,
+    to_provider,
+    to_reason,
+)
 from app.web.auth.session import SessionManager  # noqa: TC001
 from app.web.forms import PASSWORD_ATTEMPTS
 
@@ -41,9 +55,15 @@ class AuthController(Controller):
     include_in_schema = False  # pages, not the API: /docs is the API's
 
     @get("/login")
-    async def login_form(self) -> Template:
-        """Render login form."""
-        return Template(template_name="auth/login.html")
+    async def login_form(
+        self, request: Request, refused: FromQuery[str] = ""
+    ) -> Template:
+        """Render login form; `refused` names why the identity provider's
+        sign-in was."""
+        return Template(
+            template_name="auth/login.html",
+            context={"error": reason(request, refused)},
+        )
 
     def _login_error(self, message: str) -> Template:
         """Render login form with error message."""
@@ -69,6 +89,47 @@ class AuthController(Controller):
             return self._login_error("Invalid email or password")
         response = Redirect(path="/dashboard/")
         await session_manager.sign_in(request, response, user)
+        return response
+
+    @post("/oidc", guards=[oidc_guard], middleware=[PASSWORD_ATTEMPTS.middleware])
+    @inject
+    async def oidc(
+        self, request: Request, identities: FromDishka[Identities]
+    ) -> Redirect:
+        """Sign in through the identity provider. Rate-limited, as each
+        attempt is kept until it expires."""
+        return await to_provider(request, identities)
+
+    @get(CALLBACK_PATH.removeprefix(path), guards=[oidc_guard])
+    @inject
+    async def oidc_callback(
+        self,
+        request: Request,
+        identities: FromDishka[Identities],
+        session_manager: FromDishka[SessionManager],
+        code: FromQuery[str] = "",
+        oauth_state: Annotated[str, QueryParameter(name="state")] = "",
+        error: FromQuery[str] = "",
+    ) -> Redirect:
+        """Back from the identity provider: signed in, or linked to the
+        account that asked for it."""
+        try:
+            result = await identities.receive(
+                code,
+                oauth_state,
+                browser_state=request.cookies.get(STATE_COOKIE),
+                error=error,
+            )
+            if result.existing_subject_id:
+                await identities.link(get_current_user(request), result)
+                response = Redirect(path="/account/", query_params={"done": "linked"})
+            else:
+                user = await identities.account_of(result.user_info)
+                response = Redirect(path="/dashboard/")
+                await session_manager.sign_in(request, response, user)
+        except SignInRefusedError as refused:
+            response = to_reason(request, refused)
+        set_state(request, response, "")
         return response
 
     @post("/logout")

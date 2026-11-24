@@ -26,6 +26,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.accounts.models import Role, User
+from app.accounts.oidc import IdentityProvider
 from app.config import Settings
 from app.db import utcnow
 from app.projects.icons import IconFetcher, icon_client
@@ -33,6 +34,7 @@ from app.projects.models import HostPattern, Project, Site
 from app.tracking.models import Event, Visit
 from app.web.di import CoreProvider, get_providers
 from app.web.main import create_app
+from tests.identity_provider import FakeProvider
 from tests.schema import create_tables, drop_tables
 
 if TYPE_CHECKING:
@@ -93,6 +95,18 @@ def db_session() -> Generator[Session, None, None]:
 class TestCoreProvider(CoreProvider):
     """The production core provider, without the network."""
 
+    def __init__(self, fake_provider: FakeProvider) -> None:
+        super().__init__()
+        self.fake_provider = fake_provider
+
+    @provide
+    async def identity_provider(
+        self, settings: Settings
+    ) -> AsyncIterator[IdentityProvider]:
+        """The tests' identity provider, which only their settings name."""
+        async with self.fake_provider.client() as client:
+            yield IdentityProvider(settings, client)
+
     @provide
     async def icon_fetcher(self) -> AsyncIterator[IconFetcher]:
         """No network in tests: every site answers 404, so no project gets
@@ -106,12 +120,14 @@ async def public_address(hostname: str) -> list[str]:
     return ["93.184.215.14"]
 
 
-def create_test_app(test_settings: E2ETestSettings) -> Litestar:
+def create_test_app(
+    test_settings: E2ETestSettings, fake_provider: FakeProvider | None = None
+) -> Litestar:
     """The production app, with the test settings and no network."""
     return create_app(
         test_settings,
         providers=[
-            TestCoreProvider(),
+            TestCoreProvider(fake_provider or FakeProvider()),
             *(p for p in get_providers() if not isinstance(p, CoreProvider)),
         ],
     )

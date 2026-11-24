@@ -186,6 +186,12 @@ class User(UUIDAuditBase):
     def is_active(self, active: bool) -> None:
         self.subject.is_active = active
 
+    @property
+    def has_password(self) -> bool:
+        """Whether a password can sign the account in: one made through the
+        identity provider has none until it is given one."""
+        return self.subject.hashed_password is not None
+
     def set_password(self, password: str) -> None:
         """Set the user's password (hashed). Ending the account's other
         sessions is the caller's: see `app.accounts.sessions`."""

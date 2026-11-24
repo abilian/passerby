@@ -32,13 +32,14 @@ def generated_password() -> str:
 async def create_user(
     db: AsyncSession,
     email: str,
-    password: str,
+    password: str | None,
     *,
     username: str = "",
     superuser: bool = False,
 ) -> User:
     """A new user, added to the session. The username defaults to the
-    email's local part; an administrator is staff too."""
+    email's local part; an administrator is staff too. Without a password,
+    only the identity provider signs the account in."""
     email = normalize_email(email)
     if await db.scalar(select(Subject.id).where(Subject.email == email)):
         msg = f"A user with email {email} already exists"

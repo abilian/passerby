@@ -9,10 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Sign-in through an identity provider** (OpenID Connect), beside passwords, for instances that name one (`OIDC_ISSUER`). Verified addresses under the allowed domains open their account, or a new one; administrators link theirs from their account page. The [guide](https://analytics.lab.abilian.com/operations/identity-provider/) says how to set it up.
 - **Labels** sort projects into sets, such as one's own sites and one's clients'. They are set in a project's General settings. The menu opens an overview of each, with the totals of its projects alone, and the quick finder finds projects by them. Viewers and share links don't see them.
 
 ### Changed
 
+- **The daily purge** deletes expired sessions too.
 - **The overview** with **Starred** or a label computes the figures of the projects it shows only, and **All time** starts at their first visit.
 
 ## [0.6.1] - 2026-11-23

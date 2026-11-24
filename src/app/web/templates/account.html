@@ -1,4 +1,4 @@
-{#- The signed-in user's own account: password, API token, email reports. -#}
+{#- The signed-in user's own account: password, identity, API token, email reports. -#}
 {% extends "base.html" %}
 {% block page_title %}Your account{% endblock %}
 {% block heading %}Your account{% endblock %}
@@ -9,6 +9,8 @@
 {% if error %}<div class="ads-alert ads-tone-danger" role="alert"><div class="ads-alert__desc">{{ error }}</div></div>{% endif %}
 
 <div class="ads-grid ads-col-lg">
+  {% set settings = request.app.state.settings %}
+  {% if user.has_password %}
   <form class="ads-card" method="post" action="/account/password">
     <div class="ads-card__head"><h2 class="ads-card__title">Password</h2></div>
     <div class="ads-card__body ads-stack">
@@ -28,6 +30,33 @@
       <div><button class="ads-btn ads-btn--primary">Change the password</button></div>
     </div>
   </form>
+  {% else %}
+  <div class="ads-card">
+    <div class="ads-card__head"><h2 class="ads-card__title">Password</h2></div>
+    <div class="ads-card__body"><p class="ads-muted">This account has no password: an administrator can give it one.</p></div>
+  </div>
+  {% endif %}
+
+  {% if settings.oidc_issuer %}
+  <div class="ads-card">
+    <div class="ads-card__head"><h2 class="ads-card__title">Signing in with {{ settings.oidc_name }}</h2></div>
+    <div class="ads-card__body ads-stack">
+      {% if identity %}
+      <p>Linked to <strong>{{ identity.email or identity.provider_user_id }}</strong>, which signs you in.</p>
+      {% if user.has_password %}<form method="post" action="/account/identity/unlink"><button class="ads-btn">Unlink it</button></form>{% endif %}
+      {% elif user.has_password %}
+      <form class="ads-stack" method="post" action="/account/identity">
+        <div class="ads-field">
+          <label class="ads-label" for="link-current">Current password</label>
+          <input class="ads-input" id="link-current" name="current" type="password" autocomplete="current-password" required aria-describedby="link-help">
+          <span class="ads-help" id="link-help">You then sign in with {{ settings.oidc_name }}, and that identity opens this account from now on.</span>
+        </div>
+        <div><button class="ads-btn">Link my identity</button></div>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
 
   <div class="ads-card">
     <div class="ads-card__head"><h2 class="ads-card__title">Sessions</h2></div>

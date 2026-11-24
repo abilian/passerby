@@ -8,6 +8,7 @@ from collections.abc import (  # noqa: TC003 - Dishka needs this at runtime
 )
 from typing import TYPE_CHECKING
 
+import httpx
 from dishka import Provider, Scope, from_context, provide
 from dishka.integrations.litestar import LitestarProvider
 from litestar import Request  # noqa: TC002 - Dishka resolves this at runtime
@@ -20,6 +21,7 @@ from sqlalchemy.ext.asyncio import (
 )
 
 from app.accounts.models import User  # noqa: TC001 - Dishka resolves this at runtime
+from app.accounts.oidc import Identities, IdentityProvider
 from app.accounts.sessions import Sessions
 from app.config import Settings
 from app.db import utcnow
@@ -43,6 +45,10 @@ from .ui import Sidebar
 
 if TYPE_CHECKING:
     from uuid import UUID
+
+
+# What the identity provider gets to answer, in seconds: someone is waiting.
+OIDC_TIMEOUT = 10
 
 
 class CoreProvider(Provider):
@@ -83,6 +89,14 @@ class CoreProvider(Provider):
         async with icon_client() as client:
             yield IconFetcher(client)
 
+    @provide
+    async def identity_provider(
+        self, settings: Settings
+    ) -> AsyncIterator[IdentityProvider]:
+        """The identity provider, and the HTTP client it is asked with."""
+        async with httpx.AsyncClient(timeout=OIDC_TIMEOUT) as client:
+            yield IdentityProvider(settings, client)
+
 
 class DatabaseProvider(Provider):
     """Database session provider (REQUEST scope)."""
@@ -109,6 +123,13 @@ class RepositoryProvider(Provider):
     def sessions(self, session: AsyncSession, settings: Settings) -> Sessions:
         """Accounts' sign-in sessions, in the request's database session."""
         return Sessions(session, settings)
+
+    @provide
+    def identities(
+        self, session: AsyncSession, settings: Settings, provider: IdentityProvider
+    ) -> Identities:
+        """The accounts' identities, in the request's database session."""
+        return Identities(session, settings, provider)
 
     @provide
     def session_manager(self, settings: Settings, sessions: Sessions) -> SessionManager:

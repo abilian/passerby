@@ -44,6 +44,35 @@ class TestSecretKeyValidation:
         assert settings_with(DEBUG=True, SECRET_KEY="x").secret_key == "x"
 
 
+class TestIdentityProvider:
+    """A provider half configured fails at the start, not at a sign-in."""
+
+    PROVIDER = {
+        "DEBUG": True,
+        "OIDC_ISSUER": "https://login.example.org",
+        "OIDC_CLIENT_ID": "analytics",
+        "OIDC_CLIENT_SECRET": "secret",
+        "PUBLIC_URL": "https://stats.example.com",
+    }
+
+    @pytest.mark.parametrize(
+        "name", ["OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "PUBLIC_URL"]
+    )
+    def test_a_missing_setting_is_named(self, name: str) -> None:
+        with pytest.raises(ValueError, match=f"set {name} too"):
+            settings_with(**{**self.PROVIDER, name: ""})
+
+    def test_none_is_needed_without_an_issuer(self) -> None:
+        assert settings_with(DEBUG=True).oidc_domains == frozenset()
+
+    def test_the_allowed_domains(self) -> None:
+        settings = settings_with(
+            **self.PROVIDER, OIDC_ALLOWED_DOMAINS="Example.com, example.net,\n"
+        )
+
+        assert settings.oidc_domains == {"example.com", "example.net"}
+
+
 class TestGeoIPDegradation:
     """A missing database degrades quietly, and only complains once."""
 
