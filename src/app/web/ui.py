@@ -30,6 +30,8 @@ if TYPE_CHECKING:
     from collections.abc import Iterable, Sequence
     from uuid import UUID
 
+    from neozen.storage.sqlalchemy.models import Organization
+
     from app.projects.models import Project
 
 STATIC_DIR = Path(__file__).parent / "static"
@@ -78,9 +80,9 @@ def entries(projects: list[Project]) -> list[dict[str, str]]:
 
 @dataclass(frozen=True)
 class Sidebar:
-    """What every signed-in page's frame shows: in the menu, the user's
-    active projects, and apart, the archived ones and those others share
-    with them; on the top bar's bell, how many things need their look."""
+    """What every signed-in page's frame shows: in the menu, the active
+    projects the user sets up, and apart, the archived ones and those they
+    only read; on the top bar's bell, how many things need their look."""
 
     projects: list[Project]
     is_staff: bool
@@ -90,9 +92,17 @@ class Sidebar:
     attention: int = 0
     # The starred projects' ids, the latest starred first.
     stars: list[UUID] = field(default_factory=list)
-    # The labels of the user's own projects, by project id.
+    # The labels of the projects they set up, by project id.
     labels: dict[UUID, list[str]] = field(default_factory=dict)
+    # Those they belong to, by name.
+    organizations: list[Organization] = field(default_factory=list)
     more_panel: ClassVar[str] = MORE_PANEL
+
+    @property
+    def by_organization(self) -> bool:
+        """Whether the pages tell organizations apart: for someone who
+        belongs to one, they don't mention any."""
+        return len(self.organizations) > 1
 
     def labels_of(self, project: Project) -> list[str]:
         """A project's labels, by name; none for one that isn't theirs."""
@@ -161,6 +171,9 @@ class Sidebar:
                 ],
             },
         ]
+        # Someone who belongs to one needn't know it is an organization.
+        if self.organizations and not self.by_organization:
+            groups[0]["items"].append(members_page(self.organizations[0], "Members"))
         match = PROJECT_PAGE.match(path)
         own = {str(p.id): p for p in (*self.projects, *self.archived)}
         if match and (project := own.get(match["id"])):
@@ -177,6 +190,13 @@ class Sidebar:
                 {
                     "section": "Shared with you",
                     "items": entries(self.shown(self.shared)),
+                }
+            )
+        if self.by_organization:
+            groups.append(
+                {
+                    "section": "Organizations",
+                    "items": [members_page(o, o.name) for o in self.organizations],
                 }
             )
         if self.is_staff:
@@ -208,16 +228,24 @@ class Sidebar:
 
     def current(self, path: str, label: str = "") -> str:
         """The menu entry a page belongs to: a project's pages, the project;
-        the overview of a label (`?label=`), the label."""
+        the overview of a label (`?label=`), the label; what a form on an
+        organization's members answers, the organization."""
+        if path.startswith("/members/"):
+            return "/".join(path.split("/")[:3]) + "/"
         if path == OVERVIEW and label.strip():
             return label_url(self.label_named(label.strip()))
         match = PROJECT_PAGE.match(path)
         return match.group(0) if match else path
 
 
+def members_page(organization: Organization, label: str) -> dict[str, str]:
+    """The menu entry of an organization's members."""
+    return {"href": f"/members/{organization.id}/", "label": label, "icon": "users"}
+
+
 def project_pages(project: Project) -> list[dict[str, str]]:
-    """A project's pages, as its owner reaches them from the menu; no visit
-    log in consent-exempt mode."""
+    """A project's pages, as those who set it up reach them from the menu; no
+    visit log in consent-exempt mode."""
     base = f"/projects/{project.id}/"
     pages = [
         ("", "Report", "chart-bar"),

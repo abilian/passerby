@@ -19,7 +19,6 @@ if TYPE_CHECKING:
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
-    from app.accounts.models import User
 
 pytestmark = pytest.mark.anyio
 
@@ -124,8 +123,9 @@ async def project(world) -> Project:
 
 
 @pytest.fixture
-def owner(world, project: Project) -> User:
-    return world.user
+def owner(world, project: Project) -> str:
+    """The organization that gets the projects."""
+    return world.organization_id
 
 
 async def count(db: AsyncSession, model: type) -> int:

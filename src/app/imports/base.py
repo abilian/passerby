@@ -53,7 +53,6 @@ if TYPE_CHECKING:
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
-    from app.accounts.models import User
     from app.filtering.models import ExcludedReason
 
 BATCH_SIZE = 5000
@@ -155,10 +154,10 @@ class _Visit:
 class Importer(ABC):
     source: ClassVar[Source]
 
-    def __init__(self, db: AsyncSession, path: Path, owner: User) -> None:
+    def __init__(self, db: AsyncSession, path: Path, organization_id: str) -> None:
         self.db = db
         self.path = path
-        self.owner = owner
+        self.organization_id = organization_id
         self.report = Report()
         self._targets: dict[str, _Target | None] = {}
         self._sites: dict[str, Site] = {}
@@ -234,7 +233,7 @@ class Importer(ABC):
             self.db.add(
                 Project(
                     name=name or pattern,
-                    owner_id=self.owner.id,
+                    organization_id=self.organization_id,
                     host_patterns=[HostPattern(pattern=pattern)],
                 )
             )

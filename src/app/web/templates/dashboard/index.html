@@ -21,7 +21,7 @@
 
 {% block body %}
 {{ m.period_bar() }}
-{% if rows or starred or label %}
+{% if groups or starred or label %}
 {% set t = totals %}
 {# Totals for the projects listed, in one band. #}
 {% if t %}
@@ -48,7 +48,7 @@
 </div>
 {% endif %}
 
-{# Every project, starred ones first. #}
+{# Every project, by organization for someone who belongs to several, starred ones first. #}
 <div class="ads-card">
   <div class="ads-card__head ads-spread">
     <div>
@@ -77,7 +77,7 @@
     {% endif %}
     </div>
   </div>
-  {% if rows %}
+  {% if groups %}
   <div class="ads-table-scroll">
     <table class="ads-table ads-table--nowrap ads-table--vcenter ads-table--hover">
       <thead>
@@ -92,7 +92,10 @@
           {{ sort_th("alerts", "Alerts") }}
         </tr>
       </thead>
+      {# A body per organization, under its name; one alone, without. #}
+      {% for title, rows in groups %}
       <tbody>
+        {% if title %}<tr><th colspan="8" scope="rowgroup">{{ title }}</th></tr>{% endif %}
         {% for row in rows %}
         {% set p, s = row.project, row.stats %}
         <tr>
@@ -134,6 +137,7 @@
         {% endif %}
         {% endfor %}
       </tbody>
+      {% endfor %}
       <tfoot>
         <tr>
           <td><strong>{% if label %}{{ label }}{{ ", archived" if archived else ", starred" if starred }}{% else %}{{ "Archived projects" if archived else "Starred projects" if starred else "All projects" }}{% endif %}</strong></td>

@@ -1,4 +1,5 @@
-"""Who else may read a project's report: share links and viewers."""
+"""Who else may read a project's report: people with an account, and share
+links."""
 
 from __future__ import annotations
 
@@ -16,10 +17,13 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession  # noqa: TC002 - Dishka
 
 from app.accounts.models import User, normalize_email, user_with_email
+from app.accounts.roles import Permission
+from app.organizations.access import Access  # noqa: TC001 - Dishka
+from app.organizations.members import Members  # noqa: TC001 - Dishka
 from app.projects.models import (
     Project,  # noqa: TC001 - Dishka
 )
-from app.sharing.models import ProjectViewer, ShareLink
+from app.sharing.models import ShareLink
 from app.web.auth.guards import (
     auth_guard,
 )
@@ -43,7 +47,7 @@ class EmbedForm:
 
 
 @dataclass
-class ViewerForm:
+class GuestForm:
     email: str = ""
 
 
@@ -99,52 +103,50 @@ class SharingController(Controller):
             )  # fmt: skip
         return Redirect(path=settings_url(project, "sharing") + f"#link-{link.id}")
 
-    @post("/{project_id:uuid}/viewers/")
+    @post("/{project_id:uuid}/guests/")
     @inject
-    async def add_viewer(
+    async def add_guest(
         self,
         user: FromDishka[User],
         sidebar: FromDishka[Sidebar],
         project: FromDishka[Project],
+        access: FromDishka[Access],
+        members: FromDishka[Members],
         db: FromDishka[AsyncSession],
-        data: Annotated[ViewerForm, FormBody],
+        data: Annotated[GuestForm, FormBody],
     ) -> Redirect | Template:
-        """Let someone with an account read the project's report."""
-        settings = settings_url(project, "sharing")
+        """Let someone with an account read the project's report. Whoever
+        reads it already needs nothing more."""
         email = normalize_email(data.email)
-        viewer = await db.scalar(user_with_email(email))
-        if viewer is None:
+        guest = await db.scalar(user_with_email(email))
+        if guest is None:
             error = (
                 f"No account uses {email}: an administrator creates it, "
                 "under Administration > Users."
             )
             return await settings_page(
                 db, user, sidebar, project, "sharing",
-                viewer_error=error, status_code=400,
+                guest_error=error, status_code=400,
             )  # fmt: skip
-        if viewer.id != user.id and not await db.scalar(
-            select(ProjectViewer.id).where(
-                ProjectViewer.project_id == project.id,
-                ProjectViewer.user_id == viewer.id,
-            )
-        ):
-            db.add(ProjectViewer(project_id=project.id, user_id=viewer.id))
-        return Redirect(path=settings + "#access")
+        if not await access.may(guest, Permission.READ, project):
+            await members.add_guest(project, guest, by=user)
+        return Redirect(path=settings_url(project, "sharing") + "#access")
 
-    @post("/{project_id:uuid}/viewers/{viewer_id:uuid}/delete")
+    @post("/{project_id:uuid}/guests/{guest_id:uuid}/delete")
     @inject
-    async def remove_viewer(
+    async def remove_guest(
         self,
-        viewer_id: FromPath[UUID],
+        guest_id: FromPath[UUID],
+        user: FromDishka[User],
         project: FromDishka[Project],
+        members: FromDishka[Members],
         db: FromDishka[AsyncSession],
     ) -> Redirect:
         """Take back someone's access to the report."""
-        await db.execute(
-            delete(ProjectViewer).where(
-                ProjectViewer.id == viewer_id, ProjectViewer.project_id == project.id
-            )
-        )
+        guest = await db.get(User, guest_id)
+        if guest is None:
+            raise NotFoundException(detail="No such account")
+        await members.remove_guest(project, guest, by=user)
         return Redirect(path=settings_url(project, "sharing") + "#access")
 
     @post("/{project_id:uuid}/share/{link_id:uuid}/delete")

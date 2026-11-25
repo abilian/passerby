@@ -25,8 +25,9 @@ from neozen.storage.sqlalchemy.models import Session as SessionRow
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.accounts.models import Role, User
+from app.accounts.models import User
 from app.accounts.oidc import IdentityProvider
+from app.accounts.roles import Role
 from app.config import Settings
 from app.db import utcnow
 from app.projects.icons import IconFetcher, icon_client
@@ -35,6 +36,7 @@ from app.tracking.models import Event, Visit
 from app.web.di import CoreProvider, get_providers
 from app.web.main import create_app
 from tests.identity_provider import FakeProvider
+from tests.organizations import organization_of
 from tests.schema import create_tables, drop_tables
 
 if TYPE_CHECKING:
@@ -168,15 +170,17 @@ def signed_in(db_session: Session, user: User, settings: Settings) -> dict[str, 
 
 
 def add_user(db_session: Session, user: User) -> User:
+    """An account, with its organization."""
     db_session.add(user)
     db_session.commit()
+    organization_of(db_session, user)
     db_session.refresh(user)
     return user
 
 
 @pytest.fixture
 def owner(db_session: Session) -> User:
-    """A user who owns the projects made by `make_project`."""
+    """A user whose organization owns the projects made by `make_project`."""
     return add_user(
         db_session, User.new("owner@example.com", "owner", "owner-password")
     )
@@ -210,7 +214,7 @@ def admin(db_session: Session) -> User:
             "admin@example.com",
             "admin",
             "admin-password",
-            roles=(Role.SUPERUSER,),
+            roles=(Role.ADMINISTRATOR,),
         ),
     )
 
@@ -228,7 +232,7 @@ def make_project(
 ) -> Project:
     project = Project(
         name=name,
-        owner_id=owner.id,
+        organization_id=organization_of(db_session, owner),
         host_patterns=[HostPattern(pattern=p) for p in patterns],
     )
     db_session.add(project)

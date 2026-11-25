@@ -70,7 +70,7 @@ requires-dist = [
     { name = "geoip2", specifier = ">=5.2.0,<6.0.0" },
     { name = "litestar", extras = ["standard"], specifier = ">=2.21.0" },
     { name = "myxo", extras = ["postgresql"], specifier = ">=0.3" },
-    { name = "neozen", extras = ["oauth-client"], specifier = ">=0.12" },
+    { name = "neozen", extras = ["oauth-client"], directory = "../neozen" },
     { name = "pagebar", extras = ["sqlalchemy"], specifier = ">=0.2.0" },
     { name = "pillow", specifier = ">=11" },
     { name = "psycopg2", specifier = ">=2.9.9,<3.0.0" },
@@ -2307,7 +2307,7 @@ postgresql = [
 [[package]]
 name = "neozen"
 version = "0.12.0"
-source = { registry = "https://pypi.org/simple" }
+source = { directory = "../neozen" }
 dependencies = [
     { name = "advanced-alchemy" },
     { name = "alembic" },
@@ -2321,15 +2321,102 @@ dependencies = [
     { name = "sqlalchemy" },
     { name = "uvicorn" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/06/3d/cf59085cc890b4e8dcbd0f9a11b4c89509485fe2d5d10f57808c34612334/neozen-0.12.0.tar.gz", hash = "sha256:509a5a7ca35a94167acb93ad0c58f6e9f98eff4cfde9f06a1eb8f9775f783869", size = 489843, upload-time = "2026-11-24T06:31:06.53Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/11/8a/5c74bbc606221a378ce383fd3abaccea32c571ccda64ad9e31eba1296868/neozen-0.12.0-py3-none-any.whl", hash = "sha256:2a484aa7abfa5e1043e2c07f64b7e4f64ab8bbf86f8d856cd6a2577d45d1231f", size = 626832, upload-time = "2026-11-24T06:31:05.31Z" },
-]
 
 [package.optional-dependencies]
 oauth-client = [
     { name = "httpx" },
     { name = "pyjwt", extra = ["crypto"] },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "advanced-alchemy", specifier = ">=1.10" },
+    { name = "advanced-alchemy", marker = "extra == 'sqlalchemy'", specifier = ">=0.30.0" },
+    { name = "aiosqlite", marker = "extra == 'peewee'", specifier = ">=0.21.0" },
+    { name = "aiosqlite", marker = "extra == 'tortoise'", specifier = ">=0.21.0" },
+    { name = "alembic", specifier = ">=1.18" },
+    { name = "anyio", specifier = ">=4.0.0" },
+    { name = "asyncpg", marker = "extra == 'postgres'", specifier = ">=0.31.0" },
+    { name = "databases", extras = ["aiosqlite"], marker = "extra == 'databases'", specifier = ">=0.9.0" },
+    { name = "dishka", specifier = ">=1.10.1" },
+    { name = "email-validator", specifier = ">=2.3.0" },
+    { name = "flask", extras = ["async"], marker = "extra == 'demo'", specifier = ">=3.0.0" },
+    { name = "flask", extras = ["async"], marker = "extra == 'flask'", specifier = ">=3.0.0" },
+    { name = "httpx", marker = "extra == 'oauth-client'", specifier = ">=0.28.0" },
+    { name = "itsdangerous", marker = "extra == 'demo'", specifier = ">=2.0.0" },
+    { name = "jinja2", marker = "extra == 'demo'", specifier = ">=3.1.0" },
+    { name = "ldap3", marker = "extra == 'ldap'", specifier = ">=2.9.1" },
+    { name = "litestar", marker = "extra == 'demo'", specifier = ">=2.0.0" },
+    { name = "litestar", extras = ["standard"], specifier = ">=2.23.0" },
+    { name = "neozen", extras = ["password", "postgres", "phone", "totp", "oauth-client", "webauthn", "oidc", "ldap", "sqlalchemy", "peewee", "tortoise", "databases", "flask", "starlette", "demo"], marker = "extra == 'all'" },
+    { name = "peewee", marker = "extra == 'peewee'", specifier = ">=3.17.0" },
+    { name = "phonenumbers", marker = "extra == 'phone'", specifier = ">=9.0.0" },
+    { name = "psycopg", extras = ["binary"], marker = "extra == 'postgres'", specifier = ">=3.2" },
+    { name = "pwdlib", extras = ["argon2"], specifier = ">=0.3.0" },
+    { name = "pwdlib", extras = ["argon2", "bcrypt"], marker = "extra == 'password'", specifier = ">=0.3.0" },
+    { name = "pydantic", specifier = ">=2.0.0" },
+    { name = "pyjwt", specifier = ">=2.12.1" },
+    { name = "pyjwt", extras = ["crypto"], marker = "extra == 'oauth-client'", specifier = ">=2.12.1" },
+    { name = "pyjwt", extras = ["crypto"], marker = "extra == 'oidc'", specifier = ">=2.10.0" },
+    { name = "pyotp", marker = "extra == 'totp'", specifier = ">=2.9.0" },
+    { name = "python-multipart", marker = "extra == 'starlette'", specifier = ">=0.0.21" },
+    { name = "qrcode", extras = ["pil"], marker = "extra == 'totp'", specifier = ">=8.0" },
+    { name = "sqlalchemy", specifier = ">=2.0.45" },
+    { name = "sqlalchemy", marker = "extra == 'sqlalchemy'", specifier = ">=2.0.0" },
+    { name = "starlette", marker = "extra == 'demo'", specifier = ">=0.40.0" },
+    { name = "starlette", marker = "extra == 'starlette'", specifier = ">=0.40.0" },
+    { name = "tortoise-orm", extras = ["asyncpg"], marker = "extra == 'tortoise'", specifier = ">=0.22.0" },
+    { name = "uvicorn", specifier = ">=0.40.0" },
+    { name = "uvicorn", marker = "extra == 'demo'", specifier = ">=0.30.0" },
+    { name = "webauthn", marker = "extra == 'webauthn'", specifier = ">=2.0.0" },
+]
+provides-extras = ["password", "postgres", "phone", "totp", "oauth-client", "webauthn", "oidc", "ldap", "sqlalchemy", "peewee", "tortoise", "databases", "flask", "starlette", "demo", "all"]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "advanced-alchemy", specifier = ">=0.30.0" },
+    { name = "aiomysql", specifier = ">=0.2.0" },
+    { name = "aiosqlite", specifier = ">=0.21.0" },
+    { name = "asyncpg", specifier = ">=0.31.0" },
+    { name = "databases", extras = ["aiosqlite"], specifier = ">=0.9.0" },
+    { name = "flask", extras = ["async"], specifier = ">=3.0.0" },
+    { name = "flask-wtf", specifier = ">=1.2" },
+    { name = "httpx", specifier = ">=0.28.0" },
+    { name = "httpx2", specifier = ">=2.16" },
+    { name = "itsdangerous", specifier = ">=2.0.0" },
+    { name = "jinja2", specifier = ">=3.1.0" },
+    { name = "ldap3", specifier = ">=2.9.1" },
+    { name = "litestar", specifier = ">=2.0.0" },
+    { name = "mypy", specifier = ">=1.19.1" },
+    { name = "nox", specifier = ">=2025.11.12" },
+    { name = "peewee", specifier = ">=3.17.0" },
+    { name = "phonenumbers", specifier = ">=9.0.0" },
+    { name = "pre-commit", specifier = ">=4.5.1" },
+    { name = "psycopg", extras = ["binary"], specifier = ">=3.2" },
+    { name = "pwdlib", extras = ["argon2", "bcrypt"], specifier = ">=0.3.0" },
+    { name = "pymysql", specifier = ">=1.1" },
+    { name = "pyotp", specifier = ">=2.9.0" },
+    { name = "pyrefly", specifier = ">=0.47.0" },
+    { name = "pytest", specifier = ">=9.0.2" },
+    { name = "pytest-archon", specifier = ">=0.0.7" },
+    { name = "pytest-cov", specifier = ">=7.0.0" },
+    { name = "python-multipart", specifier = ">=0.0.21" },
+    { name = "qrcode", extras = ["pil"], specifier = ">=8.0" },
+    { name = "ruff", specifier = ">=0.14.11" },
+    { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.0.0" },
+    { name = "starlette", specifier = ">=0.40.0" },
+    { name = "tortoise-orm", specifier = ">=0.22.0" },
+    { name = "ty", specifier = ">=0.0.11" },
+    { name = "types-ldap3", specifier = ">=2.9.13.20261107" },
+    { name = "types-peewee", specifier = ">=4.0.0.20260223" },
+    { name = "types-qrcode", specifier = ">=1.0.0" },
+    { name = "uvicorn", specifier = ">=0.30.0" },
+    { name = "webauthn", specifier = ">=2.0.0" },
+    { name = "zensical", specifier = ">=0.0.73" },
+]
+playwright = [
+    { name = "pytest-base-url", specifier = ">=2.1" },
+    { name = "pytest-playwright", specifier = ">=0.7.0" },
 ]
 
 [[package]]

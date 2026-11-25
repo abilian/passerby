@@ -9,7 +9,7 @@ from advanced_alchemy.base import UUIDAuditBase
 from neozen.storage.sqlalchemy.base import Base as NeoZenBase
 from neozen.storage.sqlalchemy.models import Role as RoleRow
 
-from app.accounts.models import ROLE_ROWS
+from app.accounts.roles import ROLE_ROWS
 from app.db import load_models
 
 if TYPE_CHECKING:
@@ -22,10 +22,7 @@ def create_tables(connection: Connection) -> None:
     load_models()
     NeoZenBase.metadata.create_all(connection)
     UUIDAuditBase.metadata.create_all(connection)
-    connection.execute(
-        RoleRow.__table__.insert(),
-        [{**row, "is_system": True} for row in ROLE_ROWS.values()],
-    )
+    connection.execute(RoleRow.__table__.insert(), ROLE_ROWS)
 
 
 def drop_tables(connection: Connection) -> None:

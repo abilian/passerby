@@ -8,7 +8,7 @@ import pytest
 from litestar.testing import AsyncTestClient
 from sqlalchemy import select, update
 
-from app.accounts.models import Role
+from app.accounts.roles import Role
 from app.db import utcnow
 from app.projects.models import UnclaimedHost
 from app.reporting.models import Dismissal

@@ -11,8 +11,11 @@ from litestar.di import NamedDependency  # noqa: TC002 - Litestar reads it
 from litestar.params import FromPath  # noqa: TC002 - Litestar reads it at runtime
 from litestar.response import Redirect, Stream, Template
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession  # noqa: TC002 - Dishka
 
 from app.accounts.models import User  # noqa: TC001 - Dishka
+from app.accounts.roles import Permission
+from app.organizations.access import Access  # noqa: TC001 - Dishka
 from app.projects.models import (
     ProjectStar,
 )
@@ -20,7 +23,7 @@ from app.reporting.attention import find_attention
 from app.reporting.stats import AsyncStatsService  # noqa: TC001 - Dishka
 from app.web.auth.guards import (
     auth_guard,
-    get_readable_project,
+    get_project,
 )
 from app.web.pages import (
     DETAILS_QUERY,
@@ -32,9 +35,6 @@ from app.web.pages import (
     flow_csv,
     flow_page,
     report_page,
-)
-from app.web.repositories import (
-    AsyncProjectRepository,  # noqa: TC001 - Dishka
 )
 from app.web.ui import Sidebar  # noqa: TC001 - Dishka
 
@@ -52,13 +52,14 @@ class ReportsController(Controller):
         sidebar: FromDishka[Sidebar],
         request: Request,
         user: FromDishka[User],
-        project_repo: FromDishka[AsyncProjectRepository],
+        access: FromDishka[Access],
+        db: FromDishka[AsyncSession],
         stats_service: FromDishka[AsyncStatsService],
         report_query: NamedDependency[ReportQuery],
     ) -> Template | Redirect:
-        """The project's figures over a range; see `report_page`. Its
-        viewers see it too, without the owner's links."""
-        project = await get_readable_project(project_repo, project_id, user)
+        """The project's figures over a range; see `report_page`. Those who
+        only read the project get no link to its other pages."""
+        project = await get_project(access, project_id, user, Permission.READ)
         page = await report_page(
             request,
             project,
@@ -68,12 +69,12 @@ class ReportsController(Controller):
         )
         if isinstance(page, Redirect):
             return page
-        read_only = project.owner_id != user.id
+        read_only = not await access.may(user, Permission.UPDATE, project)
         context = {
             "user": user,
             "sidebar": sidebar,
             "read_only": read_only,
-            # Its owner's to act on, as the bell's page lists them.
+            # For those who set it up to act on, as the bell's page lists them.
             "alerts": []
             if read_only
             else [
@@ -82,7 +83,7 @@ class ReportsController(Controller):
                     await find_attention(stats_service, user, [project], is_staff=False)
                 ).problems
             ],
-            "starred": await project_repo.session.scalar(
+            "starred": await db.scalar(
                 select(ProjectStar.id).where(
                     ProjectStar.user_id == user.id,
                     ProjectStar.project_id == project.id,
@@ -102,12 +103,12 @@ class ReportsController(Controller):
         sidebar: FromDishka[Sidebar],
         request: Request,
         user: FromDishka[User],
-        project_repo: FromDishka[AsyncProjectRepository],
+        access: FromDishka[Access],
         stats_service: FromDishka[AsyncStatsService],
         details_query: NamedDependency[DetailsQuery],
     ) -> Template:
         """One of the report's tables in full; see `details_page`."""
-        project = await get_readable_project(project_repo, project_id, user)
+        project = await get_project(access, project_id, user, Permission.READ)
         page = await details_page(
             request,
             project,
@@ -127,12 +128,12 @@ class ReportsController(Controller):
         sidebar: FromDishka[Sidebar],
         request: Request,
         user: FromDishka[User],
-        project_repo: FromDishka[AsyncProjectRepository],
+        access: FromDishka[Access],
         stats_service: FromDishka[AsyncStatsService],
         details_query: NamedDependency[DetailsQuery],
     ) -> Template:
         """Where a page's views came from and went to; see `flow_page`."""
-        project = await get_readable_project(project_repo, project_id, user)
+        project = await get_project(access, project_id, user, Permission.READ)
         page = await flow_page(
             request, project, ZoneInfo(user.timezone), stats_service, details_query
         )
@@ -146,21 +147,21 @@ class ReportsController(Controller):
         project_id: FromPath[UUID],
         sidebar: FromDishka[Sidebar],
         user: FromDishka[User],
-        project_repo: FromDishka[AsyncProjectRepository],
+        access: FromDishka[Access],
         stats_service: FromDishka[AsyncStatsService],
     ) -> Template:
         """The project's last 30 minutes, refreshed by the page every 15
-        seconds; the latest visits for its owner, outside consent-exempt
-        mode, as the visit log has them."""
-        project = await get_readable_project(project_repo, project_id, user)
-        owner = project.owner_id == user.id
+        seconds; the latest visits for those who set it up, outside
+        consent-exempt mode, as the visit log has them."""
+        project = await get_project(access, project_id, user, Permission.READ)
+        sets_up = await access.may(user, Permission.UPDATE, project)
         context = {
             "user": user,
             "sidebar": sidebar,
             "project": project,
-            "read_only": not owner,
+            "read_only": not sets_up,
             "now": stats_service.now,
-            "live": await stats_service.get_live(project, with_visits=owner),
+            "live": await stats_service.get_live(project, with_visits=sets_up),
         }
         return Template("projects/live.html", context=context)
 
@@ -172,12 +173,12 @@ class ReportsController(Controller):
         table: FromPath[str],
         request: Request,
         user: FromDishka[User],
-        project_repo: FromDishka[AsyncProjectRepository],
+        access: FromDishka[Access],
         stats_service: FromDishka[AsyncStatsService],
         details_query: NamedDependency[DetailsQuery],
     ) -> Stream:
         """One of the report's tables in full, every row, as CSV."""
-        project = await get_readable_project(project_repo, project_id, user)
+        project = await get_project(access, project_id, user, Permission.READ)
         page = await details_page(
             request,
             project,
@@ -196,12 +197,12 @@ class ReportsController(Controller):
         project_id: FromPath[UUID],
         request: Request,
         user: FromDishka[User],
-        project_repo: FromDishka[AsyncProjectRepository],
+        access: FromDishka[Access],
         stats_service: FromDishka[AsyncStatsService],
         details_query: NamedDependency[DetailsQuery],
     ) -> Stream:
         """A page's flow as CSV."""
-        project = await get_readable_project(project_repo, project_id, user)
+        project = await get_project(access, project_id, user, Permission.READ)
         page = await flow_page(
             request, project, ZoneInfo(user.timezone), stats_service, details_query
         )

@@ -8,7 +8,8 @@ from uuid import uuid4
 import pytest
 from litestar.exceptions import ClientException
 
-from app.accounts.models import Role, User
+from app.accounts.models import User
+from app.accounts.roles import Role
 from app.filtering.models import ExcludedReason
 from app.projects.models import HostPattern, Project, StatusEnum
 from app.tracking.models import Event, EventType, Visit

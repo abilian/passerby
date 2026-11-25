@@ -27,13 +27,18 @@ from zoneinfo import ZoneInfo
 
 from alembic import command
 from sqlalchemy import Connection, Engine, Table, create_engine, event, func, select
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
-from sqlalchemy.orm import Session
+from sqlalchemy.ext.asyncio import (
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
 
-from app.accounts.models import User
+from app.accounts.roles import Permission
+from app.accounts.users import create_user
 from app.config import get_settings
 from app.db import alembic_config
 from app.filtering.models import ExcludedReason
+from app.organizations.access import Access
 from app.projects.models import HostPattern, Project, Site
 from app.reporting.filters import Filters
 from app.reporting.periods import resolve_range
@@ -120,7 +125,7 @@ def generate(visits_per_day: int, days: int, spike: int) -> None:
     engine = create_engine(sync_url())
     if engine.dialect.name == "sqlite":
         event.listen(engine, "connect", _fast_sqlite)
-    project_id, site_id = _create_project(engine)
+    project_id, site_id = asyncio.run(_create_project())
     tables = (Visit.__table__, Event.__table__)
     # Indexes are built once at the end, in one sorted pass, not row by row.
     indexes = [index for table in tables for index in table.indexes]
@@ -159,27 +164,28 @@ def generate(visits_per_day: int, days: int, spike: int) -> None:
     print(f"indexes built ({time.perf_counter() - started:.0f}s)")
 
 
-def _create_project(engine: Engine) -> tuple[uuid.UUID, uuid.UUID]:
-    """The project and its site, owned by an administrator."""
-    with Session(engine) as session:
-        owner = User(
-            email="bench@example.com",
-            username="bench",
-            is_staff=True,
-            is_superuser=True,
+async def _create_project() -> tuple[uuid.UUID, uuid.UUID]:
+    """The project and its site, an administrator's."""
+    engine = create_async_engine(get_settings().async_database_url)
+    async with AsyncSession(engine) as db:
+        owner = await create_user(
+            db, "bench@example.com", "bench-password", superuser=True
         )
-        owner.set_password("bench-password")
+        own, *_ = await Access(db).organizations(owner, Permission.CREATE)
         project = Project(
             name="Busy",
-            owner=owner,
+            organization_id=own.id,
             host_patterns=[HostPattern(pattern="busy.example.com")],
         )
-        session.add_all([owner, project])
-        session.flush()
+        db.add(project)
+        await db.flush()
         site = Site(project_id=project.id, hostname="busy.example.com")
-        session.add(site)
-        session.commit()
-        return project.id, site.id
+        db.add(site)
+        await db.flush()
+        ids = project.id, site.id
+        await db.commit()
+    await engine.dispose()
+    return ids
 
 
 def insert_rows(conn: Connection, table: Table, rows: list[dict]) -> None:

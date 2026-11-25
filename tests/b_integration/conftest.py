@@ -16,6 +16,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.accounts.models import User
+from app.accounts.users import personal_organization
 from app.config import Settings, get_settings
 from app.db import load_models
 from app.projects.models import Project, Site
@@ -70,11 +71,13 @@ NOW = datetime(2026, 6, 15, 12, 0, tzinfo=UTC)
 
 
 class World:
-    """Builds projects, sites, visits and events in one session."""
+    """Builds projects, sites, visits and events in one session. The projects
+    belong to one user's organization."""
 
     def __init__(self, db: AsyncSession) -> None:
         self.db = db
         self.user: User | None = None
+        self.organization_id = ""
 
     async def project(self, name: str = "Lab", **fields: object) -> Project:
         """A project, with any of its settings (blocked_countries, …)."""
@@ -82,7 +85,9 @@ class World:
             self.user = User.new("u@example.com", "u")
             self.db.add(self.user)
             await self.db.flush()
-        project = Project(name=name, owner_id=self.user.id, **fields)
+            own = await personal_organization(self.db, self.user)
+            self.organization_id = own.id
+        project = Project(name=name, organization_id=self.organization_id, **fields)
         self.db.add(project)
         await self.db.flush()
         return project

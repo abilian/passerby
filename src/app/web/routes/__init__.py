@@ -12,6 +12,7 @@ from .dashboard import DashboardController
 from .filtering import FilteringController
 from .goals import GoalsController
 from .home import HomeController
+from .members import InvitationsController, MembersController
 from .projects import ProjectsController
 from .reports import ReportsController
 from .share import ShareController
@@ -31,6 +32,8 @@ ROUTE_HANDLERS = [
     VisitsController,
     FilteringController,
     SharingController,
+    MembersController,
+    InvitationsController,
     GoalsController,
     AccountController,
     AdminController,
@@ -50,6 +53,8 @@ __all__ = [
     "FilteringController",
     "GoalsController",
     "HomeController",
+    "InvitationsController",
+    "MembersController",
     "ProjectsController",
     "ReportsController",
     "ShareController",

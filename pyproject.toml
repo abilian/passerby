@@ -145,3 +145,7 @@ stylesheet = [
     "src/app/web/static/ads/ads.css",
     "src/app/web/static/theme.css",
 ]
+
+# Until neozen 0.13 is on PyPI: this branch isn't merged before.
+[tool.uv.sources]
+neozen = { path = "../neozen" }

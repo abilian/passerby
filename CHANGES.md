@@ -3,6 +3,21 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+**Upgrading**: needs NeoZen 0.13. `alembic upgrade head` gives each account an organization, which owns the account's projects, and turns viewers into roles: everyone reads and changes what they did before. Hop3 runs it on release. Back up first.
+
+### Added
+
+- **Members**: several people work on the same projects. Owners invite them by email, as viewers, who read the reports, or editors, who set the projects up too. The [guide](https://analytics.lab.abilian.com/guide/members/) says what each role does.
+- **The overview** groups projects by organization, for someone who belongs to several.
+
+### Changed
+
+- **Projects belong to an organization** in place of one account. Each account starts with one, which the pages leave unnamed while it is the only one.
+- **Alerts** go to a project's owners and editors. **Share links** show days in the time zone of the organization's first owner.
+- **Administrators** hold a role of the app's (`administrator`), in place of NeoZen's `superuser`, which would open every project.
+
 ## [0.7.0] - 2026-11-24
 
 **Upgrading**: `alembic upgrade head` adds a table for labels; Hop3 runs it on release.

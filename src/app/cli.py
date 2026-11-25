@@ -15,6 +15,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from app.accounts.models import User, normalize_email, user_with_email, users_by_email
+from app.accounts.roles import Permission
 from app.accounts.sessions import Sessions
 from app.accounts.users import UserError, create_user, generated_password
 from app.config import get_settings
@@ -24,6 +25,7 @@ from app.housekeeping.retention import purge
 from app.imports.base import DumpError
 from app.imports.matomo import MatomoImporter
 from app.imports.umami import UmamiImporter
+from app.organizations.access import Access
 from app.projects.icons import IconFetcher, icon_client
 from app.projects.models import Project
 from app.tracking.geoip import GeoIPUpdateError
@@ -144,7 +146,11 @@ async def purge_data(session: AsyncSession, args: argparse.Namespace) -> None:
 
 async def import_history(session: AsyncSession, args: argparse.Namespace) -> None:
     owner = await _get_user(session, args.owner)
-    importer = args.importer(session, Path(args.dump), owner)
+    organizations = await Access(session).organizations(owner, Permission.CREATE)
+    if not organizations:
+        msg = f"{owner.email} may create projects in no organization"
+        raise CommandError(msg)
+    importer = args.importer(session, Path(args.dump), organizations[0].id)
     # The importer reads the file synchronously: fine in a one-off command.
     try:
         report = await importer.run(dry_run=args.dry_run)
@@ -298,7 +304,7 @@ def build_parser() -> argparse.ArgumentParser:
             "--owner",
             required=True,
             metavar="EMAIL",
-            help="who owns the projects created for the tool's websites",
+            help="whose organization gets the projects created for the tool's websites",
         )
         source.add_argument(
             "--dry-run", action="store_true", help="report what would be imported"

@@ -197,8 +197,8 @@ async def find_attention(
     *,
     is_staff: bool,
 ) -> Attention:
-    """What needs the user's look over the last WATCHED, now, in their own
-    active projects: a shared project's problems are its owner's."""
+    """What needs the user's look over the last WATCHED, now, in the active
+    projects they set up: those of one they only read aren't theirs to fix."""
     db, now = stats.session, stats.now
     overview = await stats.get_overview(
         owned, Period(now - WATCHED, now), ZoneInfo(user.timezone)

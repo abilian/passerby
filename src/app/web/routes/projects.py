@@ -15,18 +15,21 @@ from litestar.datastructures import (
     UploadFile,  # noqa: TC002 - Litestar reads it at runtime
 )
 from litestar.enums import RequestEncodingType
-from litestar.exceptions import NotFoundException
+from litestar.exceptions import NotFoundException, PermissionDeniedException
 from litestar.params import Body, FromPath, FromQuery
 from litestar.response import Redirect, Template
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession  # noqa: TC002 - Dishka
 
-from app.accounts.models import Subject, User
+from app.accounts.models import User  # noqa: TC001 - Dishka
+from app.accounts.roles import Permission
 from app.alerts.models import PostedAlert, ReportSubscription
 from app.db import utcnow
 from app.housekeeping.health import exemption_checks, monitoring
 from app.liveness.models import Incident, LivenessCheck
 from app.liveness.status import uptimes, watchable
+from app.organizations.access import Access, guests
+from app.organizations.members import Members  # noqa: TC001 - Dishka
 from app.projects.icons import (
     MAX_ICON_BYTES,
     IconError,
@@ -45,12 +48,11 @@ from app.projects.models import (
     candidate_patterns,
 )
 from app.reporting.models import Annotation, Funnel, Goal, Segment
-from app.sharing.models import ProjectViewer, ShareLink
+from app.sharing.models import ShareLink
 from app.tracking.models import Event, Visit
 from app.web.auth.guards import (
     auth_guard,
-    get_owned_project,
-    get_readable_project,
+    get_project,
     staff_guard,
 )
 from app.web.forms import (
@@ -67,7 +69,6 @@ from app.web.forms import (
 )
 from app.web.pages import segments_of
 from app.web.repositories import (
-    AsyncProjectRepository,  # noqa: TC001 - Dishka
     AsyncUnclaimedHostRepository,  # noqa: TC001 - Dishka
 )
 from app.web.ui import Sidebar, entries
@@ -114,7 +115,10 @@ class AlertsForm:
 
 @dataclass
 class NewProjectForm(PrivacyForm, GeneralForm):
-    """A new project: its name and hostnames, and its privacy."""
+    """A new project: its name and hostnames, its privacy, and which of the
+    user's organizations it goes to: their own, without a choice."""
+
+    organization: str = ""
 
 
 @dataclass
@@ -253,7 +257,7 @@ async def settings_page(
 ) -> Template:
     """One page of the project's settings, with its form as given (or as
     saved), and what went wrong or was refused (`error`, `icon_error`,
-    `viewer_error`, `embed_error` with its `embed_link`, `goal_error`,
+    `guest_error`, `embed_error` with its `embed_link`, `goal_error`,
     `funnel_error`)."""
     # ponytail: each page loads what any page shows; a few small queries.
     sites = await project_sites(db, project)
@@ -272,7 +276,8 @@ async def settings_page(
         "monitoring": await monitoring(db, utcnow()),
         "exemption": exemption_checks(project, sites),
         "share_links": await share_links(db, project),
-        "viewers": await project_viewers(db, project),
+        "guests": await guests(db, project),
+        "may_delete": await Access(db).may(user, Permission.DELETE, project),
         "goals": list(
             await db.scalars(
                 select(Goal)
@@ -337,20 +342,9 @@ async def share_links(db: AsyncSession, project: Project) -> list[ShareLink]:
     )
 
 
-async def project_viewers(db: AsyncSession, project: Project) -> list[Any]:
-    """Who may read the project's report besides its owner: (id, email)."""
-    rows = await db.execute(
-        select(ProjectViewer.id, Subject.email)
-        .join(User, User.id == ProjectViewer.user_id)
-        .join(User.subject)
-        .where(ProjectViewer.project_id == project.id)
-        .order_by(Subject.email)
-    )
-    return list(rows.tuples())
-
-
-async def delete_project(db: AsyncSession, project: Project) -> None:
+async def delete_project(db: AsyncSession, members: Members, project: Project) -> None:
     """Delete a project and all its data, children first."""
+    await members.forget(project)
     # What hangs on the project's sites, before the sites.
     sites = select(Site.id).where(Site.project_id == project.id)
     for checked in (LivenessCheck, Incident):
@@ -360,7 +354,6 @@ async def delete_project(db: AsyncSession, project: Project) -> None:
         Visit,
         Site,
         ShareLink,
-        ProjectViewer,
         ProjectStar,
         ProjectLabel,
         Goal,
@@ -465,13 +458,19 @@ class ProjectsController(Controller):
     @get("/create/")
     @inject
     async def create_form(
-        self, user: FromDishka[User], sidebar: FromDishka[Sidebar]
+        self,
+        user: FromDishka[User],
+        sidebar: FromDishka[Sidebar],
+        access: FromDishka[Access],
     ) -> Template:
         form = NewProjectForm(name="", respect_dnt="on", consent_exempt="on")
-        return Template(
-            "projects/create.html",
-            context={"user": user, "sidebar": sidebar, "form": form},
-        )
+        context = {
+            "user": user,
+            "sidebar": sidebar,
+            "form": form,
+            "organizations": await access.organizations(user, Permission.CREATE),
+        }
+        return Template("projects/create.html", context=context)
 
     @post("/create/")
     @inject
@@ -481,15 +480,26 @@ class ProjectsController(Controller):
         user: FromDishka[User],
         db: FromDishka[AsyncSession],
         icons: FromDishka[IconFetcher],
+        access: FromDishka[Access],
         data: Annotated[NewProjectForm, FormBody],
     ) -> Redirect | Template:
-        project = Project(name="", owner_id=user.id, host_patterns=[])
+        organizations = await access.organizations(user, Permission.CREATE)
+        chosen = [o.id for o in organizations if data.organization in {"", o.id}]
+        if not chosen:
+            raise PermissionDeniedException(detail="Your role doesn't allow this")
+        project = Project(name="", organization_id=chosen[0], host_patterns=[])
         try:
             labels = chosen_labels(sidebar, data)
             apply_privacy(project, data)
             await apply_general(db, project, data)
         except FormError as e:
-            context = {"user": user, "sidebar": sidebar, "form": data, "error": str(e)}
+            context = {
+                "user": user,
+                "sidebar": sidebar,
+                "form": data,
+                "organizations": organizations,
+                "error": str(e),
+            }
             return Template("projects/create.html", context=context, status_code=400)
         # Before any write: the fetch takes up to 10 s, and an open write
         # transaction would hold the tracker's writes back meanwhile (SQLite).
@@ -517,12 +527,12 @@ class ProjectsController(Controller):
         user: FromDishka[User],
         sidebar: FromDishka[Sidebar],
         db: FromDishka[AsyncSession],
-        project_repo: FromDishka[AsyncProjectRepository],
+        access: FromDishka[Access],
         host_repo: FromDishka[AsyncUnclaimedHostRepository],
         data: Annotated[AttachForm, FormBody],
     ) -> Redirect | Template:
         """Claim the hostname for one of the user's projects."""
-        project = await get_owned_project(project_repo, data.project_id, user)
+        project = await get_project(access, data.project_id, user, Permission.UPDATE)
         host = await db.get(UnclaimedHost, host_id)
         if host is None:
             raise NotFoundException(detail="No such hostname")
@@ -553,13 +563,13 @@ class ProjectsController(Controller):
         self,
         project_id: FromPath[UUID],
         user: FromDishka[User],
-        project_repo: FromDishka[AsyncProjectRepository],
+        access: FromDishka[Access],
         db: FromDishka[AsyncSession],
         data: Annotated[StarForm, FormBody],
     ) -> Redirect:
         """Star the project for oneself, or take the star off; then back to
         its page, as it was. Starred projects come first on the overview."""
-        project = await get_readable_project(project_repo, project_id, user)
+        project = await get_project(access, project_id, user, Permission.READ)
         star = await db.scalar(
             select(ProjectStar).where(
                 ProjectStar.user_id == user.id, ProjectStar.project_id == project.id
@@ -656,13 +666,13 @@ class ProjectsController(Controller):
         self,
         project_id: FromPath[UUID],
         user: FromDishka[User],
-        project_repo: FromDishka[AsyncProjectRepository],
+        access: FromDishka[Access],
         db: FromDishka[AsyncSession],
     ) -> Response[bytes]:
         """The project's icon, for whoever reads its report (viewers see it
         in their menu). Its URL names its version, so it is kept for good;
         it never runs as a page, even an SVG opened on its own."""
-        project = await get_readable_project(project_repo, project_id, user)
+        project = await get_project(access, project_id, user, Permission.READ)
         content = await db.scalar(select(Project.icon).where(Project.id == project.id))
         if not content:
             raise NotFoundException(detail="This project has no icon")
@@ -685,7 +695,7 @@ class ProjectsController(Controller):
         db: FromDishka[AsyncSession],
         data: Annotated[UploadFile, Body(media_type=RequestEncodingType.MULTI_PART)],
     ) -> Redirect | Template:
-        """Replace the project's icon with an image of the owner's."""
+        """Replace the project's icon with an uploaded image."""
         try:
             icon = as_icon(await data.read(MAX_ICON_BYTES + 1))
         except IconError as e:
@@ -797,7 +807,13 @@ class ProjectsController(Controller):
     @post("/{project_id:uuid}/delete/")
     @inject
     async def delete(
-        self, project: FromDishka[Project], db: FromDishka[AsyncSession]
+        self,
+        project_id: FromPath[UUID],
+        user: FromDishka[User],
+        access: FromDishka[Access],
+        members: FromDishka[Members],
+        db: FromDishka[AsyncSession],
     ) -> Redirect:
-        await delete_project(db, project)
+        project = await get_project(access, project_id, user, Permission.DELETE)
+        await delete_project(db, members, project)
         return Redirect(path="/dashboard/")

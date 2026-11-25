@@ -49,10 +49,11 @@
     <div class="ads-card ads-card--status ads-tone-danger">
       <div class="ads-card__head"><h2 class="ads-card__title">Danger zone</h2></div>
       <div class="ads-card__body ads-stack ads-gap-sm">
+        {% set deleting = " Deleting removes the project, its sites, visits and events for good." if may_delete %}
         {% if project.is_active %}
-        <p class="ads-muted">Archiving stops recording and keeps the data. Deleting removes the project, its sites, visits and events for good.</p>
+        <p class="ads-muted">Archiving stops recording and keeps the data.{{ deleting }}</p>
         {% else %}
-        <p class="ads-muted">This project is archived: its hits are not recorded. Restore it to record them again. Deleting removes the project, its sites, visits and events for good.</p>
+        <p class="ads-muted">This project is archived: its hits are not recorded. Restore it to record them again.{{ deleting }}</p>
         {% endif %}
         <div class="ads-cluster ads-gap-sm">
           {% if project.is_active %}
@@ -60,10 +61,12 @@
           {% else %}
           <form method="post" action="/projects/{{ project.id }}/restore/"><button class="ads-btn ads-btn--sm">{{ icon("arrow-back-up") }} Restore</button></form>
           {% endif %}
+          {% if may_delete %}
           <form method="post" action="/projects/{{ project.id }}/delete/"
                 onsubmit="return confirm('Delete this project and all its data? This cannot be undone.')">
             <button class="ads-btn ads-btn--sm ads-btn--danger">{{ icon("trash") }} Delete</button>
           </form>
+          {% endif %}
         </div>
       </div>
     </div>

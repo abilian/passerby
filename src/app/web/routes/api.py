@@ -12,7 +12,9 @@ from litestar.exceptions import ClientException
 from litestar.params import FromPath, FromQuery, Parameter
 
 from app.accounts.models import User  # noqa: TC001 - Dishka
+from app.accounts.roles import Permission
 from app.config import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE
+from app.organizations.access import Access  # noqa: TC001 - Dishka
 from app.projects.models import Project  # noqa: TC001 - Dishka
 from app.reporting.filters import Filters
 from app.reporting.models import Funnel, Goal
@@ -113,11 +115,14 @@ class ApiController(Controller):
     async def list_projects(
         self,
         user: FromDishka[User],
+        access: FromDishka[Access],
         project_repo: FromDishka[AsyncProjectRepository],
         stats_service: FromDishka[AsyncStatsService],
     ) -> ProjectListResponse:
-        """The user's projects, with figures for the last 30 days."""
-        projects = await project_repo.get_many(owner_id=user.id)
+        """The projects the user sets up, with figures for the last 30 days."""
+        projects = await project_repo.get_many(
+            await access.projects(user, Permission.UPDATE)
+        )
         summaries = await stats_service.get_summaries(
             projects, Period.last(DEFAULT_PERIOD, stats_service.now)
         )

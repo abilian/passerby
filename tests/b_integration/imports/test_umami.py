@@ -19,7 +19,6 @@ if TYPE_CHECKING:
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
-    from app.accounts.models import User
 
 pytestmark = pytest.mark.anyio
 
@@ -115,8 +114,9 @@ async def project(world) -> Project:
 
 
 @pytest.fixture
-def owner(world, project: Project) -> User:
-    return world.user
+def owner(world, project: Project) -> str:
+    """The organization that gets the projects."""
+    return world.organization_id
 
 
 async def count(db: AsyncSession, model: type, source: Source = Source.UMAMI) -> int:
@@ -130,7 +130,7 @@ async def test_import(db_session, project, owner, dump) -> None:
     assert (report.visits, report.events) == (3, 4)
     assert report.created_projects == [("News", "news.example.org")]
     news = await db_session.scalar(select(Project).where(Project.name == "News"))
-    assert news.owner_id == project.owner_id
+    assert news.organization_id == project.organization_id
     assert (await db_session.get(Visit, UUID(VISIT_E))).project_id == news.id
     assert report.unclaimed == {"other.example.org": 1}
     assert report.after_cutoff == {"lab.example.com": 1}

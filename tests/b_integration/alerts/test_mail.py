@@ -8,7 +8,9 @@ from typing import TYPE_CHECKING
 
 import httpx
 import pytest
-from sqlalchemy import select
+from neozen.core.authz import organization
+from neozen.storage.sqlalchemy.factories import role_service
+from sqlalchemy import delete, select
 
 from app.accounts.models import User
 from app.alerts import reports, send
@@ -16,8 +18,9 @@ from app.alerts.models import Channel, Frequency, PostedAlert, ReportSubscriptio
 from app.alerts.reports import send_reports
 from app.alerts.send import Sender, send_alerts
 from app.config import Settings
+from app.organizations.members import Members
+from app.projects.models import Project
 from app.reporting.stats import AsyncStatsService
-from app.sharing.models import ProjectViewer
 from tests.b_integration.conftest import NOW  # a Monday, 12:00 UTC
 
 if TYPE_CHECKING:
@@ -35,16 +38,18 @@ SETTINGS = Settings(
 
 
 class Relay:
-    """What the SMTP relay received; `down` makes it refuse."""
+    """What the SMTP relay received; `down` makes it refuse, or `refused`
+    some addresses."""
 
     def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
         self.received: list[EmailMessage] = []
         self.down = False
+        self.refused: set[str] = set()
         for module in (reports, send):
             monkeypatch.setattr(module, "send_mail", self.send)
 
     async def send(self, settings: Settings, mail: EmailMessage) -> None:
-        if self.down:
+        if self.down or mail["To"] in self.refused:
             msg = "Connection refused"
             raise ConnectionRefusedError(msg)
         self.received.append(mail)
@@ -113,12 +118,13 @@ async def test_a_former_viewer_loses_the_report(world, db_session, relay) -> Non
     viewer = User.new("v@example.com", "v")
     db_session.add(viewer)
     await db_session.flush()
-    db_session.add(ProjectViewer(project_id=project.id, user_id=viewer.id))
+    members = Members(db_session, SETTINGS)
+    await members.add_guest(project, viewer, by=world.user)
     await subscribe(world, db_session, project, viewer)
     await run(db_session, send_reports)
     assert [m["To"] for m in relay.received] == ["v@example.com"]
 
-    await db_session.execute(ProjectViewer.__table__.delete())
+    await members.remove_guest(project, viewer, by=world.user)
     await subscribe(world, db_session, project, world.user)  # the owner's stays
     await run(db_session, send_reports, NOW + timedelta(days=7))
 
@@ -137,3 +143,56 @@ async def test_alerts_by_email_go_once_each(world, db_session, relay) -> None:
     assert mail["Subject"] == "Quiet: No traffic for 3 days"
     channels = await db_session.scalars(select(PostedAlert.channel))
     assert list(channels) == [Channel.EMAIL]
+
+
+async def test_alerts_by_email_go_to_owners_and_editors(
+    world, db_session, relay
+) -> None:
+    """Not to who only reads, nor to a deactivated account."""
+    await world.project("Quiet", email_alerts=True)
+    people = {
+        name: User.new(f"{name}@example.com", name)
+        for name in ("editor", "viewer", "gone", "guest")
+    }
+    db_session.add_all(people.values())
+    people["gone"].is_active = False
+    await db_session.flush()
+    roles = role_service(db_session)
+    here = organization(world.organization_id)
+    for name, role in (("editor", "editor"), ("viewer", "viewer"), ("gone", "editor")):
+        await roles.assign_role(people[name].subject_id, role, scope=here)
+    project = await db_session.scalar(select(Project))
+    await Members(db_session, SETTINGS).add_guest(
+        project, people["guest"], by=world.user
+    )
+    await world.visit(await world.site(project), NOW - timedelta(days=3))
+
+    relay.refused = {"editor@example.com"}
+    await run(db_session, send_alerts)
+    relay.refused = set()
+    await run(db_session, send_alerts)
+    sent = [mail["To"] for mail in relay.received]
+    await db_session.execute(delete(PostedAlert))
+    await run(db_session, send_alerts)
+
+    assert sent == ["u@example.com"]  # not again for the address that failed
+    again = [mail["To"] for mail in relay.received[1:]]
+    assert again == ["u@example.com", "editor@example.com"]
+
+
+async def test_a_readers_report_leaves_out_what_needs_a_look(
+    world, db_session, relay
+) -> None:
+    project = await world.project("Quiet")
+    await world.visit(await world.site(project), NOW - timedelta(days=4))
+    viewer = User.new("v@example.com", "v")
+    db_session.add(viewer)
+    await db_session.flush()
+    await Members(db_session, SETTINGS).add_guest(project, viewer, by=world.user)
+    for user in (world.user, viewer):
+        await subscribe(world, db_session, project, user)
+
+    await run(db_session, send_reports)
+
+    told = {m["To"]: "Needs a look" in m.get_content() for m in relay.received}
+    assert told == {"u@example.com": True, "v@example.com": False}

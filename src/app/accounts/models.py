@@ -1,8 +1,8 @@
 """Accounts: who signs in, as NeoZen keeps them (`Subject`: the email, the
 password's hash, the active flag, and the sessions), and what analytics
-knows of them (`User`: the username, the timezone, the roles until they
-move to NeoZen too). This module is where the two meet: the rest of the
-app reads a `User`, and imports nothing of NeoZen's."""
+knows of them (`User`: the username, the timezone). This module is where the
+two meet: the rest of the app reads a `User`, and of NeoZen's, what
+`app.organizations` makes of it."""
 
 from __future__ import annotations
 
@@ -10,18 +10,18 @@ import hashlib
 import re
 import secrets
 from datetime import UTC, datetime, timedelta
-from enum import StrEnum
 from uuid import uuid4
 
 from advanced_alchemy.base import UUIDAuditBase
-from neozen.core.authz.models import BUILTIN_ROLES, ScopeType
+from neozen.core.authz.models import ScopeType
 from neozen.core.crypto import generate_token
 from neozen.storage.sqlalchemy.models import RoleAssignment, Subject
 from pwdlib import PasswordHash
 from pwdlib.exceptions import UnknownHashError
-from sqlalchemy import ForeignKey, Select, String, select
+from sqlalchemy import ForeignKey, Select, String, and_, select
 from sqlalchemy.orm import Mapped, foreign, mapped_column, relationship
 
+from app.accounts.roles import ROLE_IDS, Role
 from app.db import utcnow
 
 # Argon2id. Hashes from before 2026-09-14 (PBKDF2) that no sign-in upgraded
@@ -44,31 +44,16 @@ def normalize_email(email: str) -> str:
     return email.strip().lower()
 
 
-class Role(StrEnum):
-    """The instance's roles, as NeoZen keeps them. An administrator (a
-    superuser) is staff too."""
-
-    STAFF = "staff"  # sees how the instance runs (/admin/health)
-    SUPERUSER = "superuser"  # and manages accounts and the instance's rules
+MAX_EMAIL = 254
 
 
-# The rows of NeoZen's `roles` table for them: the migration adds them, as
-# do the tests' tables. The superuser is NeoZen's built-in role.
-ROLE_ROWS = {
-    Role.SUPERUSER: {
-        "id": BUILTIN_ROLES["superuser"].id,
-        "name": "superuser",
-        "description": BUILTIN_ROLES["superuser"].description,
-        "permissions": "*:*",
-    },
-    Role.STAFF: {
-        "id": "analytics:staff",
-        "name": "staff",
-        "description": "Sees how the instance runs",
-        "permissions": "instance:read",
-    },
-}
-ROLE_IDS = {role: row["id"] for role, row in ROLE_ROWS.items()}
+def parse_email(text: str) -> str:
+    """An email as stored; ValueError for one that isn't."""
+    email = normalize_email(text)
+    if len(email) > MAX_EMAIL or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+        msg = "Invalid email address"
+        raise ValueError(msg)
+    return email
 
 
 class User(UUIDAuditBase):
@@ -85,11 +70,15 @@ class User(UUIDAuditBase):
     api_token_hash: Mapped[str | None] = mapped_column(String(64), default=None)
     api_token_expires_at: Mapped[datetime | None] = mapped_column(default=None)
 
-    # The subject's roles, NeoZen's assignments: loaded with the user, as
-    # every page's menu asks. Only global ones count here.
+    # The subject's roles on the instance, NeoZen's assignments: loaded with
+    # the user, as every page's menu asks. Those in organizations and on
+    # projects are app.organizations'.
     role_assignments: Mapped[list[RoleAssignment]] = relationship(
         RoleAssignment,
-        primaryjoin=lambda: User.subject_id == foreign(RoleAssignment.subject_id),
+        primaryjoin=lambda: and_(
+            User.subject_id == foreign(RoleAssignment.subject_id),
+            RoleAssignment.scope_type == ScopeType.GLOBAL,
+        ),
         lazy="selectin",
         cascade="all, delete-orphan",
     )
@@ -113,10 +102,7 @@ class User(UUIDAuditBase):
         """A new account, with its subject and roles: not added to any
         session. Without a password, no password signs it in. Raises
         ValueError for an email that isn't one."""
-        email = normalize_email(email)
-        if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
-            msg = "Invalid email address"
-            raise ValueError(msg)
+        email = parse_email(email)
         user_id = uuid4()
         # The same id on both sides: one less thing to tell apart in the
         # database. Nothing relies on it: the link is `subject_id`.
@@ -132,20 +118,28 @@ class User(UUIDAuditBase):
             user.grant(role)
         return user
 
+    def _assignment(self, role: Role) -> RoleAssignment | None:
+        """NeoZen keeps one per role, expired or not."""
+        return next(
+            (
+                a
+                for a in self.role_assignments
+                if a.role_id == ROLE_IDS[role] and a.scope_type == ScopeType.GLOBAL
+            ),
+            None,
+        )
+
     def has_role(self, role: Role) -> bool:
-        """Whether the account holds the role, globally and unexpired."""
-        now = utcnow()
-        return any(
-            a.role_id == ROLE_IDS[role]
-            and a.scope_type == ScopeType.GLOBAL
-            and (a.expires_at is None or as_utc(a.expires_at) > now)
-            for a in self.role_assignments
+        """Whether the account holds the role on the instance, unexpired."""
+        held = self._assignment(role)
+        return held is not None and (
+            held.expires_at is None or as_utc(held.expires_at) > utcnow()
         )
 
     @property
     def is_superuser(self) -> bool:
         """An administrator: manages accounts and the instance's rules."""
-        return self.has_role(Role.SUPERUSER)
+        return self.has_role(Role.ADMINISTRATOR)
 
     @property
     def is_staff(self) -> bool:
@@ -153,25 +147,28 @@ class User(UUIDAuditBase):
         return self.is_superuser or self.has_role(Role.STAFF)
 
     def grant(self, role: Role) -> None:
-        """Give the account a role, globally (none twice)."""
-        if not self.has_role(role):
-            # As NeoZen's RoleService.assign_role makes them.
-            self.role_assignments.append(
-                RoleAssignment(
-                    id=generate_token(prefix="role_"),
-                    role_id=ROLE_IDS[role],
-                    scope_type=ScopeType.GLOBAL,
-                    granted_at=utcnow(),
-                )
+        """Give the account a role on the instance; an expired one again."""
+        if self.has_role(role):
+            return
+        held = self._assignment(role)
+        if held is not None:
+            held.granted_at, held.expires_at = utcnow(), None
+            return
+        # As NeoZen's RoleService.assign_role makes them.
+        self.role_assignments.append(
+            RoleAssignment(
+                id=generate_token(prefix="role_"),
+                role_id=ROLE_IDS[role],
+                scope_type=ScopeType.GLOBAL,
+                granted_at=utcnow(),
             )
+        )
 
     def revoke(self, role: Role) -> None:
-        """Take a global role back from the account."""
-        self.role_assignments = [
-            a
-            for a in self.role_assignments
-            if not (a.role_id == ROLE_IDS[role] and a.scope_type == ScopeType.GLOBAL)
-        ]
+        """Take a role on the instance back from the account."""
+        held = self._assignment(role)
+        if held is not None:
+            self.role_assignments.remove(held)
 
     @property
     def email(self) -> str:

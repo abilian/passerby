@@ -8,7 +8,8 @@ from ipaddress import ip_network
 import pytest
 from neozen.core.authz.models import ScopeType
 
-from app.accounts.models import Role, User, hash_api_token
+from app.accounts.models import User, hash_api_token
+from app.accounts.roles import Role
 from app.projects.models import (
     Project,
     candidate_patterns,
@@ -207,7 +208,7 @@ def test_without_query(url: str, kept: str) -> None:
 
 class TestRoles:
     def test_an_administrator_is_staff_too(self) -> None:
-        user = User.new("u@example.com", "u", roles=(Role.SUPERUSER,))
+        user = User.new("u@example.com", "u", roles=(Role.ADMINISTRATOR,))
 
         assert (user.is_superuser, user.is_staff) == (True, True)
 
@@ -219,10 +220,10 @@ class TestRoles:
     def test_grant_once_then_revoke(self) -> None:
         user = User.new("u@example.com", "u")
 
-        user.grant(Role.SUPERUSER)
-        user.grant(Role.SUPERUSER)
+        user.grant(Role.ADMINISTRATOR)
+        user.grant(Role.ADMINISTRATOR)
         assert len(user.role_assignments) == 1
-        user.revoke(Role.SUPERUSER)
+        user.revoke(Role.ADMINISTRATOR)
 
         assert (user.is_superuser, user.is_staff) == (False, False)
 
@@ -231,6 +232,16 @@ class TestRoles:
         user.role_assignments[0].expires_at = NOW - timedelta(days=1)
 
         assert not user.is_staff
+
+    def test_an_expired_role_is_renewed(self) -> None:
+        """NeoZen keeps one assignment per role: not a second one."""
+        user = User.new("u@example.com", "u", roles=(Role.STAFF,))
+        user.role_assignments[0].expires_at = NOW - timedelta(days=1)
+
+        user.grant(Role.STAFF)
+
+        assert user.is_staff
+        assert len(user.role_assignments) == 1
 
     def test_a_role_in_a_team_isnt_the_instances(self) -> None:
         user = User.new("u@example.com", "u", roles=(Role.STAFF,))

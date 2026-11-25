@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from collections.abc import (  # noqa: TC003 - Dishka needs this at runtime
     AsyncIterator,
-    Iterable,
 )
 from typing import TYPE_CHECKING
 
@@ -22,16 +21,18 @@ from sqlalchemy.ext.asyncio import (
 
 from app.accounts.models import User  # noqa: TC001 - Dishka resolves this at runtime
 from app.accounts.oidc import Identities, IdentityProvider
+from app.accounts.roles import Permission
 from app.accounts.sessions import Sessions
 from app.config import Settings
 from app.db import utcnow
+from app.organizations.access import Access
+from app.organizations.members import Members
 from app.projects.icons import IconFetcher, icon_client
 from app.projects.models import Project, ProjectLabel, ProjectStar
 from app.reporting.stats import AsyncStatsService
-from app.sharing.models import ProjectViewer
 from app.tracking.geoip import GeoIP
 
-from .auth.guards import get_owned_project, require_user
+from .auth.guards import get_project, require_user
 from .auth.session import SessionManager
 from .repositories import (
     AsyncEventRepository,
@@ -132,6 +133,16 @@ class RepositoryProvider(Provider):
         return Identities(session, settings, provider)
 
     @provide
+    def access(self, session: AsyncSession) -> Access:
+        """What accounts may do, as the request's database session has it."""
+        return Access(session)
+
+    @provide
+    def members(self, session: AsyncSession, settings: Settings) -> Members:
+        """Organizations' members, in the request's database session."""
+        return Members(session, settings)
+
+    @provide
     def session_manager(self, settings: Settings, sessions: Sessions) -> SessionManager:
         """The session cookie."""
         return SessionManager(settings, sessions)
@@ -177,65 +188,58 @@ class RequestContextProvider(Provider):
         return require_user(request)
 
     @provide
-    async def owned_project(
-        self,
-        request: Request,
-        project_repo: AsyncProjectRepository,
-        user: User,
-    ) -> Project:
-        """Provide the path's project, once ownership has been verified."""
+    async def project(self, request: Request, access: Access, user: User) -> Project:
+        """Provide the path's project, once the user is known to set it up."""
         project_id = request.path_params["project_id"]
-        return await get_owned_project(project_repo, project_id, user)
+        return await get_project(access, project_id, user, Permission.UPDATE)
 
     @provide
     async def sidebar(
         self,
         request: Request,
         user: User,
-        project_repo: AsyncProjectRepository,
+        access: Access,
+        members: Members,
+        db: AsyncSession,
         stats: AsyncStatsService,
     ) -> Sidebar:
-        """What the frame shows: the user's projects, starred ones first,
-        then by name whatever its case (the database would put "Zeta" before
-        "alpha"), and the bell's count."""
+        """What the frame shows: the projects the user sets up, then those
+        they only read, starred ones first, then by name whatever its case
+        (the database would put "Zeta" before "alpha"), and the bell's count."""
         latest_stars = list(
-            await project_repo.session.scalars(
+            await db.scalars(
                 select(ProjectStar.project_id)
                 .where(ProjectStar.user_id == user.id)
                 .order_by(ProjectStar.created_at.desc())
             )
         )
         stars = set(latest_stars)
-
-        def by_name(projects: Iterable[Project]) -> list[Project]:
-            return sorted(
-                projects, key=lambda p: (p.id not in stars, p.name.casefold())
-            )
-
-        owned = by_name(await project_repo.get_many(owner_id=user.id))
-        shared = await project_repo.session.scalars(
-            select(Project)
-            .join(ProjectViewer, ProjectViewer.project_id == Project.id)
-            .where(ProjectViewer.user_id == user.id)
+        readable = sorted(
+            await db.scalars(
+                select(Project).where(await access.projects(user, Permission.READ))
+            ),
+            key=lambda p: (p.id not in stars, p.name.casefold()),
         )
-        # The owner's way of sorting projects: no label of a shared project.
+        theirs = [p for p in readable if await access.may(user, Permission.UPDATE, p)]
+        active = [p for p in theirs if p.is_active]
+        # A way of sorting the projects one sets up: no label of the others.
         labels: dict[UUID, list[str]] = {}
-        for project_id, name in await project_repo.session.execute(
-            select(ProjectLabel.project_id, ProjectLabel.name)
-            .join(Project, Project.id == ProjectLabel.project_id)
-            .where(Project.owner_id == user.id)
+        for project_id, name in await db.execute(
+            select(ProjectLabel.project_id, ProjectLabel.name).where(
+                ProjectLabel.project_id.in_([p.id for p in theirs])
+            )
         ):
             labels.setdefault(project_id, []).append(name)
-        active = [p for p in owned if p.is_active]
         return Sidebar(
             active,
             is_staff=user.is_staff,
-            archived=[p for p in owned if not p.is_active],
+            archived=[p for p in theirs if not p.is_active],
             is_superuser=user.is_superuser,
-            shared=[p for p in by_name(shared) if p.is_active],
+            shared=[p for p in readable if p.is_active and p not in theirs],
             attention=await bell_count(request, stats, user, active),
             stars=latest_stars,
             labels=labels,
+            organizations=await members.organizations_of(user),
         )
 
 

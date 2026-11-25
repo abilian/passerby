@@ -5,13 +5,18 @@ Testing tool only: the admin credentials are fixed and public.
 
 from __future__ import annotations
 
-from alembic import command
-from sqlalchemy import create_engine
-from sqlalchemy.orm import Session
+import asyncio
 
-from app.accounts.models import User
+from alembic import command
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+
+from app.accounts.models import user_with_email
+from app.accounts.roles import Permission
+from app.accounts.users import create_user
 from app.config import get_settings
 from app.db import alembic_config
+from app.organizations.access import Access
 from app.projects.models import HostPattern, Project
 
 ADMIN_EMAIL = "admin@example.com"
@@ -24,68 +29,33 @@ def migrate() -> None:
     print("✓ Database schema up to date")
 
 
-def create_admin_user(session: Session, email: str, password: str) -> User:
-    """Create an admin user."""
-    # Check if user already exists
-    existing = session.query(User).filter_by(email=email).first()
-    if existing:
-        print(f"✓ Admin user already exists: {email}")
-        return existing
-
-    user = User(
-        email=email,
-        username=email.split("@", maxsplit=1)[0],
-        is_active=True,
-        is_staff=True,
-        is_superuser=True,
-    )
-    user.set_password(password)
-    session.add(user)
-    session.commit()
-    print(f"✓ Admin user created: {email}")
-    return user
-
-
-def create_demo_project(session: Session, owner: User) -> Project:
-    """A project claiming localhost, so the /demo/ page records visits."""
-    existing = session.query(Project).filter_by(name="Demo").first()
-    if existing:
-        print("✓ Demo project already exists")
-        return existing
-
-    project = Project(
-        name="Demo", owner=owner, host_patterns=[HostPattern(pattern="localhost")]
-    )
-    session.add(project)
-    session.commit()
-    print(f"✓ Demo project created: {project.id}")
-    return project
+async def seed() -> None:
+    """An administrator, and a project claiming localhost, so that the /demo/
+    page records visits; what is there already stays."""
+    engine = create_async_engine(get_settings().async_database_url)
+    async with AsyncSession(engine) as db:
+        admin = await db.scalar(user_with_email(ADMIN_EMAIL))
+        if admin is None:
+            admin = await create_user(db, ADMIN_EMAIL, ADMIN_PASSWORD, superuser=True)
+            print(f"✓ Admin user created: {ADMIN_EMAIL}")
+        if not await db.scalar(select(Project.id).where(Project.name == "Demo")):
+            own, *_ = await Access(db).organizations(admin, Permission.CREATE)
+            db.add(
+                Project(
+                    name="Demo",
+                    organization_id=own.id,
+                    host_patterns=[HostPattern(pattern="localhost")],
+                )
+            )
+            print("✓ Demo project created")
+        await db.commit()
+    await engine.dispose()
 
 
-def main():
-    settings = get_settings()
-
-    # Use sync database URI for seeding (convert async URI to sync)
-    db_uri = settings.database_url
-    # Remove async driver prefix if present
-    if "+aiosqlite" in db_uri:
-        db_uri = db_uri.replace("+aiosqlite", "")
-    elif "+asyncpg" in db_uri:
-        db_uri = db_uri.replace("+asyncpg", "")
-    print(f"Database: {db_uri}")
-
-    engine = create_engine(db_uri)
-
+def main() -> None:
+    print(f"Database: {get_settings().database_url}")
     migrate()
-
-    # Create admin user and demo project
-    with Session(engine) as session:
-        admin = create_admin_user(
-            session,
-            email=ADMIN_EMAIL,
-            password=ADMIN_PASSWORD,
-        )
-        create_demo_project(session, admin)
+    asyncio.run(seed())
 
     print()
     print("=" * 50)

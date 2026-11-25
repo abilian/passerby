@@ -90,6 +90,10 @@ async def remember_range(message: Message, scope: Scope) -> None:
 PASSWORD_ATTEMPTS = RateLimitConfig(
     rate_limit=("minute", 10), identifier_for_request=client_key, store="passwords"
 )
+# Invitations to an organization: each may send a mail.
+INVITATIONS = RateLimitConfig(
+    rate_limit=("hour", 30), identifier_for_request=client_key, store="invitations"
+)
 
 
 class FormError(ValueError):

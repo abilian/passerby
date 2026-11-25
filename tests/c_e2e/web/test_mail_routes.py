@@ -64,7 +64,7 @@ async def test_alerts_by_email_from_the_settings(
         page = await client.get(alerts)
         await client.post(alerts, data={"email_alerts": "on"})
 
-    assert f"Email them to me too, at {owner.email}" in page.text
+    assert "Email them to the owners and editors too" in page.text
     db_session.expire_all()
     assert db_session.get(Project, project.id).email_alerts
 

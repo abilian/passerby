@@ -11,12 +11,13 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import delete, select
 
 from app.accounts.models import Subject, User
+from app.accounts.roles import Permission
 from app.alerts.models import Frequency, ReportSubscription
 from app.mail import message as mail_message, send as send_mail
+from app.organizations.access import Access
 from app.projects.models import Project, StatusEnum
 from app.reporting.attention import find_attention
 from app.reporting.periods import Period, local_midnight
-from app.sharing.models import ProjectViewer
 from app.text import DASH, duration, num
 
 if TYPE_CHECKING:
@@ -121,6 +122,7 @@ async def send_reports(stats: AsyncStatsService, sender: Sender) -> None:
     no longer read the project loses the subscription; a mail that fails
     goes again at the next turn."""
     db, now = stats.session, stats.now
+    access = Access(db)
     rows = await db.execute(
         select(ReportSubscription, User, Project)
         .join(User, User.id == ReportSubscription.user_id)
@@ -129,13 +131,7 @@ async def send_reports(stats: AsyncStatsService, sender: Sender) -> None:
         .where(Subject.is_active, Project.status == StatusEnum.ACTIVE)
     )
     for subscription, user, project in rows.tuples():
-        owner = project.owner_id == user.id
-        if not owner and not await db.scalar(
-            select(ProjectViewer.id).where(
-                ProjectViewer.project_id == project.id,
-                ProjectViewer.user_id == user.id,
-            )
-        ):
+        if not await access.may(user, Permission.READ, project):
             await db.execute(
                 delete(ReportSubscription).where(
                     ReportSubscription.id == subscription.id
@@ -151,7 +147,7 @@ async def send_reports(stats: AsyncStatsService, sender: Sender) -> None:
             local_midnight(first, tz), local_midnight(last + timedelta(days=1), tz)
         )
         report = await stats.get_stats(project, period, tz)
-        # The problems are the owner's to act on.
+        # For those who set it up to act on.
         problems = (
             [
                 p
@@ -159,7 +155,7 @@ async def send_reports(stats: AsyncStatsService, sender: Sender) -> None:
                     await find_attention(stats, user, [project], is_staff=False)
                 ).problems
             ]
-            if owner
+            if await access.may(user, Permission.UPDATE, project)
             else []
         )
         subject, text = report_text(

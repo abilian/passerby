@@ -1,7 +1,8 @@
 {#- A project's report: figures, the chart against the previous period, breakdowns.
     Included by the owner's page (projects/report.html) and by a share link's
     (share/report.html), and its viewers' (`read_only`): links stay relative, so
-    they keep to the page they're on, and what only the owner may see is left out. -#}
+    they keep to the page they're on, and what only those who set the project up may
+    see is left out. -#}
 {% set read_only = read_only | default(false) %}
 {% set prev = stats.compare %}
 {% set active = filters.active() %}
@@ -49,7 +50,7 @@
         </div>
         <button class="ads-btn ads-btn--primary ads-btn--sm">Apply</button>
       </form>
-      {# The owner names the filters in place, for whoever reads the report. #}
+      {# Those who set the project up name the filters in place, for whoever reads the report. #}
       {% if active and not read_only %}
       <div class="ads-menu__sep"></div>
       <form class="ads-stack ads-gap-sm" method="post" action="/projects/{{ project.id }}/segments/">
@@ -108,7 +109,7 @@
     {{ chart(stats.chart[metric], stats.chart_previous.get(metric, []), chart_ticks(stats.chart.labels, unit, live=live), unit=unit, what=what, partial_last=live, marks=marks) }}
   </div>
   {% endif %}
-  {# Notes: what explains a change (a release, a campaign, an outage); the owner's to add. #}
+  {# Notes: what explains a change (a release, a campaign, an outage); for those who set the project up to add. #}
   {% if stats.annotations or not read_only %}
   <div class="ads-card__body ads-stack ads-gap-sm aa-notes" id="notes">
     {% for note in stats.annotations %}

@@ -4,8 +4,7 @@ its share links. No account, no session: the link is the key."""
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any
-from zoneinfo import ZoneInfo
+from typing import TYPE_CHECKING, Any
 
 from dishka.integrations.litestar import FromDishka, inject
 from litestar import Controller, Request, get
@@ -18,7 +17,7 @@ from litestar.response import Redirect, Stream, Template
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession  # noqa: TC002 - Dishka
 
-from app.accounts.models import User
+from app.organizations.access import editors, first_timezone
 from app.projects.models import Project
 from app.reporting.stats import AsyncStatsService  # noqa: TC001 - Dishka
 from app.sharing.models import ShareLink
@@ -34,6 +33,9 @@ from app.web.pages import (
     report_page,
 )
 
+if TYPE_CHECKING:
+    from zoneinfo import ZoneInfo
+
 # The token is in the URL: search engines must not list a page someone
 # pasted somewhere. (Links to other sites don't pass it on as a Referer:
 # every page's Referrer-Policy is same-origin, see security.py.)
@@ -42,8 +44,8 @@ PRIVATE_PAGE = {"X-Robots-Tag": "noindex"}
 
 @dataclass(frozen=True)
 class Shared:
-    """What a share link opens: the project, the link, and the owner's
-    timezone, which the shared pages' days are in."""
+    """What a share link opens: the project, the link, and the timezone the
+    shared pages' days are in, its organization's first owner's."""
 
     project: Project
     link: ShareLink
@@ -55,16 +57,14 @@ async def shared(db: AsyncSession, token: str) -> Shared:
     found"."""
     found = (
         await db.execute(
-            select(Project, ShareLink, User.timezone)
-            .join(ShareLink)
-            .join(User, User.id == Project.owner_id)
-            .where(ShareLink.token == token)
+            select(Project, ShareLink).join(ShareLink).where(ShareLink.token == token)
         )
     ).one_or_none()
     if found is None:
         raise NotFoundException(detail="No such link")
-    project, link, timezone = found
-    return Shared(project, link, ZoneInfo(timezone))
+    project, link = found
+    people = await editors(db, [project.organization_id])
+    return Shared(project, link, first_timezone(people[project.organization_id]))
 
 
 def page_headers(link: ShareLink) -> dict[str, str]:
@@ -106,7 +106,7 @@ class ShareController(Controller):
         stats_service: FromDishka[AsyncStatsService],
         report_query: NamedDependency[ReportQuery],
     ) -> Template | Redirect:
-        """The report a share link opens, in its owner's timezone. A revoked
+        """The report a share link opens, in its organization's timezone. A revoked
         or mistyped link is a plain "not found"."""
         opened = await shared(db, token)
         project = opened.project

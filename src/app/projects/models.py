@@ -11,11 +11,10 @@ from urllib.parse import urlsplit
 from uuid import UUID
 
 from advanced_alchemy.base import UUIDAuditBase
+from neozen.storage.sqlalchemy.models import Organization
 from sqlalchemy import ForeignKey, LargeBinary, String, UniqueConstraint, false
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-# Imported at runtime: the owner relationship needs User mapped.
-from app.accounts.models import User
 from app.db import string_enum, utcnow
 
 if TYPE_CHECKING:
@@ -108,7 +107,11 @@ def parse_network_list(networks: str) -> list[IPv4Network | IPv6Network]:
 
 class Project(UUIDAuditBase):
     name: Mapped[str]
-    owner_id: Mapped[UUID] = mapped_column(ForeignKey("user.id"))
+    # The organization it belongs to, NeoZen's: the roles there open it
+    # (app.organizations).
+    organization_id: Mapped[str] = mapped_column(
+        ForeignKey(Organization.id), index=True
+    )
     status: Mapped[StatusEnum] = mapped_column(
         string_enum(StatusEnum), default=StatusEnum.ACTIVE
     )
@@ -135,11 +138,12 @@ class Project(UUIDAuditBase):
         String(300), default="", server_default=""
     )
     webhook_failed_at: Mapped[datetime | None] = mapped_column(default=None)
-    # The owner gets the alerts by email too, when the instance sends mail.
+    # The owners and editors get the alerts by email too, when the instance
+    # sends mail.
     email_alerts: Mapped[bool] = mapped_column(default=False, server_default=false())
 
     # The project's icon in menus and lists: its site's favicon, fetched by the
-    # server, or an image the owner uploaded (which a fetch doesn't replace).
+    # server, or an uploaded image (which a fetch doesn't replace).
     # The bytes load only when asked for: every page lists the projects.
     icon: Mapped[bytes | None] = mapped_column(LargeBinary, default=None, deferred=True)
     icon_type: Mapped[str] = mapped_column(String(32), default="", server_default="")
@@ -148,7 +152,6 @@ class Project(UUIDAuditBase):
     icon_version: Mapped[str] = mapped_column(String(16), default="", server_default="")
     icon_uploaded: Mapped[bool] = mapped_column(default=False, server_default="0")
 
-    owner: Mapped[User] = relationship("User", foreign_keys=[owner_id])
     host_patterns: Mapped[list[HostPattern]] = relationship(
         back_populates="project",
         cascade="all, delete-orphan",
@@ -223,7 +226,7 @@ MAX_LABEL = 50
 
 
 class ProjectLabel(UUIDAuditBase):
-    """A name the owner sorts projects by: the overview shows a label's
+    """A name its editors sort projects by: the overview shows a label's
     projects alone. Names that differ by case only are one label (the
     settings keep the spelling in use)."""
 

@@ -8,9 +8,11 @@ from ipaddress import ip_address
 from typing import TYPE_CHECKING
 
 import pytest
+from neozen.storage.sqlalchemy.models import Organization
 from sqlalchemy import func, select
 
 from app.accounts.models import User
+from app.accounts.users import personal_organization
 from app.config import Settings
 from app.filtering.models import ExcludedReason
 from app.projects.models import HostPattern, Project, Site, StatusEnum, UnclaimedHost
@@ -62,14 +64,15 @@ def hit(url: str = "https://a.lab.example.com/page", **overrides: object) -> Hit
 async def make_project(
     db: AsyncSession, *patterns: str, name: str = "Lab", **fields: object
 ) -> Project:
-    user = await db.scalar(select(User))
-    if user is None:
+    organization = await db.scalar(select(Organization))
+    if organization is None:
         user = User.new("u@example.com", "u")
         db.add(user)
         await db.flush()
+        organization = await personal_organization(db, user)
     project = Project(
         name=name,
-        owner_id=user.id,
+        organization_id=organization.id,
         host_patterns=[HostPattern(pattern=p) for p in patterns],
         **fields,
     )

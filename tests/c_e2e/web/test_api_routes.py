@@ -14,6 +14,7 @@ from app.accounts.models import User, user_with_email
 from app.projects.models import HostPattern, Project
 from app.reporting.models import Funnel, Goal, GoalKind
 from tests.c_e2e.conftest import add_visit
+from tests.organizations import organization_of
 
 
 @pytest.mark.anyio
@@ -88,7 +89,9 @@ def api_user_token(db_session) -> str:
 def api_project(db_session, api_user_token) -> Project:
     """Create a project owned by the API user."""
     user = db_session.scalars(user_with_email("api@example.com")).one()
-    project = Project(name="API Site", owner_id=user.id)
+    project = Project(
+        name="API Site", organization_id=organization_of(db_session, user)
+    )
     db_session.add(project)
     db_session.commit()
     db_session.refresh(project)
@@ -164,7 +167,9 @@ def other_users_project(db_session, api_user_token) -> Project:
     db_session.commit()
     db_session.refresh(stranger)
 
-    project = Project(name="Theirs", owner_id=stranger.id)
+    project = Project(
+        name="Theirs", organization_id=organization_of(db_session, stranger)
+    )
     db_session.add(project)
     db_session.commit()
     db_session.refresh(project)

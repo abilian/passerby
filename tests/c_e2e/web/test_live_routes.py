@@ -7,8 +7,8 @@ from datetime import timedelta
 import pytest
 from litestar.testing import AsyncTestClient
 
-from app.sharing.models import ProjectViewer
 from tests.c_e2e.conftest import add_visit, as_device, make_project
+from tests.organizations import give_role
 
 pytestmark = pytest.mark.anyio
 
@@ -19,7 +19,7 @@ async def test_the_last_30_minutes(
     project = make_project(db_session, owner, "*.example.com")
     add_visit(db_session, project, "a.example.com", "/now", ago=timedelta(minutes=2))
     add_visit(db_session, project, "b.example.com", "/old", ago=timedelta(hours=2))
-    db_session.add(ProjectViewer(project_id=project.id, user_id=client_user.id))
+    give_role(db_session, client_user, "viewer", project=project)
     db_session.commit()
     live = f"/projects/{project.id}/live/"
 

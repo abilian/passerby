@@ -16,10 +16,11 @@ from litestar.exceptions import (
 )
 from litestar.params import FromPath  # noqa: TC002 - Litestar reads it at runtime
 from litestar.response import Redirect, Template
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession  # noqa: TC002 - Dishka
 
-from app.accounts.models import Role, User, users_by_email
+from app.accounts.models import User, users_by_email
+from app.accounts.roles import Role
 from app.accounts.sessions import Sessions  # noqa: TC001 - Dishka
 from app.accounts.users import UserError, create_user, generated_password
 from app.config import Settings  # noqa: TC001 - Dishka
@@ -32,6 +33,7 @@ from app.filtering.rules import (
     add_spam_referrer,
 )
 from app.housekeeping.health import instance_checks, instance_facts
+from app.organizations.access import owned_projects
 from app.projects.models import Project
 from app.tracking.geoip import GeoIP  # noqa: TC001 - Dishka
 from app.web.auth.guards import staff_guard, superuser_guard
@@ -58,17 +60,7 @@ async def users_page(
     db: AsyncSession, user: User, sidebar: Sidebar, **context: Any
 ) -> Template:
     """Every user, with how many projects each owns."""
-    owned = dict(
-        (
-            await db.execute(
-                select(Project.owner_id, func.count(Project.id)).group_by(
-                    Project.owner_id
-                )
-            )
-        )
-        .tuples()
-        .all()  # a list: dict() would take the result, which has keys(), for a mapping
-    )
+    owned = await owned_projects(db)
     users = list(await db.scalars(users_by_email()))
     return Template(
         "admin/users.html",
@@ -143,9 +135,9 @@ async def apply(action: Action, target: User, sessions: Sessions) -> None:
         if not target.is_active:
             await sessions.end_all(target)
     elif action == "promote":
-        target.grant(Role.SUPERUSER)
+        target.grant(Role.ADMINISTRATOR)
     else:  # demote: staff no more either
-        target.revoke(Role.SUPERUSER)
+        target.revoke(Role.ADMINISTRATOR)
         target.revoke(Role.STAFF)
 
 

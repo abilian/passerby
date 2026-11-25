@@ -8,8 +8,9 @@ from litestar.testing import AsyncTestClient
 from sqlalchemy import select
 
 from app.reporting.models import Segment
-from app.sharing.models import ProjectViewer, ShareLink
+from app.sharing.models import ShareLink
 from tests.c_e2e.conftest import add_visit, as_device, make_project
+from tests.organizations import give_role
 
 pytestmark = pytest.mark.anyio
 
@@ -19,7 +20,7 @@ async def test_save_apply_and_remove_a_segment(
 ) -> None:
     project = make_project(db_session, owner, "*.example.com")
     add_visit(db_session, project, "a.example.com", "/", country="FR")
-    db_session.add(ProjectViewer(project_id=project.id, user_id=client_user.id))
+    give_role(db_session, client_user, "viewer", project=project)
     db_session.add(ShareLink(project_id=project.id, token="t0ken", label=""))
     db_session.commit()
     p = f"/projects/{project.id}"

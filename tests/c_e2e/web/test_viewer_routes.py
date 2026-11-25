@@ -1,4 +1,5 @@
-"""Client accounts: people who read a project's report without owning it."""
+"""Client accounts: people who read one project's report, and belong to no
+organization of its owner's."""
 
 from __future__ import annotations
 
@@ -6,19 +7,28 @@ from datetime import timedelta
 
 import pytest
 from litestar.testing import AsyncTestClient
+from neozen.core.authz import ScopeType
+from neozen.storage.sqlalchemy.models import RoleAssignment
 from sqlalchemy import func, select
 
 from app.projects.models import Project
-from app.sharing.models import ProjectViewer
 from tests.c_e2e.conftest import add_visit, as_device, make_project
 from tests.images import image
+from tests.organizations import give_role
 
 pytestmark = pytest.mark.anyio
 
 
-def viewers(db_session) -> list[ProjectViewer]:
+def guests(db_session) -> list[str]:
+    """Who holds a role on a project, as subjects."""
     db_session.expire_all()
-    return list(db_session.scalars(select(ProjectViewer)))
+    return list(
+        db_session.scalars(
+            select(RoleAssignment.subject_id).where(
+                RoleAssignment.scope_type == ScopeType.RESOURCE
+            )
+        )
+    )
 
 
 async def test_a_viewer_reads_the_report_and_nothing_else(
@@ -30,7 +40,7 @@ async def test_a_viewer_reads_the_report_and_nothing_else(
 
     async with AsyncTestClient(app=litestar_app) as client:
         as_device(client, owner_cookies)
-        await client.post(base + "viewers/", data={"email": "Client@Example.com "})
+        await client.post(base + "guests/", data={"email": "Client@Example.com "})
         settings = await client.get(base + "settings/sharing/")
         as_device(client, client_cookies)
         overview = await client.get("/dashboard/")
@@ -40,7 +50,7 @@ async def test_a_viewer_reads_the_report_and_nothing_else(
             for page in ("settings/", "settings/privacy/", "visits/", "filtering/")
         ]
 
-    assert [v.user_id for v in viewers(db_session)] == [client_user.id]
+    assert guests(db_session) == [client_user.subject_id]
     assert "client@example.com" in settings.text
     assert "Shared with you" in overview.text
     assert "Lab" in overview.text
@@ -54,17 +64,16 @@ async def test_remove_a_viewer(
     litestar_app, db_session, owner, owner_cookies, client_user, client_cookies
 ) -> None:
     project = make_project(db_session, owner, "example.com")
-    db_session.add(ProjectViewer(project_id=project.id, user_id=client_user.id))
+    give_role(db_session, client_user, "viewer", project=project)
     db_session.commit()
-    [viewer] = viewers(db_session)
 
     async with AsyncTestClient(app=litestar_app) as client:
         as_device(client, owner_cookies)
-        await client.post(f"/projects/{project.id}/viewers/{viewer.id}/delete")
+        await client.post(f"/projects/{project.id}/guests/{client_user.id}/delete")
         as_device(client, client_cookies)
         report = await client.get(f"/projects/{project.id}/")
 
-    assert viewers(db_session) == []
+    assert guests(db_session) == []
     assert report.status_code == 404  # a stranger again
 
 
@@ -75,12 +84,12 @@ async def test_an_email_without_an_account(
 
     async with AsyncTestClient(app=litestar_app, cookies=owner_cookies) as client:
         response = await client.post(
-            f"/projects/{project.id}/viewers/", data={"email": "nobody@example.com"}
+            f"/projects/{project.id}/guests/", data={"email": "nobody@example.com"}
         )
 
     assert response.status_code == 400
     assert "No account uses nobody@example.com" in response.text
-    assert viewers(db_session) == []
+    assert guests(db_session) == []
 
 
 async def test_only_the_owner_adds_viewers(
@@ -90,24 +99,24 @@ async def test_only_the_owner_adds_viewers(
 
     async with AsyncTestClient(app=litestar_app, cookies=client_cookies) as client:
         response = await client.post(
-            f"/projects/{project.id}/viewers/", data={"email": "client@example.com"}
+            f"/projects/{project.id}/guests/", data={"email": "client@example.com"}
         )
 
     assert response.status_code == 404
-    assert viewers(db_session) == []
+    assert guests(db_session) == []
 
 
 async def test_deleting_a_project_removes_its_viewers(
     litestar_app, db_session, owner, owner_cookies, client_user
 ) -> None:
     project = make_project(db_session, owner, "example.com")
-    db_session.add(ProjectViewer(project_id=project.id, user_id=client_user.id))
+    give_role(db_session, client_user, "viewer", project=project)
     db_session.commit()
 
     async with AsyncTestClient(app=litestar_app, cookies=owner_cookies) as client:
         await client.post(f"/projects/{project.id}/delete/")
 
-    assert viewers(db_session) == []
+    assert guests(db_session) == []
     assert db_session.scalar(select(func.count(Project.id))) == 0
 
 
@@ -117,7 +126,7 @@ async def test_a_viewer_sees_the_projects_icon(
     """In the menu's "Shared with you", and on the overview."""
     project = make_project(db_session, owner, "example.com")
     project.icon, project.icon_type, project.icon_version = image(), "image/png", "v1"
-    db_session.add(ProjectViewer(project_id=project.id, user_id=client_user.id))
+    give_role(db_session, client_user, "viewer", project=project)
     db_session.commit()
 
     async with AsyncTestClient(app=litestar_app, cookies=client_cookies) as client:
@@ -130,18 +139,23 @@ async def test_a_viewer_sees_the_projects_icon(
 async def test_alerts_are_the_owners(
     litestar_app, db_session, owner, owner_cookies, client_user, client_cookies
 ) -> None:
-    """The report shows a project's alerts to its owner; a viewer has no
-    alert to act on."""
+    """The report and the overview show a project's alerts to its owner; a
+    viewer has none to act on."""
     project = make_project(db_session, owner, "quiet.example.com", name="Quiet")
     add_visit(db_session, project, "quiet.example.com", "/", ago=timedelta(days=3))
-    db_session.add(ProjectViewer(project_id=project.id, user_id=client_user.id))
+    give_role(db_session, client_user, "viewer", project=project)
     db_session.commit()
 
     async with AsyncTestClient(app=litestar_app) as client:
         as_device(client, owner_cookies)
         mine = await client.get(f"/projects/{project.id}/?range=30d")
+        my_overview = await client.get("/dashboard/")
         as_device(client, client_cookies)
         theirs = await client.get(f"/projects/{project.id}/?range=30d")
+        their_overview = await client.get("/dashboard/")
 
     assert "<strong>No traffic for 3 days</strong>" in mine.text
     assert "No traffic for 3 days" not in theirs.text
+    assert "No traffic for 3 days" in my_overview.text
+    assert "Quiet" in their_overview.text
+    assert "No traffic for 3 days" not in their_overview.text

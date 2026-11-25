@@ -235,11 +235,9 @@ class Identities:
         taken = await self._db.scalar(
             select(User.id).where(User.username == local_part)
         )
-        user = await create_user(
+        return await create_user(
             self._db, email, None, username=email if taken else local_part
         )
-        await self._db.flush()  # the link refers to the account's subject
-        return user
 
     async def _add_link(self, user: User, who: OAuthUserInfo) -> None:
         """Only which identity it is: NeoZen's `link_account` would keep the

@@ -8,7 +8,8 @@ import pytest
 from litestar.testing import AsyncTestClient
 from sqlalchemy import select
 
-from app.accounts.models import Role, User, user_with_email
+from app.accounts.models import User, user_with_email
+from app.accounts.roles import Role
 from app.filtering.models import (
     BlockedCountry,
     ExcludedReason,

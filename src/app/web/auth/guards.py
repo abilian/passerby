@@ -9,9 +9,8 @@ from litestar.exceptions import (
     NotFoundException,
     PermissionDeniedException,
 )
-from sqlalchemy import select
 
-from app.sharing.models import ProjectViewer
+from app.accounts.roles import Permission
 
 if TYPE_CHECKING:
     from uuid import UUID
@@ -20,8 +19,8 @@ if TYPE_CHECKING:
     from litestar.handlers import BaseRouteHandler
 
     from app.accounts.models import User
+    from app.organizations.access import Access
     from app.projects.models import Project
-    from app.web.repositories import AsyncProjectRepository
 
 
 def get_current_user(connection: ASGIConnection) -> User | None:
@@ -50,44 +49,21 @@ def require_user(connection: ASGIConnection) -> User:
     return user
 
 
-async def get_owned_project(
-    project_repo: AsyncProjectRepository,
-    project_id: UUID,
-    user: User,
+async def get_project(
+    access: Access, project_id: UUID, user: User, permission: Permission
 ) -> Project:
-    """Load a project and verify the user owns it.
+    """Load a project the user may do this with.
 
     Raises:
         NotFoundException: If no project has this ID, or the user may not
-            even read it (which says nothing of whether it exists)
-        PermissionDeniedException: If the user only reads the project
+            even read it: a project that isn't theirs isn't confirmed to exist
+        PermissionDeniedException: If they read it, and may do no more
     """
-    project = await get_readable_project(project_repo, project_id, user)
-    if project.owner_id != user.id:
-        raise PermissionDeniedException(detail="Only the project's owner can do this")
-    return project
-
-
-async def get_readable_project(
-    project_repo: AsyncProjectRepository,
-    project_id: UUID,
-    user: User,
-) -> Project:
-    """Load a project its owner, or one of its viewers, may read.
-
-    Raises:
-        NotFoundException: If no project has this ID, or the user may not
-            read it: another account's project isn't confirmed to exist
-    """
-    project = await project_repo.get_one_or_none(id=project_id)
-    if project is None:
+    project = await access.project(project_id)
+    if project is None or not await access.may(user, Permission.READ, project):
         raise NotFoundException(detail="Project not found")
-    if project.owner_id != user.id and not await project_repo.session.scalar(
-        select(ProjectViewer.id).where(
-            ProjectViewer.project_id == project.id, ProjectViewer.user_id == user.id
-        )
-    ):
-        raise NotFoundException(detail="Project not found")
+    if not await access.may(user, permission, project):
+        raise PermissionDeniedException(detail="Your role doesn't allow this")
     return project
 
 

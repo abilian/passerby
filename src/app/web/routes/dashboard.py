@@ -77,6 +77,27 @@ def sort_rows(rows: list[dict[str, Any]], sort: str) -> list[dict[str, Any]]:
     return sorted(ordered, key=lambda row: not row.get("starred"))  # stable
 
 
+def grouped(
+    rows: list[dict[str, Any]], sidebar: Sidebar
+) -> list[tuple[str, list[dict[str, Any]]]]:
+    """The rows under their organization's name, then those of the projects
+    shared with the user; all together, without a name, for someone who
+    belongs to one organization at most."""
+    if not sidebar.by_organization:
+        return [("", rows)] if rows else []
+    names = [(o.id, o.name) for o in sidebar.organizations]
+    theirs = {organization_id for organization_id, _ in names}
+    groups = [
+        (name, [row for row in rows if row["project"].organization_id == one])
+        for one, name in names
+    ]
+    groups.append((
+        "Shared with you",
+        [row for row in rows if row["project"].organization_id not in theirs],
+    ))  # fmt: skip
+    return [group for group in groups if group[1]]
+
+
 def weighted(name: str, figures: Sequence[Summary]) -> float | None:
     """A figure's average over projects, weighted by their visits."""
     visits = sum(f.visits for f in figures)
@@ -153,9 +174,9 @@ class DashboardController(Controller):
         choice = await choose_range(db, shown, key, tz, now, start, end)
         overview = await stats_service.get_overview(shown, choice.period, tz)
         hidden = await dismissed(db, user, now)
-        # The owner's to fix: a viewer sees the figures only, and an archived
-        # project records nothing, so it has nothing to fix.
-        mine = [] if archived else [p for p in shown if p.owner_id == user.id]
+        # For those who set a project up to fix: who only reads it sees the
+        # figures only, and an archived one records nothing to fix.
+        mine = [] if archived else [p for p in shown if p in sidebar.projects]
         problems = {
             p.id: project_problems(overview[p.id], now, user.timezone) for p in mine
         }
@@ -180,7 +201,7 @@ class DashboardController(Controller):
         context = {
             "user": user,
             "sidebar": sidebar,
-            "rows": sort_rows(rows, sort),
+            "groups": grouped(sort_rows(rows, sort), sidebar),
             "sort": sort,
             "starred": bool(starred),
             "archived": bool(archived),

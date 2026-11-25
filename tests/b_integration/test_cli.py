@@ -15,6 +15,7 @@ from app.accounts.models import User, hash_api_token, user_with_email
 from app.config import get_settings
 from app.db import alembic_config
 from app.projects.models import Project
+from tests.organizations import organization_of
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -174,7 +175,7 @@ def test_icons_fetch_keeps_an_uploaded_icon(db: Session, monkeypatch, capsys) ->
     run(monkeypatch, "pw\n", "user", "create", "owner@example.com")
     project = Project(
         name="Lab",
-        owner_id=user(db, "owner@example.com").id,
+        organization_id=organization_of(db, user(db, "owner@example.com")),
         icon=b"\x89PNG\r\n\x1a\n",
         icon_type="image/png",
         icon_version="v1",

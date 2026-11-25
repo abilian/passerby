@@ -12,13 +12,13 @@ import pytest
 from litestar.testing import AsyncTestClient
 from sqlalchemy import select, update
 
-from app.accounts.models import Role, User
+from app.accounts.models import User
+from app.accounts.roles import Role
 from app.db import utcnow
 from app.filtering.models import ExcludedReason, HostingNetwork, SpamReferrer
 from app.projects.models import HostPattern, Project, Site, UnclaimedHost
 from app.reporting import stats
 from app.reporting.models import Funnel, Goal
-from app.sharing.models import ProjectViewer
 from app.tracking.models import Event, Visit
 from tests.c_e2e.conftest import (
     E2ETestSettings,
@@ -27,6 +27,7 @@ from tests.c_e2e.conftest import (
     make_project,
 )
 from tests.images import image
+from tests.organizations import give_role
 
 pytestmark = pytest.mark.anyio
 
@@ -48,6 +49,7 @@ PUBLIC = {
     "/auth/oidc/callback",
     "/static/{file_path:path}",
     "/share/{token:str}",  # the link is the key
+    "/invitations/{token:str}",  # accepting asks for the account: test_members.py
     "/share/{token:str}/details/{table:str}",
     "/share/{token:str}/flow",
     "/share/{token:str}/details/{table:str}/csv",
@@ -1180,7 +1182,7 @@ async def test_the_quick_finders_projects(
     db_session.commit()
     shared = make_project(db_session, stranger, "shared.example.net", name="Shared")
     make_project(db_session, stranger, "theirs.example.net", name="Theirs")
-    db_session.add(ProjectViewer(project_id=shared.id, user_id=owner.id))
+    give_role(db_session, owner, "viewer", project=shared)
     db_session.commit()
 
     async with AsyncTestClient(app=litestar_app, cookies=owner_cookies) as client:

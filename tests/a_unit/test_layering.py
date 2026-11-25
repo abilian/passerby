@@ -16,7 +16,7 @@ LAYERS = [
     ["app.mail"],
     ["app.accounts"],
     ["app.projects"],
-    ["app.sharing", "app.filtering"],
+    ["app.organizations", "app.sharing", "app.filtering"],
     ["app.tracking", "app.liveness"],
     ["app.reporting", "app.imports", "app.housekeeping"],
     ["app.alerts"],

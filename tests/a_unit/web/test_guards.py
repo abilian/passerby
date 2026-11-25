@@ -11,7 +11,8 @@ from litestar.exceptions import (
     PermissionDeniedException,
 )
 
-from app.accounts.models import Role, User
+from app.accounts.models import User
+from app.accounts.roles import Role
 from app.web.auth.guards import (
     auth_guard,
     require_user,
@@ -23,7 +24,7 @@ pytestmark = pytest.mark.anyio
 
 
 def make_user(*, is_staff: bool = False, is_superuser: bool = False) -> User:
-    roles = (Role.SUPERUSER,) if is_superuser else (Role.STAFF,) if is_staff else ()
+    roles = (Role.ADMINISTRATOR,) if is_superuser else (Role.STAFF,) if is_staff else ()
     return User.new("u@example.com", "u", roles=roles)
 
 

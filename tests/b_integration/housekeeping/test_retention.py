@@ -6,12 +6,20 @@ from datetime import timedelta
 from typing import TYPE_CHECKING
 
 import pytest
-from neozen.storage.sqlalchemy.models import OAuthState, Session
-from sqlalchemy import func, select
+from neozen.storage.sqlalchemy.models import (
+    Invitation,
+    InvitationGrant,
+    OAuthState,
+    Session,
+)
+from sqlalchemy import func, select, update
 
 from app.accounts.models import User
+from app.accounts.roles import MemberRole
+from app.config import Settings
 from app.filtering.models import ExcludedReason
 from app.housekeeping.retention import purge
+from app.organizations.members import Members
 from app.projects.models import UnclaimedHost
 from app.tracking.models import Event, Visit
 from tests.b_integration.conftest import NOW
@@ -116,3 +124,28 @@ async def test_expired_sessions_and_sign_ins_go(db_session) -> None:
 
     assert list(await db_session.scalars(select(Session.token_hash))) == ["new"]
     assert list(await db_session.scalars(select(OAuthState.state))) == ["new"]
+
+
+async def test_expired_invitations_go(world, db_session) -> None:
+    """With what they give, and the address they were sent to."""
+    await world.project()
+    settings = Settings(DATABASE_URL="sqlite://", DEBUG=True)
+    members = Members(db_session, settings)
+    [own] = await members.organizations_of(world.user)
+    for name in ("old", "new"):
+        await members.invite(
+            own, f"{name}@example.com", MemberRole.VIEWER, by=world.user
+        )
+    await db_session.execute(
+        update(Invitation)
+        .where(Invitation.email == "old@example.com")
+        .values(expires_at=NOW - timedelta(minutes=1))
+    )
+
+    await purge(db_session, NOW, excluded_days=30)
+
+    assert list(await db_session.scalars(select(Invitation.email))) == [
+        "new@example.com"
+    ]
+    grants = select(func.count()).select_from(InvitationGrant)
+    assert await db_session.scalar(grants) == 1

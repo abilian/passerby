@@ -11,13 +11,20 @@ from neozen.core.factors.password import (
     create_password_factor,
 )
 from neozen.core.identifiers.email import create_email_identifier
+from neozen.core.organizations import no_resources
+from neozen.storage.sqlalchemy.factories import organization_service
 from neozen.storage.sqlalchemy.repositories import SubjectRepository
 from sqlalchemy import select
 
-from app.accounts.models import PASSWORDS, Role, Subject, User, normalize_email
+from app.accounts.models import PASSWORDS, Subject, User, normalize_email
+from app.accounts.roles import Role
 
 if TYPE_CHECKING:
+    from neozen.storage.sqlalchemy.models import Organization
     from sqlalchemy.ext.asyncio import AsyncSession
+
+
+MAX_ORGANIZATION_NAME = 128
 
 
 class UserError(ValueError):
@@ -50,12 +57,25 @@ async def create_user(
         raise UserError(msg)
     try:
         user = User.new(
-            email, username, password, roles=(Role.SUPERUSER,) if superuser else ()
+            email,
+            username,
+            password,
+            roles=(Role.ADMINISTRATOR,) if superuser else (),
         )
     except ValueError as e:  # the model's own checks (the email's form)
         raise UserError(str(e)) from e
     db.add(user)
+    await db.flush()  # the organization refers to the account's subject
+    await personal_organization(db, user)
     return user
+
+
+async def personal_organization(db: AsyncSession, user: User) -> Organization:
+    """The organization an account starts with: named after it, owned by it.
+    Nothing reads its slug, which NeoZen wants unique."""
+    return await organization_service(db, resources_in=no_resources).create(
+        user.username[:MAX_ORGANIZATION_NAME], user.id.hex, owner_id=user.subject_id
+    )
 
 
 async def authenticate(db: AsyncSession, email: str, password: str) -> User | None:

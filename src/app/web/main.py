@@ -16,6 +16,7 @@ from litestar.datastructures import CacheControlHeader
 from litestar.exceptions import (
     HTTPException,
     NotAuthorizedException,
+    PermissionDeniedException,
 )
 from litestar.openapi import OpenAPIConfig
 from litestar.openapi.plugins import SwaggerRenderPlugin
@@ -24,6 +25,7 @@ from litestar.response import Redirect, Template
 from litestar.static_files import create_static_files_router
 from litestar.status_codes import HTTP_400_BAD_REQUEST, HTTP_500_INTERNAL_SERVER_ERROR
 from litestar.template import TemplateConfig
+from neozen.core.authz import PermissionDenied
 from pagebar import PagebarMiddleware, pagebar_html
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -32,7 +34,7 @@ from app.db import load_models
 
 from .auth import AuthMiddleware
 from .di import get_providers
-from .forms import PASSWORD_ATTEMPTS, remember_range
+from .forms import INVITATIONS, PASSWORD_ATTEMPTS, remember_range
 from .routes import ROUTE_HANDLERS
 from .routes.attention import COUNT_STORE
 from .routes.tracker import HIT_RATE_LIMIT
@@ -130,6 +132,13 @@ def http_exception_handler(request: Request, exc: HTTPException) -> Response:
     return Response(content=content, status_code=exc.status_code)
 
 
+def denied_handler(request: Request, _: PermissionDenied) -> Response:
+    """What NeoZen refuses, as what we refuse."""
+    return http_exception_handler(
+        request, PermissionDeniedException(detail="Your role doesn't allow this")
+    )
+
+
 def server_error_handler(request: Request, exc: Exception) -> Response:
     """Handler for unexpected server errors (500 errors).
 
@@ -193,8 +202,8 @@ def access_log(app: ASGIApp) -> ASGIApp:
 
 def pagebar_middleware(*, debug: bool) -> type:
     """The Pagebar performance footer: timings, and the SQL queries with
-    their parameters (`unsafe`), for those who can see every project's data
-    anyway (see _pagebar_wanted)."""
+    their parameters (`unsafe`): those of the page it is on, which whoever
+    sees it can read anyway (see _pagebar_wanted)."""
     return PagebarMiddleware.bound(
         package="abilian-analytics",
         unsafe=True,
@@ -263,6 +272,7 @@ def create_app(
     exception_handlers: ExceptionHandlersMap = {
         NotAuthorizedException: unauthorized_handler,  # browsers go to the login
         HTTPException: http_exception_handler,
+        PermissionDenied: denied_handler,
         Exception: server_error_handler,
     }
 
@@ -297,7 +307,12 @@ def create_app(
     setup_dishka(container, app)
     # The rate limits count in the database, for every worker to see.
     # So does the bell's count, cached for every worker.
-    for name in (HIT_RATE_LIMIT.store, PASSWORD_ATTEMPTS.store, COUNT_STORE):
+    for name in (
+        HIT_RATE_LIMIT.store,
+        PASSWORD_ATTEMPTS.store,
+        INVITATIONS.store,
+        COUNT_STORE,
+    ):
         app.stores.register(
             name,
             DatabaseStore(

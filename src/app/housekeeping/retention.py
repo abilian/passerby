@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any, cast
 
+from neozen.storage.sqlalchemy.models import Invitation, InvitationGrant
 from neozen.storage.sqlalchemy.purge import purge_expired
 from sqlalchemy import delete, select
 
@@ -79,4 +80,11 @@ async def purge(db: AsyncSession, now: datetime, excluded_days: int) -> Purged:
     await db.execute(delete(StoreEntry).where(StoreEntry.expires_at < now))
     # Sessions, and sign-ins through the identity provider nobody finished.
     await purge_expired(db, now)
+    # Invitations, and the addresses they went to, whatever became of them:
+    # NeoZen keeps them for its console, which we don't run.
+    over = select(Invitation.id).where(Invitation.expires_at < now)
+    await db.execute(
+        delete(InvitationGrant).where(InvitationGrant.invitation_id.in_(over))
+    )
+    await db.execute(delete(Invitation).where(Invitation.expires_at < now))
     return Purged(visits, events, hosts)
