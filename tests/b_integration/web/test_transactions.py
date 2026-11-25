@@ -3,7 +3,6 @@ the response goes out; rolled back otherwise."""
 
 from __future__ import annotations
 
-import os
 from collections.abc import AsyncIterator  # noqa: TC003 - Dishka reads it at runtime
 from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING
@@ -24,14 +23,10 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.accounts.models import User
-from app.config import Settings
 from app.web.di import DatabaseProvider
 from app.web.transactions import RequestScopeMiddleware, commit_on_success
-from tests.schema import create_tables, drop_tables
 
 if TYPE_CHECKING:
-    from pathlib import Path
-
     from sqlalchemy.ext.asyncio import AsyncEngine
 
 pytestmark = pytest.mark.anyio
@@ -66,22 +61,6 @@ class Sessions(Provider):
         engine = create_async_engine(self.url)
         yield async_sessionmaker(engine, expire_on_commit=False)
         await engine.dispose()
-
-
-@pytest.fixture
-async def engine(tmp_path: Path) -> AsyncIterator[AsyncEngine]:
-    """The app and the test each have their own connections: a file, not
-    :memory:, on SQLite."""
-    url = os.environ.get("TEST_DATABASE_URL") or f"sqlite:///{tmp_path}/t.sqlite3"
-    url = Settings(DATABASE_URL=url, DEBUG=True, _env_file=None).async_database_url
-    engine = create_async_engine(url)
-    async with engine.begin() as conn:
-        await conn.run_sync(drop_tables)
-        await conn.run_sync(create_tables)
-    yield engine
-    async with engine.begin() as conn:
-        await conn.run_sync(drop_tables)
-    await engine.dispose()
 
 
 @asynccontextmanager

@@ -11,8 +11,14 @@ from typing import TYPE_CHECKING
 from uuid import UUID
 
 from neozen.core.authz import RoleAssignmentNotFound, ScopeType, organization
-from neozen.core.groups.invitations import InvitationConfig, InvitationError
-from neozen.core.organizations import Grant, LastOwnerError, NotAMemberError
+from neozen.core.groups import InvitationConfig, InvitationError
+from neozen.core.organizations import (
+    APPLICATION,
+    Grant,
+    Invited as InvitedTo,
+    LastOwnerError,
+    NotAMemberError,
+)
 from neozen.storage.sqlalchemy.factories import invitation_service, organization_service
 from neozen.storage.sqlalchemy.models import (
     Organization,
@@ -23,7 +29,6 @@ from sqlalchemy import select
 
 from app.accounts.models import Subject, User, as_utc, parse_email
 from app.accounts.roles import ROLE_IDS, MemberRole, Permission
-from app.db import utcnow
 from app.organizations.access import in_force, project_scope, scopes_of
 from app.projects.models import Project
 
@@ -115,7 +120,9 @@ class Members:
         raise MembersError(msg)
 
     async def rename(self, found: Organization, name: str, *, by: User) -> None:
-        await self._require(Permission.RENAME, found, by)
+        await self._organizations.authorization.require_permission(
+            by.subject_id, Permission.RENAME, scopes=[organization(found.id)]
+        )
         found.name = name
 
     # ----- Members -----
@@ -163,7 +170,9 @@ class Members:
                 await self._organizations.remove_owner(
                     found.id, subject_id, actor_id=by.subject_id
                 )
-            await self._organizations.grant(scope, subject_id, role, actor_id=None)
+            await self._organizations.grant(
+                scope, subject_id, role, actor_id=APPLICATION
+            )
         else:
             await self._organizations.grant(
                 scope, subject_id, role, actor_id=by.subject_id
@@ -171,7 +180,7 @@ class Members:
         for other in {MemberRole.VIEWER, MemberRole.EDITOR} - {role}:
             with suppress(RoleAssignmentNotFound):
                 await self._organizations.revoke(
-                    scope, subject_id, other, actor_id=None
+                    scope, subject_id, other, actor_id=APPLICATION
                 )
 
     async def remove(self, found: Organization, user: User, *, by: User) -> None:
@@ -189,7 +198,9 @@ class Members:
         return sorted(
             [
                 Invited(pending.id, pending.email, role, as_utc(pending.expires_at))
-                for pending in await self._pending(found)
+                for pending in await self._invitations.list_pending_for_organization(
+                    found.id
+                )
                 for role in await self._offered(pending)
             ],
             key=lambda invited: invited.expires_at,
@@ -216,9 +227,16 @@ class Members:
     async def withdraw(
         self, found: Organization, invitation_id: str, *, by: User
     ) -> None:
-        await self._require(Permission.INVITE, found, by)
-        if invitation_id in {pending.id for pending in await self._pending(found)}:
-            await self._invitations.revoke_invitation(invitation_id)
+        """Take an invitation back. This locks the organization first: if the
+        invitation is being sent again, that one is taken back."""
+        await self._organizations.require_power_to_invite(
+            InvitedTo(found.id, as_member=True), actor_id=by.subject_id
+        )
+        pending = await self._invitations.list_pending_for_organization(found.id)
+        if invitation_id in {invitation.id for invitation in pending}:
+            await self._invitations.revoke_invitation(
+                invitation_id, actor_id=by.subject_id
+            )
 
     async def offer(self, token: str) -> Offer:
         """What an invitation's link offers; MembersError if it doesn't any
@@ -281,23 +299,6 @@ class Members:
         await self._organizations.revoke_in(project_scope(project.id))
 
     # ----- What the above needs -----
-
-    async def _require(
-        self, permission: Permission, found: Organization, by: User
-    ) -> None:
-        await self._organizations.authorization.require_permission(
-            by.subject_id, permission, scopes=[organization(found.id)]
-        )
-
-    async def _pending(self, found: Organization) -> list[Invitation]:
-        """NeoZen counts as pending those that expired unanswered."""
-        return [
-            pending
-            for pending in await self._invitations.list_pending_for_organization(
-                found.id
-            )
-            if as_utc(pending.expires_at) > utcnow()
-        ]
 
     async def _offered(self, invitation: Invitation) -> list[MemberRole]:
         """The role it gives in the organization: one, as `invite` makes it."""

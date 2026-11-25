@@ -28,9 +28,10 @@ load_models()  # registers every table
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Iterator
+    from pathlib import Path
 
     from litestar import Litestar
-    from sqlalchemy.ext.asyncio import AsyncSession
+    from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
     from app.filtering.models import ExcludedReason
 
@@ -50,6 +51,22 @@ async def db_session() -> AsyncIterator[AsyncSession]:
         await conn.run_sync(create_tables)
     async with async_sessionmaker(engine, expire_on_commit=False)() as session:
         yield session
+    async with engine.begin() as conn:
+        await conn.run_sync(drop_tables)
+    await engine.dispose()
+
+
+@pytest.fixture
+async def engine(tmp_path: Path) -> AsyncIterator[AsyncEngine]:
+    """The same database, for several connections at once: a file on SQLite,
+    and not :memory:."""
+    url = os.environ.get("TEST_DATABASE_URL") or f"sqlite:///{tmp_path}/t.sqlite3"
+    url = Settings(DATABASE_URL=url, DEBUG=True, _env_file=None).async_database_url
+    engine = create_async_engine(url)
+    async with engine.begin() as conn:
+        await conn.run_sync(drop_tables)
+        await conn.run_sync(create_tables)
+    yield engine
     async with engine.begin() as conn:
         await conn.run_sync(drop_tables)
     await engine.dispose()

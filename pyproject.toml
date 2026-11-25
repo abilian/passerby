@@ -146,6 +146,7 @@ stylesheet = [
     "src/app/web/static/theme.css",
 ]
 
-# Until neozen 0.13 is on PyPI: this branch isn't merged before.
+# Until neozen 0.13 is on PyPI: this branch isn't merged before. `uv sync` doesn't
+# see what changes there: `uv sync --reinstall-package neozen` does.
 [tool.uv.sources]
 neozen = { path = "../neozen" }
