@@ -15,7 +15,7 @@ dependencies = [
     "pydantic-settings>=2.0.0",
     "uvicorn>=0.40.0",
     "myxo[postgresql]>=0.3",
-    "neozen[oauth-client]>=0.12",
+    "neozen[oauth-client]>=0.13",
     # Persistence
     # advanced-alchemy 1.11 fails on SQLAlchemy 2.1 (no util.portable_instancemethod)
     "sqlalchemy>=2.0.23,<2.1",
@@ -29,11 +29,11 @@ dependencies = [
     "pycountry>=25.0.0",
     "user-agents<3.0.0,>=2.2.0",
     "python-ipware<4,>=3",
-    "pagebar[sqlalchemy]>=0.2.0",
     # Runtime
     "python-dotenv<2.0.0,>=1.0.1",
     "sentry-sdk<3,>=2",
-    # Misc
+    # Misc / Debug
+    "pagebar[sqlalchemy]>=0.2.0",
     "beartype<1.0,>=0.18",
     "pyyaml<7,>=6",
     "toolz<2.0.0,>=1.1.0",
@@ -45,19 +45,22 @@ dev = [
     "abilian-devtools<1.0.0,>=0.10.0",
     "devtools<1.0.0,>=0.12.2",
     "snoop<1.0.0,>=0.4.3",
-    "pytest-archon<1.0.0,>=0.0.6",
-    "faker<41,>=40",
+    # Tests
     "pytest>=9.0.2",
     "pytest-cov>=7.0.0",
+    "pytest-archon<1.0.0,>=0.0.6",
+    "nox>=2026.2.9",
+    "faker<41,>=40",
+    # Lint & Typecheck
     "ruff>=0.15.1",
     "mypy>=1.19.1",
     "ty>=0.0.17",
     "pyrefly>=0.52.0",
-    "nox>=2026.2.9",
+    "zuban>=0.10.2",
     "pre-commit>=4.5.1",
+    # Misc
     "httpx>=0.28.1",
     "abilian-ds==0.3.0",
-    "zuban>=0.10.2",
     "zensical>=0.1.1",
 ]
 
@@ -140,7 +143,10 @@ expects = ["web"]
 # `abilian-ds sync` writes ADS's files here; `abilian-ds lint` checks them and the markup.
 theme = "src/app/web/static/ads"
 components = "src/app/web/templates/ads"
-templates = ["src/app/web/templates", "mockups/templates"]
+templates = [
+    "src/app/web/templates",
+    "mockups/templates",
+]
 stylesheet = [
     "src/app/web/static/ads/ads.css",
     "src/app/web/static/theme.css",
@@ -148,5 +154,5 @@ stylesheet = [
 
 # Until neozen 0.13 is on PyPI: this branch isn't merged before. `uv sync` doesn't
 # see what changes there: `uv sync --reinstall-package neozen` does.
-[tool.uv.sources]
-neozen = { path = "../neozen" }
+# [tool.uv.sources]
+# neozen = { path = "../neozen" }
