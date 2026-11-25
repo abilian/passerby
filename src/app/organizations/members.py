@@ -15,7 +15,6 @@ from neozen.core.groups import InvitationConfig, InvitationError
 from neozen.core.organizations import (
     APPLICATION,
     Grant,
-    Invited as InvitedTo,
     LastOwnerError,
     NotAMemberError,
 )
@@ -227,10 +226,9 @@ class Members:
     async def withdraw(
         self, found: Organization, invitation_id: str, *, by: User
     ) -> None:
-        """Take an invitation back. This locks the organization first: if the
-        invitation is being sent again, that one is taken back."""
-        await self._organizations.require_power_to_invite(
-            InvitedTo(found.id, as_member=True), actor_id=by.subject_id
+        """Take an invitation back, or the one that is replacing it."""
+        await self._organizations.authorization.require_permission(
+            by.subject_id, Permission.INVITE, scopes=[organization(found.id)]
         )
         pending = await self._invitations.list_pending_for_organization(found.id)
         if invitation_id in {invitation.id for invitation in pending}:
