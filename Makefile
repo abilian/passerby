@@ -54,6 +54,7 @@ test-cov:
 clean:
 	rm -rf .pytest_cache .ruff_cache dist build __pycache__ .mypy_cache \
 		.coverage htmlcov .coverage.* *.egg-info
+	rm -rf docs/site
 	adt clean
 
 build: clean
