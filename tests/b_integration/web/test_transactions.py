@@ -3,7 +3,10 @@ the response goes out; rolled back otherwise."""
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator  # noqa: TC003 - Dishka reads it at runtime
+from collections.abc import (  # noqa: TC003 - Dishka reads AsyncIterator at runtime
+    AsyncGenerator,
+    AsyncIterator,
+)
 from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING
 
@@ -64,7 +67,7 @@ class Sessions(Provider):
 
 
 @asynccontextmanager
-async def close_container(app: Litestar) -> AsyncIterator[None]:
+async def close_container(app: Litestar) -> AsyncGenerator[None]:
     yield
     await app.state.dishka_container.close()
 

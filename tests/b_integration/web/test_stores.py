@@ -57,10 +57,10 @@ async def test_expiry(db_session, stores) -> None:
     await hits.set("b", "2", expires_in=timedelta(minutes=1))
     await hits.set("c", "3")  # for good
 
-    assert 58 <= await hits.expires_in("a") <= 60
+    assert await hits.expires_in("a") in range(58, 61)
     assert await hits.expires_in("c") is None
     await hits.get("b", renew_for=3600)
-    assert await hits.expires_in("b") > 3500
+    assert await hits.expires_in("b") in range(3501, 3601)
 
     # A minute later, "a" has expired: read as missing, deleted by the purge.
     await db_session.execute(

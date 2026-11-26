@@ -18,12 +18,12 @@ from app.projects.models import Project
 from tests.organizations import organization_of
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Generator
     from pathlib import Path
 
 
 @pytest.fixture
-def db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Session]:
+def db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Generator[Session]:
     path = tmp_path / "cli.sqlite3"
     monkeypatch.setenv("DATABASE_URL", f"sqlite+aiosqlite:///{path}")
     monkeypatch.setenv("DEBUG", "true")

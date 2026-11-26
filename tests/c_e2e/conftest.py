@@ -22,6 +22,7 @@ import pytest
 from dishka import provide
 from neozen.core.crypto import generate_token_hash_pair
 from neozen.storage.sqlalchemy.models import Session as SessionRow
+from pydantic import Field
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -48,9 +49,7 @@ if TYPE_CHECKING:
 # (e.g. postgresql:///abilian_analytics_test) to run against it instead.
 TEST_DB_PATH = "test_e2e.db"
 TEST_DB_URI = os.environ.get("TEST_DATABASE_URL", f"sqlite:///{TEST_DB_PATH}")
-TEST_DB_URI_ASYNC = Settings(
-    DATABASE_URL=TEST_DB_URI, DEBUG=True, _env_file=None
-).async_database_url
+TEST_DB_URI_ASYNC = Settings(DATABASE_URL=TEST_DB_URI, DEBUG=True).async_database_url
 
 
 class E2ETestSettings(Settings):
@@ -58,7 +57,7 @@ class E2ETestSettings(Settings):
 
     model_config = {"env_file": None}
 
-    database_url: str = TEST_DB_URI_ASYNC
+    database_url: str = Field(default=TEST_DB_URI_ASYNC, alias="DATABASE_URL")
     # Development mode: plain-HTTP cookies, which the test client keeps.
     debug: bool = True
     secret_key: str = "e2e-test-secret-key-for-testing-only"

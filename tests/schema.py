@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 from advanced_alchemy.base import UUIDAuditBase
 from neozen.storage.sqlalchemy.base import Base as NeoZenBase
 from neozen.storage.sqlalchemy.models import Role as RoleRow
+from sqlalchemy import insert
 
 from app.accounts.roles import ROLE_ROWS
 from app.db import load_models
@@ -22,7 +23,7 @@ def create_tables(connection: Connection) -> None:
     load_models()
     NeoZenBase.metadata.create_all(connection)
     UUIDAuditBase.metadata.create_all(connection)
-    connection.execute(RoleRow.__table__.insert(), ROLE_ROWS)
+    connection.execute(insert(RoleRow), ROLE_ROWS)
 
 
 def drop_tables(connection: Connection) -> None:

@@ -98,8 +98,8 @@ async def test_nothing_to_download(tmp_path) -> None:
         await update_database(dbip({}), tmp_path, "country", TODAY)
 
 
-def test_the_app_reloads_a_database_that_changed(tmp_path) -> None:
-    geoip = GeoIP(SimpleNamespace(geoip_dir=str(tmp_path)))
+def test_the_app_reloads_a_database_that_changed(tmp_path, test_settings) -> None:
+    geoip = GeoIP(test_settings.model_copy(update={"geoip_dir": str(tmp_path)}))
     path = database_path(tmp_path, "country")
 
     before = geoip.lookup(ip_address("192.0.2.1")).country  # no file yet

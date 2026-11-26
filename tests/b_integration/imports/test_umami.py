@@ -119,9 +119,11 @@ def owner(world, project: Project) -> str:
     return world.organization_id
 
 
-async def count(db: AsyncSession, model: type, source: Source = Source.UMAMI) -> int:
+async def count(
+    db: AsyncSession, model: type[Visit | Event], source: Source = Source.UMAMI
+) -> int:
     stmt = select(func.count()).select_from(model).where(model.source == source)
-    return await db.scalar(stmt) or 0
+    return (await db.execute(stmt)).scalar_one()
 
 
 async def test_import(db_session, project, owner, dump) -> None:
@@ -129,13 +131,15 @@ async def test_import(db_session, project, owner, dump) -> None:
 
     assert (report.visits, report.events) == (3, 4)
     assert report.created_projects == [("News", "news.example.org")]
-    news = await db_session.scalar(select(Project).where(Project.name == "News"))
+    news = (
+        await db_session.scalars(select(Project).where(Project.name == "News"))
+    ).one()
     assert news.organization_id == project.organization_id
-    assert (await db_session.get(Visit, UUID(VISIT_E))).project_id == news.id
+    assert (await db_session.get_one(Visit, UUID(VISIT_E))).project_id == news.id
     assert report.unclaimed == {"other.example.org": 1}
     assert report.after_cutoff == {"lab.example.com": 1}
 
-    a = await db_session.get(Visit, UUID(VISIT_A))
+    a = await db_session.get_one(Visit, UUID(VISIT_A))
     assert (a.browser, a.os, a.device_type, a.country) == (
         "Chrome", "Windows", "DESKTOP", "FR",
     )  # fmt: skip
@@ -144,7 +148,7 @@ async def test_import(db_session, project, owner, dump) -> None:
     assert (a.entry_path, a.entry_query, a.exit_path) == ("/", "utm_source=news", "/b")
     assert (a.last_seen_at - a.started_at).total_seconds() == 59.5
 
-    b = await db_session.get(Visit, UUID(VISIT_B))
+    b = await db_session.get_one(Visit, UUID(VISIT_B))
     assert b.is_bounce
     assert b.excluded_reason is ExcludedReason.COUNTRY
     b_events = await db_session.scalars(

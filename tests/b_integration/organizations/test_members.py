@@ -18,7 +18,7 @@ if TYPE_CHECKING:
 
 pytestmark = pytest.mark.anyio
 
-SETTINGS = Settings(DATABASE_URL="sqlite://", DEBUG=True, _env_file=None)
+SETTINGS = Settings(DATABASE_URL="sqlite://", DEBUG=True)
 TO = "new@example.com"
 
 

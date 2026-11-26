@@ -137,13 +137,13 @@ async def test_an_editor_sets_projects_up_and_leaves_the_members_alone(
 
     assert renamed.status_code == 200
     db_session.expire_all()
-    project = db_session.get(Project, agency.project.id)
+    project = db_session.get_one(Project, agency.project.id)
     assert (project.name, project.status) == ("Renamed", StatusEnum.ARCHIVED)
     assert db_session.scalar(select(ShareLink.label)) == "the board"
     assert deleted.status_code == 403
     assert [response.status_code for response in refused] == [403] * 6
     assert (agency.roles(viewer), agency.roles(editor)) == ({"viewer"}, {"editor"})
-    assert db_session.get(Organization, agency.id).name == "owner"
+    assert db_session.get_one(Organization, agency.id).name == "owner"
     settings = await client.get(base + "settings/")
     assert base + "delete/" not in settings.text  # not offered either
 
@@ -160,7 +160,7 @@ async def test_an_editor_creates_projects_in_the_organization(
     )
 
     assert f'value="{agency.id}"' in form.text
-    new = db_session.scalar(select(Project).where(Project.name == "New"))
+    new = db_session.scalars(select(Project).where(Project.name == "New")).one()
     assert new.organization_id == agency.id
 
 
@@ -174,7 +174,7 @@ async def test_a_new_project_is_ones_own_without_a_choice(
         "/projects/create/", data={"name": "New", "patterns": "new.example.com"}
     )
 
-    new = db_session.scalar(select(Project).where(Project.name == "New"))
+    new = db_session.scalars(select(Project).where(Project.name == "New")).one()
     assert new.organization_id == organization_of(db_session, editor) != agency.id
 
 
@@ -472,7 +472,7 @@ async def test_rename(client, db_session, agency) -> None:
     empty = await client.post(agency.url + "name", data={"name": " "})
 
     db_session.expire_all()
-    assert db_session.get(Organization, agency.id).name == "The Agency"
+    assert db_session.get_one(Organization, agency.id).name == "The Agency"
     assert empty.status_code == 400
 
 
@@ -624,13 +624,13 @@ async def test_a_new_account_has_an_organization_of_its_own(
 
     await client.post("/admin/users/", data={"email": "new@example.com"})
 
-    user = db_session.scalar(user_with_email("new@example.com"))
+    user = db_session.scalars(user_with_email("new@example.com")).one()
     [held] = db_session.scalars(
         select(RoleAssignment).where(RoleAssignment.subject_id == user.subject_id)
     )
     assert held.role_id == ROLE_IDS[MemberRole.OWNER]
-    assert db_session.get(Organization, held.scope_id).name == "new"
-    assert db_session.get(OrganizationMembership, (held.scope_id, user.subject_id))
+    assert db_session.get_one(Organization, held.scope_id).name == "new"
+    assert db_session.get_one(OrganizationMembership, (held.scope_id, user.subject_id))
 
 
 async def test_the_users_page_counts_the_projects_one_owns(

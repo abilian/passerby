@@ -128,9 +128,9 @@ def owner(world, project: Project) -> str:
     return world.organization_id
 
 
-async def count(db: AsyncSession, model: type) -> int:
+async def count(db: AsyncSession, model: type[Visit | Event]) -> int:
     stmt = select(func.count()).select_from(model).where(model.source == Source.MATOMO)
-    return await db.scalar(stmt) or 0
+    return (await db.execute(stmt)).scalar_one()
 
 
 async def test_import(db_session, project, owner, dump) -> None:

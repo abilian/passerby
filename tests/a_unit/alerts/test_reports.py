@@ -14,8 +14,8 @@ from app.reporting.stats import Headline, Report
 PARIS = ZoneInfo("Europe/Paris")
 
 
-def local(*args: int) -> datetime:
-    return datetime(*args, tzinfo=PARIS)
+def local(year: int, month: int, day: int, hour: int = 0, minute: int = 0) -> datetime:
+    return datetime(year, month, day, hour, minute, tzinfo=PARIS)
 
 
 def test_a_weekly_report_is_due_on_monday_from_seven() -> None:

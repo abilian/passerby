@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import dataclasses
+from typing import Any
 
 import pytest
 import user_agents
@@ -26,7 +27,7 @@ from app.web.ui import REASONS
 FIREFOX = "Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0"
 
 
-def facts(user_agent: str = FIREFOX, **overrides: object) -> RequestFacts:
+def facts(user_agent: str = FIREFOX, **overrides: Any) -> RequestFacts:
     base = RequestFacts(
         user_agent=user_agents.parse(user_agent),
         raw_user_agent=user_agent,

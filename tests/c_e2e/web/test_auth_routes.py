@@ -120,7 +120,7 @@ async def test_no_demo_in_production(db_session) -> None:
 @pytest.mark.anyio
 async def test_a_demo_instance_signs_its_owner_in_by_link(db_session) -> None:
     add_user(db_session, User.new(OWNER_EMAIL, "demo"))
-    demo = E2ETestSettings(demo=True)
+    demo = E2ETestSettings(DEMO=True)
     link = sign_in_path(demo)
 
     async with AsyncTestClient(app=create_test_app(demo)) as client:

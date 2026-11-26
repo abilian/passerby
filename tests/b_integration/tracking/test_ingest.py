@@ -5,7 +5,7 @@ from __future__ import annotations
 import dataclasses
 from datetime import timedelta
 from ipaddress import ip_address
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import pytest
 from neozen.storage.sqlalchemy.models import Organization
@@ -46,7 +46,7 @@ class FakeGeoIP(GeoIP):
         return GeoInfo(country="FR", asn=3215, asn_org="Orange")
 
 
-def hit(url: str = "https://a.lab.example.com/page", **overrides: object) -> Hit:
+def hit(url: str = "https://a.lab.example.com/page", **overrides: Any) -> Hit:
     origin = "https://" + url.split("/")[2] if "://" in url else None
     base = Hit(
         url=url,
@@ -83,9 +83,7 @@ async def make_project(
 
 @pytest.fixture
 def ingestor(db_session: AsyncSession) -> Ingestor:
-    settings = Settings(
-        DATABASE_URL="sqlite+aiosqlite:///:memory:", DEBUG=True, _env_file=None
-    )
+    settings = Settings(DATABASE_URL="sqlite+aiosqlite:///:memory:", DEBUG=True)
     return Ingestor(db_session, settings, FakeGeoIP())
 
 
@@ -98,9 +96,9 @@ async def test_records_a_page_view(db_session, ingestor) -> None:
 
     assert await ingestor.record(hit(), NOW) is Outcome.RECORDED
 
-    visit = await db_session.scalar(select(Visit))
-    event = await db_session.scalar(select(Event))
-    site = await db_session.scalar(select(Site))
+    visit = (await db_session.scalars(select(Visit))).one()
+    event = (await db_session.scalars(select(Event))).one()
+    site = (await db_session.scalars(select(Site))).one()
     assert site.hostname == "a.lab.example.com"
     assert site.project_id == project.id
     assert (visit.country, visit.browser, visit.is_bounce) == ("FR", "Firefox", True)
@@ -117,7 +115,7 @@ async def test_keeps_only_the_utm_parameters(db_session, ingestor) -> None:
 
     await ingestor.record(hit(url), NOW)
 
-    event = await db_session.scalar(select(Event))
+    event = (await db_session.scalars(select(Event))).one()
     assert event.query == "utm_source=mail"
 
 
@@ -127,7 +125,7 @@ async def test_most_specific_pattern_wins(db_session, ingestor) -> None:
 
     await ingestor.record(hit(), NOW)
 
-    assert (await db_session.scalar(select(Visit))).project_id == lab.id
+    assert (await db_session.scalars(select(Visit))).one().project_id == lab.id
 
 
 async def test_a_hostname_beats_the_wildcard_over_it(db_session, ingestor) -> None:
@@ -153,7 +151,7 @@ async def test_www_matches_the_bare_pattern(db_session, ingestor) -> None:
     outcome = await ingestor.record(hit("https://www.example.com/"), NOW)
 
     assert outcome is Outcome.RECORDED
-    assert (await db_session.scalar(select(Site))).hostname == "example.com"
+    assert (await db_session.scalars(select(Site))).one().hostname == "example.com"
 
 
 async def test_unclaimed_hostname_is_counted_not_recorded(db_session, ingestor) -> None:
@@ -161,7 +159,7 @@ async def test_unclaimed_hostname_is_counted_not_recorded(db_session, ingestor) 
     outcome = await ingestor.record(hit("https://new.example.net/x"), NOW)
 
     assert outcome is Outcome.UNCLAIMED
-    host = await db_session.scalar(select(UnclaimedHost))
+    host = (await db_session.scalars(select(UnclaimedHost))).one()
     assert (host.hostname, host.hits) == ("new.example.net", 2)
     assert await count(db_session, Visit) == 0
 
@@ -208,7 +206,7 @@ async def test_a_referrer_that_isnt_an_address_is_left_out(
 
     assert await ingestor.record(hit(referrer="http://[x/"), NOW) is Outcome.RECORDED
 
-    event = await db_session.scalar(select(Event))
+    event = (await db_session.scalars(select(Event))).one()
     assert (event.referrer, event.referrer_host) == ("", "")
 
 
@@ -254,8 +252,8 @@ async def test_a_consent_exempt_project_keeps_less(db_session, ingestor) -> None
         hit("https://a.lab.example.com/page?utm_source=news&utm_campaign=x"), NOW
     )
 
-    event = await db_session.scalar(select(Event))
-    visit = await db_session.scalar(select(Visit))
+    event = (await db_session.scalars(select(Event))).one()
+    visit = (await db_session.scalars(select(Visit))).one()
     assert (event.query, visit.entry_query) == ("", "")
     assert (event.referrer, event.referrer_host) == ("", "search.example.org")
 
@@ -273,8 +271,8 @@ async def test_heartbeat_extends_the_event(db_session, ingestor) -> None:
     await ingestor.record(hit(), NOW)
     await ingestor.record(hit(referrer=""), later)
 
-    event = await db_session.scalar(select(Event))
-    visit = await db_session.scalar(select(Visit))
+    event = (await db_session.scalars(select(Event))).one()
+    visit = (await db_session.scalars(select(Visit))).one()
     assert await count(db_session, Event) == 1
     assert event.last_seen_at == later
     assert visit.last_seen_at == later
@@ -297,8 +295,10 @@ async def test_second_page_view_ends_the_bounce(db_session, ingestor) -> None:
 
     assert await count(db_session, Visit) == 1
     assert await count(db_session, Event) == 2
-    assert not (await db_session.scalar(select(Visit))).is_bounce
-    second = await db_session.scalar(select(Event).where(Event.client_id == "e2"))
+    assert not (await db_session.scalars(select(Visit))).one().is_bounce
+    second = (
+        await db_session.scalars(select(Event).where(Event.client_id == "e2"))
+    ).one()
     assert (second.referrer, second.referrer_host) == ("", "")  # internal
 
 
@@ -319,7 +319,7 @@ async def test_a_visit_keeps_its_entry_and_exit_pages(db_session, ingestor) -> N
         NOW + timedelta(seconds=40),
     )
 
-    visit = await db_session.scalar(select(Visit))
+    visit = (await db_session.scalars(select(Visit))).one()
     assert (visit.entry_path, visit.entry_query, visit.exit_path) == (
         "/landing", "utm_source=news", "/pricing",
     )  # fmt: skip
@@ -374,19 +374,19 @@ async def test_bots_are_recorded_but_tagged(db_session, ingestor) -> None:
 
     await ingestor.record(hit(user_agent="Googlebot/2.1"), NOW)
 
-    visit = await db_session.scalar(select(Visit))
+    visit = (await db_session.scalars(select(Visit))).one()
     assert visit.excluded_reason is ExcludedReason.BOT_UA
-    assert (await db_session.scalar(select(Event))).excluded
+    assert (await db_session.scalars(select(Event))).one().excluded
 
 
 async def test_the_first_hit_of_a_day_purges_expired_data(db_session, ingestor) -> None:
     await make_project(db_session, "*.lab.example.com")
     await record(ingestor, hit(user_agent="Googlebot/2.1"), NOW)
-    assert ingestor.new_day
+    first = ingestor.new_day
 
     # Same day: nothing to purge yet.
     await record(ingestor, hit(event_id="e2"), NOW + timedelta(hours=1))
-    assert not ingestor.new_day
+    assert (first, ingestor.new_day) == (True, False)
     assert await count(db_session, Visit) == 2
 
     # 31 days later, the first hit triggers the daily purge.
@@ -421,7 +421,7 @@ async def test_referrer_spam_is_tagged(db_session, ingestor) -> None:
 
     await ingestor.record(hit(referrer="https://www.0-0.fr/offer"), NOW)
 
-    visit = await db_session.scalar(select(Visit))
+    visit = (await db_session.scalars(select(Visit))).one()
     assert visit.excluded_reason is ExcludedReason.REFERRER_SPAM
 
 
@@ -435,7 +435,7 @@ async def test_a_custom_event_joins_the_visit(db_session, ingestor) -> None:
     await ingestor.record(signup, NOW + timedelta(seconds=5))
 
     events = list(await db_session.scalars(select(Event).order_by(Event.occurred_at)))
-    visit = await db_session.scalar(select(Visit))
+    visit = (await db_session.scalars(select(Visit))).one()
     assert [e.type for e in events] == [EventType.PAGEVIEW, EventType.CUSTOM]
     assert (events[1].name, events[1].properties) == ("Signup", {"plan": "pro"})
     assert events[1].path == "/page"

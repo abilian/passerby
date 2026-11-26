@@ -4,7 +4,7 @@ whose account an identity opens, and who is refused."""
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import pytest
 from abilian_ds.lint import check_document
@@ -26,18 +26,17 @@ APP = "http://testserver.local"
 ADA = Person("ada-1", "Ada@Example.com")
 
 
-def settings_for(provider: FakeProvider, **kwargs: object) -> E2ETestSettings:
-    return E2ETestSettings(
-        **{
-            "OIDC_ISSUER": provider.issuer,
-            "OIDC_CLIENT_ID": provider.client_id,
-            "OIDC_CLIENT_SECRET": provider.client_secret,
-            "OIDC_NAME": "Example login",
-            "OIDC_ALLOWED_DOMAINS": "example.com, example.net",
-            "PUBLIC_URL": f"{APP}/",
-            **kwargs,
-        }
-    )
+def settings_for(provider: FakeProvider, **kwargs: Any) -> E2ETestSettings:
+    values: dict[str, Any] = {
+        "OIDC_ISSUER": provider.issuer,
+        "OIDC_CLIENT_ID": provider.client_id,
+        "OIDC_CLIENT_SECRET": provider.client_secret,
+        "OIDC_NAME": "Example login",
+        "OIDC_ALLOWED_DOMAINS": "example.com, example.net",
+        "PUBLIC_URL": f"{APP}/",
+        **kwargs,
+    }
+    return E2ETestSettings(**values)
 
 
 @pytest.fixture

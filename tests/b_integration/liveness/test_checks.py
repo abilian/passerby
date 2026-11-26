@@ -91,7 +91,7 @@ async def test_no_answer_is_a_failure(world, db_session) -> None:
 
     await check(db_session, web, NOW)
 
-    found = await db_session.scalar(select(LivenessCheck))
+    found = (await db_session.scalars(select(LivenessCheck))).one()
     assert (found.ok, found.status) == (False, None)
     assert found.reason.startswith("no answer within")
 

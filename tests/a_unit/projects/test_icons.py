@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import base64
 import io
-from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -22,6 +21,7 @@ from app.projects.icons import (
     icon_links,
     sniff,
 )
+from app.projects.models import HostPattern, Project
 from tests.images import image
 
 pytestmark = pytest.mark.anyio
@@ -35,7 +35,9 @@ async def public(hostname: str) -> list[str]:
     return ["93.184.215.14"]
 
 
-def web(pages: dict[str, tuple[int, bytes, dict[str, str]]]) -> list[str]:
+def web(
+    pages: dict[str, tuple[int, bytes, dict[str, str]]],
+) -> tuple[list[str], httpx.AsyncClient]:
     """A client answering from `pages` (URL -> status, body, headers), and the
     list of URLs it was asked for."""
     asked: list[str] = []
@@ -113,9 +115,9 @@ def test_icon_links_best_first() -> None:
 
 
 def test_icon_hostname() -> None:
-    def project(*patterns: str) -> SimpleNamespace:
-        return SimpleNamespace(
-            host_patterns=[SimpleNamespace(pattern=p) for p in patterns]
+    def project(*patterns: str) -> Project:
+        return Project(
+            name="p", host_patterns=[HostPattern(pattern=p) for p in patterns]
         )
 
     assert icon_hostname(project("*.abilian.com", "abilian.com")) == "abilian.com"

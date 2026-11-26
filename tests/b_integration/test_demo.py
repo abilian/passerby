@@ -39,7 +39,6 @@ SETTINGS = Settings(
     DATABASE_URL="sqlite://",
     PUBLIC_URL="https://demo.example.org",
     DEBUG=True,
-    _env_file=None,
 )
 
 
@@ -73,7 +72,7 @@ async def test_seed_makes_the_projects_with_their_history(
     assert names == {project.name for project in PROJECTS}
     assert await db_session.scalar(select(func.count(Visit.id))) == visits > 0
     excluded = select(func.count(Visit.id)).where(Visit.excluded_reason.is_not(None))
-    assert 0 < await db_session.scalar(excluded) < visits
+    assert 0 < (await db_session.execute(excluded)).scalar_one() < visits
     link = await db_session.scalar(select(ShareLink))
     assert link is not None
     assert link.token == SHARE_TOKEN
@@ -108,7 +107,7 @@ async def test_live_visits_have_ended_when_they_are_recorded(
     db_session: AsyncSession,
 ) -> None:
     await seed(db_session, SETTINGS, await owner(db_session), NOW, 1, rng(1))
-    before = await db_session.scalar(select(func.count(Visit.id)))
+    before = (await db_session.execute(select(func.count(Visit.id)))).scalar_one()
     generator = rng(2)
 
     added = 0

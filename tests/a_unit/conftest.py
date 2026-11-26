@@ -14,15 +14,11 @@ import pytest
 from app.config import Settings
 
 
-class UnitTestSettings(Settings):
-    """Settings for unit tests - minimal configuration."""
-
-    database_url: str = "sqlite:///:memory:"
-    debug: bool = True
-    secret_key: str = "unit-test-secret-key"
-
-
 @pytest.fixture
 def test_settings() -> Settings:
     """Provide test settings for unit tests."""
-    return UnitTestSettings(_env_file=None)
+    return Settings(
+        DATABASE_URL="sqlite:///:memory:",
+        DEBUG=True,
+        SECRET_KEY="unit-test-secret-key",
+    )

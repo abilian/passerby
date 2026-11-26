@@ -4,7 +4,7 @@ replaced by a recorder: what was handed to it, or a refusal."""
 from __future__ import annotations
 
 from datetime import date, timedelta
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import httpx
 import pytest
@@ -60,6 +60,12 @@ def relay(monkeypatch) -> Relay:
     return Relay(monkeypatch)
 
 
+def text(mail: EmailMessage) -> str:
+    """The mail's text. Typeshed declares no return type for get_content,
+    which zuban reads as None."""
+    return cast("str", mail.get_content())
+
+
 async def run(db_session, job, now=NOW) -> None:
     async with httpx.AsyncClient(
         transport=httpx.MockTransport(lambda _: httpx.Response(200))
@@ -93,11 +99,11 @@ async def test_a_weekly_report_goes_once(world, db_session, relay) -> None:
     [mail] = relay.received
     assert mail["To"] == "u@example.com"
     assert mail["Subject"] == "Lab: your week, 8 Jun to 14 Jun 2026"
-    body = mail.get_content()
+    body = text(mail)
     assert "Visits                 1" in body
     assert "/docs" in body
     assert "start=2026-06-08&end=2026-06-14" in body
-    subscription = await db_session.scalar(select(ReportSubscription))
+    subscription = (await db_session.scalars(select(ReportSubscription))).one()
     assert subscription.last_sent_on == date(2026, 6, 15)
 
 
@@ -161,7 +167,7 @@ async def test_alerts_by_email_go_to_owners_and_editors(
     here = organization(world.organization_id)
     for name, role in (("editor", "editor"), ("viewer", "viewer"), ("gone", "editor")):
         await roles.assign_role(people[name].subject_id, role, scope=here)
-    project = await db_session.scalar(select(Project))
+    project = (await db_session.scalars(select(Project))).one()
     await Members(db_session, SETTINGS).add_guest(
         project, people["guest"], by=world.user
     )
@@ -194,5 +200,5 @@ async def test_a_readers_report_leaves_out_what_needs_a_look(
 
     await run(db_session, send_reports)
 
-    told = {m["To"]: "Needs a look" in m.get_content() for m in relay.received}
+    told = {m["To"]: "Needs a look" in text(m) for m in relay.received}
     assert told == {"u@example.com": True, "v@example.com": False}

@@ -27,7 +27,7 @@ from tests.schema import create_tables, drop_tables
 load_models()  # registers every table
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncIterator, Iterator
+    from collections.abc import AsyncGenerator, Generator
     from pathlib import Path
 
     from litestar import Litestar
@@ -39,11 +39,11 @@ if TYPE_CHECKING:
 def test_database_url() -> str:
     """The async URI of the database under test."""
     uri = os.environ.get("TEST_DATABASE_URL", "sqlite+aiosqlite:///:memory:")
-    return Settings(DATABASE_URL=uri, DEBUG=True, _env_file=None).async_database_url
+    return Settings(DATABASE_URL=uri, DEBUG=True).async_database_url
 
 
 @pytest.fixture
-async def db_session() -> AsyncIterator[AsyncSession]:
+async def db_session() -> AsyncGenerator[AsyncSession]:
     """A session on an empty database with the full schema."""
     engine = create_async_engine(test_database_url())
     async with engine.begin() as conn:
@@ -57,11 +57,11 @@ async def db_session() -> AsyncIterator[AsyncSession]:
 
 
 @pytest.fixture
-async def engine(tmp_path: Path) -> AsyncIterator[AsyncEngine]:
+async def engine(tmp_path: Path) -> AsyncGenerator[AsyncEngine]:
     """The same database, for several connections at once: a file on SQLite,
     and not :memory:."""
     url = os.environ.get("TEST_DATABASE_URL") or f"sqlite:///{tmp_path}/t.sqlite3"
-    url = Settings(DATABASE_URL=url, DEBUG=True, _env_file=None).async_database_url
+    url = Settings(DATABASE_URL=url, DEBUG=True).async_database_url
     engine = create_async_engine(url)
     async with engine.begin() as conn:
         await conn.run_sync(drop_tables)
@@ -73,7 +73,7 @@ async def engine(tmp_path: Path) -> AsyncIterator[AsyncEngine]:
 
 
 @pytest.fixture
-def litestar_app(monkeypatch: pytest.MonkeyPatch) -> Iterator[Litestar]:
+def litestar_app(monkeypatch: pytest.MonkeyPatch) -> Generator[Litestar]:
     """Create Litestar app for testing, on the test database, in debug mode
     (which accepts the placeholder secret key), whatever the environment."""
     monkeypatch.setenv("DATABASE_URL", test_database_url())
@@ -91,19 +91,22 @@ class World:
     """Builds projects, sites, visits and events in one session. The projects
     belong to one user's organization."""
 
-    def __init__(self, db: AsyncSession) -> None:
+    def __init__(self, db: AsyncSession, user: User, organization_id: str) -> None:
         self.db = db
-        self.user: User | None = None
-        self.organization_id = ""
+        self.user = user
+        self.organization_id = organization_id
+
+    @classmethod
+    async def of(cls, db: AsyncSession) -> World:
+        """A world whose user and organization exist already."""
+        user = User.new("u@example.com", "u")
+        db.add(user)
+        await db.flush()
+        own = await personal_organization(db, user)
+        return cls(db, user, own.id)
 
     async def project(self, name: str = "Lab", **fields: object) -> Project:
         """A project, with any of its settings (blocked_countries, …)."""
-        if self.user is None:
-            self.user = User.new("u@example.com", "u")
-            self.db.add(self.user)
-            await self.db.flush()
-            own = await personal_organization(self.db, self.user)
-            self.organization_id = own.id
         project = Project(name=name, organization_id=self.organization_id, **fields)
         self.db.add(project)
         await self.db.flush()
@@ -196,5 +199,5 @@ class World:
 
 
 @pytest.fixture
-def world(db_session: AsyncSession) -> World:
-    return World(db_session)
+async def world(db_session: AsyncSession) -> World:
+    return await World.of(db_session)

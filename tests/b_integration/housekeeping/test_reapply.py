@@ -36,7 +36,7 @@ async def state(db: AsyncSession, visit: Visit) -> tuple:
 
 
 async def project_of(db: AsyncSession, site: Site) -> list[Project]:
-    return [await db.get(Project, site.project_id)]
+    return [await db.get_one(Project, site.project_id)]
 
 
 async def test_lists_and_settings_changes_are_applied(db_session, world) -> None:

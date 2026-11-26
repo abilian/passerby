@@ -66,7 +66,7 @@ async def test_alerts_by_email_from_the_settings(
 
     assert "Email them to the owners and editors too" in page.text
     db_session.expire_all()
-    assert db_session.get(Project, project.id).email_alerts
+    assert db_session.get_one(Project, project.id).email_alerts
 
 
 async def test_no_mail_no_offer(litestar_app, db_session, owner, owner_cookies) -> None:

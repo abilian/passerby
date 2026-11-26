@@ -2,7 +2,12 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, cast
+
 import pytest
+
+if TYPE_CHECKING:
+    from litestar.types import HTTPScope
 
 
 @pytest.mark.anyio
@@ -66,8 +71,9 @@ def test_pagebar_for_administrators_in_production(
             "a@example.com", "a", roles=(Role.ADMINISTRATOR,) if superuser else ()
         )
     )
-    page = {"path": "/dashboard/", "user": user}
-    tracker = {"path": "/t.js", "user": user}
+    # Only what the function reads of an HTTP scope.
+    page = cast("HTTPScope", {"path": "/dashboard/", "user": user})
+    tracker = cast("HTTPScope", {"path": "/t.js", "user": user})
 
     assert _pagebar_wanted(page, debug=debug) is shown
     assert not _pagebar_wanted(tracker, debug=debug)

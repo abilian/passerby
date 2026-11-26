@@ -25,7 +25,7 @@ from app.reporting.stats import (
     Step,
     Summary,
 )
-from app.tracking.models import Event, Visit
+from app.tracking.models import DeviceType, Event, Visit
 from app.web.repositories import NEWEST_VISITS_FIRST, AsyncVisitRepository
 from tests.b_integration.conftest import NOW
 
@@ -127,6 +127,7 @@ async def test_the_period_is_respected(world, stats) -> None:
         "/first-instant",
         "/inside",
     ]
+    assert result.compare is not None
     assert result.compare.visits == 1  # the previous week has /before
     assert result.compare.pageviews == 1
 
@@ -479,6 +480,7 @@ async def test_both_periods_figures_stay_apart(world, stats) -> None:
     result = await stats.get_stats(project, WEEK)
     previous = result.compare
 
+    assert previous is not None
     assert (result.visits, result.pageviews) == (1, 1)
     assert result.bounce_rate_pct == 100
     assert result.avg_visit_duration == pytest.approx(0)
@@ -495,6 +497,7 @@ async def test_empty_periods(world, stats) -> None:
 
     assert (result.visits, result.pageviews) == (0, 0)
     assert result.bounce_rate_pct is None
+    assert result.compare is not None
     assert result.compare.avg_visit_duration is None
 
 
@@ -507,7 +510,7 @@ async def filtered_world(world) -> Project:
     await world.visit(a, NOW - timedelta(days=1), "/x", "/y")
     await world.visit(a, NOW - timedelta(days=2), "/y")
     german = await world.visit(b, NOW - timedelta(days=1), "/x", country="DE")
-    german.device_type = "PHONE"
+    german.device_type = DeviceType.PHONE
     await world.db.flush()
     return project
 
@@ -659,6 +662,7 @@ async def test_a_consent_exempt_report_holds_back_small_figures(
     france = await stats.get_stats(project, WEEK, filters=Filters(country="FR"))
     pages = await stats.get_breakdown(project, WEEK, Filters(), "pages")
 
+    assert report.compare is not None
     assert (report.visits, report.compare.visits) == (MIN_VISITS + 1, 3)
     assert report.pages == [{"value": "/", "count": MIN_VISITS}]
     assert report.country_visits == {"FR": MIN_VISITS}

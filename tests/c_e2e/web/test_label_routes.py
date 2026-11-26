@@ -81,7 +81,7 @@ async def test_a_refused_label_changes_nothing(
     assert response.status_code == 400
     assert "50 characters at most" in response.text
     assert labels(db_session, project) == ["Clients"]
-    assert db_session.get(Project, project.id).name == "Lab"
+    assert db_session.get_one(Project, project.id).name == "Lab"
 
 
 async def test_a_new_project_with_labels(

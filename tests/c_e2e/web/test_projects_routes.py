@@ -62,7 +62,7 @@ def protected_routes() -> list[tuple[str, str]]:
     """(method, path) of every route but the public ones and the API docs,
     path parameters filled in."""
     app = create_test_app(E2ETestSettings())
-    routes = []
+    routes: list[tuple[str, str]] = []
     for route in app.routes:
         if route.path in PUBLIC or route.path.startswith("/docs"):  # API docs
             continue
@@ -105,7 +105,7 @@ async def test_create_a_project(litestar_app, db_session, owner_cookies) -> None
         )
 
     assert response.status_code in {301, 302, 303}
-    project = db_session.scalar(select(Project))
+    project = db_session.scalars(select(Project)).one()
     assert response.headers["location"] == f"/projects/{project.id}/"
     assert project.respect_dnt
     assert project.blocked_countries == "CN"
@@ -165,7 +165,7 @@ async def test_update_settings(litestar_app, db_session, owner, owner_cookies) -
     assert general.headers["location"] == settings + "?saved=1"
     assert "Saved." in privacy.text  # back on the privacy page
     db_session.expire_all()
-    project = db_session.get(Project, project.id)
+    project = db_session.get_one(Project, project.id)
     assert project.name == "Renamed"
     assert not project.respect_dnt  # unticked checkbox
     assert project.ignored_ips == "10.0.0.0/8"
@@ -187,7 +187,7 @@ async def test_failed_update_changes_nothing(
 
     assert response.status_code == 400
     db_session.expire_all()
-    project = db_session.get(Project, project.id)
+    project = db_session.get_one(Project, project.id)
     assert (project.respect_dnt, project.retention_days) == (True, None)
 
 
@@ -210,7 +210,7 @@ async def test_a_webhook_for_alerts(
             data={"webhook_url": hook},
         )
         db_session.expire_all()
-        project = db_session.get(Project, project.id)
+        project = db_session.get_one(Project, project.id)
         project.webhook_error, project.webhook_failed_at = (
             "503 Service Unavailable",
             utcnow(),
@@ -227,7 +227,7 @@ async def test_a_webhook_for_alerts(
     assert f'value="{hook}"' in failing.text
     assert "The last post failed" in failing.text
     db_session.expire_all()
-    project = db_session.get(Project, project.id)
+    project = db_session.get_one(Project, project.id)
     assert (project.webhook_url, project.webhook_error) == (hook + "y", "")
 
 
@@ -410,7 +410,7 @@ async def test_short_ranges_chart_by_hour(
 async def test_filtering_page(litestar_app, db_session, owner, owner_cookies) -> None:
     project = make_project(db_session, owner, "example.com")
     add_visit(db_session, project, "example.com", "/")
-    bot = db_session.scalar(select(Visit))
+    bot = db_session.scalars(select(Visit)).one()
     bot.excluded_reason = ExcludedReason.HEADLESS
     db_session.commit()
 
@@ -785,7 +785,7 @@ async def test_a_refused_settings_form_changes_nothing(
     assert "Invalid IP network list" in response.text
     assert 'value="400"' in response.text
     db_session.expire_all()
-    assert db_session.get(Project, project.id).retention_days is None
+    assert db_session.get_one(Project, project.id).retention_days is None
 
 
 async def test_leave_out_a_counted_network(
@@ -810,7 +810,7 @@ async def test_leave_out_a_counted_network(
     assert "AS200651 is now left out of this project's reports." in after.text
     assert "1 visit changed" in after.text
     db_session.expire_all()
-    assert db_session.get(Project, project.id).excluded_asns == "200651"
+    assert db_session.get_one(Project, project.id).excluded_asns == "200651"
     visit = db_session.scalars(select(Visit)).one()
     assert visit.excluded_reason == ExcludedReason.DATACENTER
 
@@ -919,7 +919,9 @@ async def test_archive_then_restore_a_site(
 ) -> None:
     project = make_project(db_session, owner, "*.example.com")
     add_visit(db_session, project, "old.example.com", "/")
-    site = db_session.scalar(select(Site).where(Site.hostname == "old.example.com"))
+    site = db_session.scalars(
+        select(Site).where(Site.hostname == "old.example.com")
+    ).one()
     stranger = User.new("s@example.com", "s")
     db_session.add(stranger)
     db_session.commit()
@@ -973,7 +975,9 @@ async def test_settings_show_the_opt_out_switch(
     project = make_project(db_session, owner, "*.example.com")
     add_visit(db_session, project, "www.example.com", "/")
     add_visit(db_session, project, "shop.example.com", "/")
-    site = db_session.scalar(select(Site).where(Site.hostname == "www.example.com"))
+    site = db_session.scalars(
+        select(Site).where(Site.hostname == "www.example.com")
+    ).one()
     site.optout_path, site.optout_seen_at = "/privacy", site.created_at
     db_session.commit()
 

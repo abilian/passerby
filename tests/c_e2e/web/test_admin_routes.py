@@ -248,7 +248,7 @@ async def test_leave_a_network_out_of_every_project(
     assert "Leave out of every project" in before.text
     assert "left out of every project's reports" in response.text
     assert hosting_networks(db_session) == [(200651, "FlokiNET")]
-    assert db_session.get(type(project), project.id).excluded_asns == ""
+    assert db_session.get_one(type(project), project.id).excluded_asns == ""
     visit = db_session.scalars(select(Visit)).one()
     assert visit.excluded_reason == ExcludedReason.DATACENTER
 

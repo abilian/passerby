@@ -3,9 +3,10 @@ checked against a database, in the end-to-end tests.)"""
 
 from __future__ import annotations
 
-from types import SimpleNamespace
+from typing import TYPE_CHECKING, cast
 
 import pytest
+from litestar import Request, get
 from litestar.exceptions import (
     NotAuthorizedException,
     PermissionDeniedException,
@@ -20,6 +21,9 @@ from app.web.auth.guards import (
     superuser_guard,
 )
 
+if TYPE_CHECKING:
+    from litestar.types import HTTPScope
+
 pytestmark = pytest.mark.anyio
 
 
@@ -28,9 +32,15 @@ def make_user(*, is_staff: bool = False, is_superuser: bool = False) -> User:
     return User.new("u@example.com", "u", roles=roles)
 
 
-def connection(user: User | None = None) -> SimpleNamespace:
-    """The guards only read the user off the connection scope."""
-    return SimpleNamespace(scope={} if user is None else {"user": user})
+def connection(user: User | None = None) -> Request:
+    """The guards only read the user off the connection scope: the rest of
+    an HTTP scope is left out."""
+    return Request(cast("HTTPScope", {"type": "http", "user": user}))
+
+
+@get("/")
+async def page() -> None:
+    """A route for the guards to protect: they don't look at it."""
 
 
 class TestRequireUser:
@@ -46,12 +56,12 @@ class TestRequireUser:
 
 class TestGuards:
     async def test_auth_guard_admits_any_user(self) -> None:
-        await auth_guard(connection(make_user()), None)
+        await auth_guard(connection(make_user()), page)
 
     @pytest.mark.parametrize("guard", [auth_guard, staff_guard, superuser_guard])
     async def test_every_guard_rejects_anonymous(self, guard) -> None:
         with pytest.raises(NotAuthorizedException):
-            await guard(connection(), None)
+            await guard(connection(), page)
 
     @pytest.mark.parametrize(
         ("guard", "flags"),
@@ -63,7 +73,7 @@ class TestGuards:
         ],
     )
     async def test_admitted(self, guard, flags: dict) -> None:
-        await guard(connection(make_user(**flags)), None)
+        await guard(connection(make_user(**flags)), page)
 
     @pytest.mark.parametrize(
         ("guard", "flags"),
@@ -75,4 +85,4 @@ class TestGuards:
     )
     async def test_rejected(self, guard, flags: dict) -> None:
         with pytest.raises(PermissionDeniedException):
-            await guard(connection(make_user(**flags)), None)
+            await guard(connection(make_user(**flags)), page)

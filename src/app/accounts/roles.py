@@ -4,6 +4,7 @@ those held in an organization, or on one project."""
 from __future__ import annotations
 
 from enum import StrEnum
+from typing import TypedDict
 
 from neozen.core.authz.models import BUILTIN_ROLES, OWNER_ROLE
 
@@ -37,9 +38,19 @@ class Permission(StrEnum):
     RENAME = "organization:update"
 
 
+class StoredRole(TypedDict):
+    """A row of NeoZen's `roles` table."""
+
+    id: str
+    name: str
+    description: str
+    permissions: str  # separated by commas
+    is_system: bool
+
+
 def _row(
     role: StrEnum, description: str, *permissions: str, is_system: bool
-) -> dict[str, object]:
+) -> StoredRole:
     return {
         "id": f"analytics:{role}",
         "name": str(role),
@@ -53,7 +64,7 @@ _OWNER = BUILTIN_ROLES[OWNER_ROLE]
 
 # The rows of NeoZen's `roles` table for them: the migrations add them, as do
 # the tests' tables. A system role is one NeoZen gives in no organization.
-ROLE_ROWS = [
+ROLE_ROWS: list[StoredRole] = [
     _row(
         Role.ADMINISTRATOR,
         "Manages the instance",

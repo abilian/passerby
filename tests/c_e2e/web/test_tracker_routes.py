@@ -64,7 +64,7 @@ async def test_a_hit_is_recorded(litestar_app, db_session, owner) -> None:
     assert response.status_code == 204
     assert response.headers["access-control-allow-origin"] == "*"
     assert count(db_session, Visit) == 1
-    event = db_session.scalar(select(Event))
+    event = db_session.scalars(select(Event)).one()
     assert event.path == "/page"
 
 
@@ -79,7 +79,7 @@ async def test_the_opt_out_switch_is_seen(litestar_app, db_session, owner) -> No
         await client.post("/t", content=payload(eventId="e2"), headers=BROWSER_HEADERS)
 
     db_session.expire_all()
-    site = db_session.scalar(select(Site))
+    site = db_session.scalars(select(Site)).one()
     assert site.optout_path == "/privacy"
     assert site.optout_seen_at is not None
 
@@ -115,7 +115,7 @@ async def test_what_a_page_view_and_its_heartbeats_measure(
             await client.post("/t", content=body, headers=BROWSER_HEADERS)
 
     db_session.expire_all()
-    visit = db_session.scalar(select(Visit))
+    visit = db_session.scalars(select(Visit)).one()
     page, other = db_session.scalars(select(Event).order_by(Event.client_id))
     assert (visit.browser_version, visit.screen, visit.language) == (
         "128",
@@ -209,7 +209,7 @@ async def test_a_custom_event_from_the_tracker_to_the_report(
         signups = await client.get(f"/projects/{project.id}/?range=24h&event=Signup")
 
     assert count(db_session, Visit) == 1
-    event = db_session.scalar(select(Event).where(Event.name == "Signup"))
+    event = db_session.scalars(select(Event).where(Event.name == "Signup")).one()
     assert event.properties == {"plan": "pro"}
     assert "event=Signup" in report.text
     assert "100.0%" in report.text  # the one visit sent it

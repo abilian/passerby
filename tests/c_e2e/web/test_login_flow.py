@@ -292,7 +292,7 @@ class TestTimezone:
 
         assert response.status_code == 204
         db_session.expire_all()
-        assert db_session.get(User, owner.id).timezone == "Europe/Paris"
+        assert db_session.get_one(User, owner.id).timezone == "Europe/Paris"
 
     async def test_unknown_timezone_is_rejected(
         self, litestar_app, owner_cookies

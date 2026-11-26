@@ -4,7 +4,7 @@ what the database holds."""
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 from uuid import UUID, uuid4
 
 import pytest
@@ -17,16 +17,17 @@ from app.config import get_settings
 from app.db import alembic_config
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Generator
     from pathlib import Path
 
     from sqlalchemy import Connection, Engine
+    from sqlalchemy.types import TypeEngine
 
 ANN, BOB, CY, LAB = (UUID(int=n) for n in (1, 2, 3, 4))
 
 
 @pytest.fixture
-def engine(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Engine]:
+def engine(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Generator[Engine]:
     """A database of its own, that Alembic migrates."""
     url = f"sqlite:///{tmp_path / 'db.sqlite3'}"
     monkeypatch.setenv("DATABASE_URL", url)
@@ -51,7 +52,10 @@ BEFORE_ORGANIZATIONS = "7c3d9e21f0ab"
 
 
 # How a row's values are stored, where their type doesn't say it.
-STORED = {UUID: GUID(length=16), datetime: DateTimeUTC(timezone=True)}
+STORED: dict[type, TypeEngine[Any]] = {
+    UUID: GUID(length=16),
+    datetime: DateTimeUTC(timezone=True),
+}
 
 
 def insert(db: Connection, into: str, **values: object) -> None:
@@ -94,7 +98,10 @@ def assignments(engine: Engine) -> set[tuple[str, str, str, str | None]]:
     """Who holds which role, and where: an organization's name, or a kind of
     resource and its id."""
     with engine.connect() as db:
-        names = dict(db.execute(text("select id, name from organizations")).all())
+        names = {
+            row.id: row.name
+            for row in db.execute(text("select id, name from organizations"))
+        }
         rows = db.execute(
             text(
                 "select subject_id, role_id, scope_type, scope_id, resource_type"

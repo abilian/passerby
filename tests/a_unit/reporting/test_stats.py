@@ -20,8 +20,17 @@ PARIS = ZoneInfo("Europe/Paris")
 KOLKATA = ZoneInfo("Asia/Kolkata")  # UTC+5:30
 
 
-def utc(*args: int) -> datetime:
-    return datetime(*args, tzinfo=UTC)
+def utc(year: int, month: int, day: int, hour: int = 0, minute: int = 0) -> datetime:
+    return datetime(year, month, day, hour, minute, tzinfo=UTC)
+
+
+def local_hours(buckets: list[datetime | date], tz: ZoneInfo) -> list[int]:
+    """The local hour of each bucket: hourly buckets are moments."""
+    hours = []
+    for bucket in buckets:
+        assert isinstance(bucket, datetime)
+        hours.append(bucket.astimezone(tz).hour)
+    return hours
 
 
 class TestPeriod:
@@ -111,8 +120,7 @@ class TestTimeBuckets:
     def test_dst_change_has_no_gap(self) -> None:
         # Paris springs forward at 01:00 UTC on 2026-03-29.
         period = Period(utc(2026, 3, 29, 0), utc(2026, 3, 29, 3))
-        hours = [b.astimezone(PARIS).hour for b in time_buckets(period, PARIS)]
-        assert hours == [1, 3, 4]
+        assert local_hours(time_buckets(period, PARIS), PARIS) == [1, 3, 4]
 
     def test_the_hour_the_clocks_go_back_shows_twice(self) -> None:
         """Paris falls back at 01:00 UTC on 2026-10-25: two local 02:00s."""
@@ -122,7 +130,7 @@ class TestTimeBuckets:
         buckets = time_buckets(period, PARIS)
         regrouped = regroup(counts, PARIS, "hour")
 
-        assert [b.astimezone(PARIS).hour for b in buckets] == [2, 2]
+        assert local_hours(buckets, PARIS) == [2, 2]
         assert [regrouped[b] for b in buckets] == [3, 5]
 
 

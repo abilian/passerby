@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, cast
 
 import pytest
 import user_agents
+from litestar import Request
 from pydantic import ValidationError
 
 from app.accounts.models import User
@@ -40,7 +41,7 @@ from app.web.routes.tracker import (
 from app.web.security import get_client_ip
 
 if TYPE_CHECKING:
-    from litestar import Request
+    from litestar.types import HTTPDisconnectEvent, HTTPScope
 
 
 class TestTrackerHelpers:
@@ -120,20 +121,12 @@ class TestConfigSettings:
 
     def test_settings_async_database_url_postgresql(self) -> None:
         """Verify PostgreSQL URI conversion to async."""
-
-        # Test the conversion logic directly
-        class TestSettings(Settings):
-            database_url: str = "postgresql://localhost/test"
-            debug: bool = True  # Skip production validation
-
-        settings = TestSettings(_env_file=None)
+        settings = Settings(DATABASE_URL="postgresql://localhost/test", DEBUG=True)
         assert settings.async_database_url == "postgresql+asyncpg://localhost/test"
 
     def test_settings_async_database_url_sqlite(self) -> None:
         """Verify a plain SQLite URI gains the async driver."""
-        settings = Settings(
-            DATABASE_URL="sqlite:///data/db.sqlite3", DEBUG=True, _env_file=None
-        )
+        settings = Settings(DATABASE_URL="sqlite:///data/db.sqlite3", DEBUG=True)
         assert settings.async_database_url == "sqlite+aiosqlite:///data/db.sqlite3"
 
     def test_settings_require_database_url(self, monkeypatch) -> None:
@@ -141,16 +134,13 @@ class TestConfigSettings:
         on a SQLite file inside the deployed tree."""
         monkeypatch.delenv("DATABASE_URL", raising=False)
         with pytest.raises(ValidationError, match="DATABASE_URL"):
-            Settings(DEBUG=True, _env_file=None)
+            # ken: call-arg - the argument left out is what's tested; mypy
+            # and zuban rightly see it missing.
+            Settings(DEBUG=True)  # type: ignore[call-arg]
 
     def test_settings_async_database_url_already_async(self) -> None:
         """Verify already async URI is unchanged."""
-
-        class TestSettings(Settings):
-            database_url: str = "sqlite+aiosqlite:///test.db"
-            debug: bool = True  # Skip production validation
-
-        settings = TestSettings(_env_file=None)
+        settings = Settings(DATABASE_URL="sqlite+aiosqlite:///test.db", DEBUG=True)
         assert settings.async_database_url == "sqlite+aiosqlite:///test.db"
 
     def test_settings_visit_timeout(self) -> None:
@@ -158,18 +148,12 @@ class TestConfigSettings:
             DATABASE_URL="sqlite+aiosqlite:///:memory:",
             VISIT_TIMEOUT_MINUTES=10,
             DEBUG=True,
-            _env_file=None,
         )
         assert settings.visit_timeout == timedelta(minutes=10)
 
     def test_settings_defaults(self) -> None:
         """Verify settings have sensible defaults."""
-
-        class TestSettings(Settings):
-            database_url: str = "sqlite+aiosqlite:///:memory:"
-            debug: bool = True  # Skip production validation
-
-        settings = TestSettings(_env_file=None)
+        settings = Settings(DATABASE_URL="sqlite+aiosqlite:///:memory:", DEBUG=True)
         assert settings.visit_timeout == timedelta(minutes=30)
         assert settings.auth_session_timeout == 86400
         assert settings.auth_cookie_name == "aa_session"
@@ -180,16 +164,13 @@ class TestGuards:
 
     def test_get_current_user_returns_none_when_missing(self) -> None:
         """Verify get_current_user returns None when no user in scope."""
-        connection = SimpleNamespace(scope={})
-
-        assert get_current_user(connection) is None
+        assert get_current_user(_request()) is None
 
     def test_get_current_user_returns_user_when_present(self) -> None:
         """Verify get_current_user returns the user held in the scope."""
         user = User.new("u@example.com", "u")
-        connection = SimpleNamespace(scope={"user": user})
 
-        assert get_current_user(connection) is user
+        assert get_current_user(_request(user=user)) is user
 
 
 class TestDeviceType:
@@ -241,29 +222,21 @@ class TestApiAuth:
 
     def test_get_bearer_token_extracts_token(self) -> None:
         """Verify get_bearer_token extracts token from header."""
+        request = _request([(b"authorization", b"Bearer my_secret_token")])
 
-        class MockConnection:
-            headers = {"authorization": "Bearer my_secret_token"}
-
-        token = get_bearer_token(MockConnection())
+        token = get_bearer_token(request)
         assert token == "my_secret_token"
 
     def test_get_bearer_token_returns_none_for_missing_header(self) -> None:
         """Verify get_bearer_token returns None for missing header."""
-
-        class MockConnection:
-            headers = {}
-
-        token = get_bearer_token(MockConnection())
+        token = get_bearer_token(_request())
         assert token is None
 
     def test_get_bearer_token_returns_none_for_non_bearer(self) -> None:
         """Verify get_bearer_token returns None for non-Bearer auth."""
+        request = _request([(b"authorization", b"Basic dXNlcjpwYXNz")])
 
-        class MockConnection:
-            headers = {"authorization": "Basic dXNlcjpwYXNz"}
-
-        token = get_bearer_token(MockConnection())
+        token = get_bearer_token(request)
         assert token is None
 
 
@@ -306,10 +279,15 @@ class TestIgnoredIPMatching:
         assert _in_networks(ip_address(ip), project) is expected
 
 
-def _request(headers: list[tuple[bytes, bytes]], client: tuple[str, int] | None):
-    from litestar import Request
-
-    return Request({"type": "http", "headers": headers, "client": client})
+def _request(
+    headers: list[tuple[bytes, bytes]] | None = None,
+    client: tuple[str, int] | None = None,
+    user: User | None = None,
+) -> Request:
+    """A request with what the code under test reads, and none of the rest
+    of an HTTP scope."""
+    scope = {"type": "http", "headers": headers or [], "client": client, "user": user}
+    return Request(cast("HTTPScope", scope))
 
 
 class TestGetClientIp:
@@ -349,10 +327,9 @@ def test_a_server_error_is_logged_with_its_traceback(caplog) -> None:
         msg = "boom"
         raise ValueError(msg)
 
-    try:
+    with pytest.raises(ValueError, match="boom") as raised:
         fail()
-    except ValueError as e:
-        error = e
+    error = raised.value
     request = SimpleNamespace(
         method="GET",
         url="http://testserver/projects/",
@@ -368,7 +345,7 @@ def test_a_server_error_is_logged_with_its_traceback(caplog) -> None:
     assert (
         record.getMessage() == "Unhandled exception on GET http://testserver/projects/"
     )
-    assert record.exc_info is not None
+    assert record.exc_info  # neither None nor False
     assert record.exc_info[1] is error
     assert response.status_code == 500
     assert "boom" not in str(response.content)
@@ -386,6 +363,9 @@ async def test_the_access_log_in_development(caplog) -> None:
         await send({"type": "http.response.start", "status": 404, "headers": []})
         await send({"type": "http.response.body", "body": b""})
 
+    async def received() -> HTTPDisconnectEvent:
+        return {"type": "http.disconnect"}
+
     async def sent(message) -> None:
         pass
 
@@ -396,7 +376,7 @@ async def test_the_access_log_in_development(caplog) -> None:
             "type": "http", "method": "GET", "path": path,
             "query_string": b"utm_source=x", "client": ("203.0.113.9", 1234),
         }  # fmt: skip
-        await logged(scope, None, sent)
+        await logged(cast("HTTPScope", scope), received, sent)
 
     [line] = [r.getMessage() for r in caplog.records]
     assert line.startswith("GET /nope/ 404 ")

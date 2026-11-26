@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import secrets
 from ipaddress import ip_address
+from typing import Any
 
 import pytest
 
@@ -11,10 +12,9 @@ from app.config import MIN_SECRET_KEY_LENGTH, Settings
 from app.tracking.geoip import GeoInfo, GeoIP
 
 
-def settings_with(**kwargs: object) -> Settings:
-    return Settings(
-        _env_file=None, **{"DATABASE_URL": "sqlite+aiosqlite:///:memory:", **kwargs}
-    )
+def settings_with(**kwargs: Any) -> Settings:
+    values: dict[str, Any] = {"DATABASE_URL": "sqlite+aiosqlite:///:memory:", **kwargs}
+    return Settings(**values)
 
 
 class TestSecretKeyValidation:
