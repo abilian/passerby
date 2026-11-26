@@ -1,6 +1,6 @@
 [project]
 name = "abilian-analytics"
-version = "0.7.0"
+version = "0.8.0"
 description = "Privacy-friendly, cookie-free web analytics powered by Litestar."
 authors = [
     {name = "S. Fermigier", email = "sf@abilian.com"},
