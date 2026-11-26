@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from app import cli
 from app.accounts.models import User, hash_api_token, user_with_email
 from app.config import get_settings
-from app.db import alembic_config
+from app.db import alembic_config, schema_is_current
 from app.projects.models import Project
 from tests.organizations import organization_of
 
@@ -124,6 +124,21 @@ def test_token_issue_prints_a_working_token(db: Session, monkeypatch, capsys) ->
 def test_purge(db: Session, monkeypatch, capsys) -> None:
     assert run(monkeypatch, "", "purge") == 0
     assert "Deleted 0 visits" in capsys.readouterr().out
+
+
+def test_db_upgrade_makes_the_schema(tmp_path: Path, monkeypatch) -> None:
+    path = tmp_path / "new.sqlite3"
+    monkeypatch.setenv("DATABASE_URL", f"sqlite+aiosqlite:///{path}")
+    monkeypatch.setenv("DEBUG", "true")
+    get_settings.cache_clear()
+
+    assert run(monkeypatch, "", "db", "upgrade") == 0
+
+    engine = create_engine(f"sqlite:///{path}")
+    with engine.connect() as connection:
+        assert schema_is_current(connection)
+    engine.dispose()
+    get_settings.cache_clear()
 
 
 @pytest.mark.parametrize("source", ["umami", "matomo"])

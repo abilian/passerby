@@ -20,7 +20,8 @@ if TYPE_CHECKING:
     from alembic.config import Config
     from sqlalchemy.engine import Connection
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
+# Inside the package, so that an installed app can migrate its database.
+MIGRATIONS = Path(__file__).parent / "migrations"
 
 
 def utcnow() -> datetime:
@@ -82,10 +83,14 @@ class StoreEntry(UUIDAuditBase):
 
 
 def alembic_config() -> Config:
-    """The project's Alembic configuration, wherever we're run from."""
+    """The app's Alembic configuration, from a checkout or an installed
+    package. alembic.ini, in a checkout, adds what writing a revision needs."""
     from alembic.config import Config  # noqa: PLC0415 - see above
 
-    return Config(PROJECT_ROOT / "alembic.ini")
+    config = Config()
+    config.set_main_option("script_location", str(MIGRATIONS))
+    config.set_main_option("path_separator", "os")
+    return config
 
 
 @cache

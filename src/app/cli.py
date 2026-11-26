@@ -19,7 +19,7 @@ from app.accounts.roles import Permission
 from app.accounts.sessions import Sessions
 from app.accounts.users import UserError, create_user, generated_password
 from app.config import get_settings
-from app.db import load_models, schema_is_current, utcnow
+from app.db import alembic_config, load_models, schema_is_current, utcnow
 from app.housekeeping.reapply import reapply_rules
 from app.housekeeping.retention import purge
 from app.imports.base import DumpError
@@ -229,6 +229,15 @@ def print_counts(counts: Counter[str], limit: int = 15) -> None:
         print(f"  … and {len(rest)} more hostnames: {total} events")
 
 
+def add_db_parser(commands: argparse._SubParsersAction) -> None:
+    db = commands.add_parser("db", help="the database's schema")
+    db_commands = db.add_subparsers(required=True, metavar="action")
+    upgrade = db_commands.add_parser(
+        "upgrade", help="bring the schema up to date (also: alembic upgrade head)"
+    )
+    upgrade.set_defaults(handler=db_upgrade, database=False)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="abilian-analytics")
     commands = parser.add_subparsers(required=True, metavar="command")
@@ -311,6 +320,8 @@ def build_parser() -> argparse.ArgumentParser:
         )
         source.set_defaults(handler=import_history, importer=importer, before=before)
 
+    add_db_parser(commands)
+
     geoip = commands.add_parser("geoip", help="country and network databases")
     geoip_commands = geoip.add_subparsers(required=True, metavar="action")
     update = geoip_commands.add_parser(
@@ -325,6 +336,14 @@ def build_parser() -> argparse.ArgumentParser:
     update.set_defaults(handler=geoip_update, database=False)
 
     return parser
+
+
+async def db_upgrade(args: argparse.Namespace) -> None:
+    """Bring the schema up to date: NeoZen's tables, then the app's. In a
+    thread, as the migrations run an event loop of their own."""
+    from alembic import command  # noqa: PLC0415 - logs a line per plugin on import
+
+    await asyncio.to_thread(command.upgrade, alembic_config(), "head")
 
 
 async def geoip_update(args: argparse.Namespace) -> None:
@@ -346,7 +365,7 @@ async def run(args: argparse.Namespace) -> None:
             if not await connection.run_sync(schema_is_current):
                 msg = (
                     "The database schema is out of date. "
-                    "Run `alembic upgrade head` first."
+                    "Run `abilian-analytics db upgrade` first."
                 )
                 raise CommandError(msg)
         async with AsyncSession(engine) as session, session.begin():

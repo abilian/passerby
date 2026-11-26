@@ -46,7 +46,7 @@ lint.extend-ignore = [
 
 [lint.extend-per-file-ignores]
 "scripts/*.py" = ["INP001"]  # standalone scripts, not a package
-"migrations/**/*.py" = ["INP001"]  # loaded by Alembic, not a package
+"src/app/migrations/**/*.py" = ["INP001"]  # loaded by Alembic, not a package
 # A script rendering static mockups: fixture data from `random`, HTML built on purpose.
 "mockups/*.py" = ["INP001", "S311", "S704"]
 "tests/**/*.py" = [

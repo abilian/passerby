@@ -19,8 +19,7 @@ from app.config import get_settings
 from app.db import load_models
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
-
+    from alembic.runtime.environment import NameFilterParentNames, NameFilterType
     from sqlalchemy.engine import Connection
 
 load_models()  # registers every table
@@ -38,17 +37,19 @@ def compare_type(
 
 
 def include_name(
-    name: str | None, type_: str, parent_names: Mapping[str, str | None]
+    name: str | None, type_: NameFilterType, parent_names: NameFilterParentNames
 ) -> bool:
     """Leave Myxo's tables (myxo_*) to `myxo migrate`, and NeoZen's to its
     own migrations (`run_sync` runs them first): autogenerate would
     otherwise drop them."""
     if type_ == "table" and name is not None and name.startswith("myxo_"):
         return False
-    return exclude_neozen_tables(name, type_, parent_names)
+    # NeoZen's hook types the parent names' keys as plain strings.
+    names = {str(key): value for key, value in parent_names.items()}
+    return exclude_neozen_tables(name, type_, names)
 
 
-def configure(**kwargs: object) -> None:
+def configure(**kwargs: Any) -> None:
     context.configure(
         target_metadata=target_metadata,
         compare_type=compare_type,

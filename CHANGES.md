@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`abilian-analytics db upgrade`** brings the schema up to date, as `alembic upgrade head` does in a checkout: the migrations are now inside the package, so an app installed from PyPI can migrate its database.
 - **No consent banner**: a page of the guide explains, in plain words, why the app needs none, with the fine print.
 
 ## [0.8.0] - 2026-11-26
