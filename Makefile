@@ -1,7 +1,9 @@
 .PHONY: all test test-postgres test-oldest build format check lint clean
-.PHONY: run develop install db-upgrade seed-db test-randomly audit doc tidy update-deps deploy
+.PHONY: run develop install db-upgrade seed-db test-randomly audit doc screenshots diagrams chromium tidy update-deps deploy
 
 PKG=app
+# For `make screenshots` alone: not a dependency of the app or its tests.
+PLAYWRIGHT=playwright==1.65.2
 
 # The app has no default database. Local development runs on SQLite; set
 # DATABASE_URL in the environment to use another one.
@@ -116,6 +118,18 @@ doc-serve:
 ## Deploy the documentation site to Hop3
 doc-deploy:
 	$(MAKE) -C docs deploy
+
+## Take the docs' screenshots again, on the demo's data (a few minutes)
+screenshots: chromium
+	uv run --with $(PLAYWRIGHT) python scripts/screenshots.py
+
+## Draw the docs' diagrams again, from docs/diagrams/*.mmd
+diagrams: chromium
+	uv run --with $(PLAYWRIGHT) python scripts/diagrams.py
+
+# The browser both draw with; nothing to do once it's there.
+chromium:
+	uv run --with $(PLAYWRIGHT) playwright install chromium
 
 ## Cleanup harder
 tidy: clean
