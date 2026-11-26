@@ -96,7 +96,9 @@ def upgrade() -> None:
             )
 
     with op.batch_alter_table("user") as batch_op:
-        batch_op.drop_constraint(batch_op.f("ck_user_superusers_are_staff"), type_="check")
+        batch_op.drop_constraint(
+            batch_op.f("ck_user_superusers_are_staff"), type_="check"
+        )
         batch_op.drop_column("is_staff")
         batch_op.drop_column("is_superuser")
 

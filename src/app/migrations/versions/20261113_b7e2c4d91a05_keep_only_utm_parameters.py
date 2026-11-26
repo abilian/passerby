@@ -60,12 +60,12 @@ def upgrade() -> None:
     before_query = (
         sa.func.split_part(event.c.referrer, "?", 1)
         if db.dialect.name == "postgresql"
-        else sa.func.substr(event.c.referrer, 1, sa.func.instr(event.c.referrer, "?") - 1)
+        else sa.func.substr(
+            event.c.referrer, 1, sa.func.instr(event.c.referrer, "?") - 1
+        )
     )
     db.execute(
-        event.update()
-        .where(event.c.referrer.like("%?%"))
-        .values(referrer=before_query)
+        event.update().where(event.c.referrer.like("%?%")).values(referrer=before_query)
     )
 
 

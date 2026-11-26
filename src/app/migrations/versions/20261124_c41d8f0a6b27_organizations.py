@@ -266,7 +266,9 @@ def downgrade() -> None:
         ),
     )
     with op.batch_alter_table("project_viewer") as batch_op:
-        batch_op.create_index(batch_op.f("ix_project_viewer_project_id"), ["project_id"])
+        batch_op.create_index(
+            batch_op.f("ix_project_viewer_project_id"), ["project_id"]
+        )
         batch_op.create_index(batch_op.f("ix_project_viewer_user_id"), ["user_id"])
     with op.batch_alter_table("project") as batch_op:
         batch_op.add_column(sa.Column("owner_id", GUID(length=16), nullable=True))
@@ -320,9 +322,7 @@ def downgrade() -> None:
     db.execute(ROLES.delete().where(ROLES.c.id.in_([ADMINISTRATOR, VIEWER, EDITOR])))
 
     with op.batch_alter_table("project") as batch_op:
-        batch_op.alter_column(
-            "owner_id", existing_type=GUID(length=16), nullable=False
-        )
+        batch_op.alter_column("owner_id", existing_type=GUID(length=16), nullable=False)
         batch_op.create_foreign_key(
             batch_op.f("fk_project_owner_id_user"), "user", ["owner_id"], ["id"]
         )
