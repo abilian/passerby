@@ -1,0 +1,8 @@
+flowchart LR
+    subgraph organization ["Your organization"]
+        direction TB
+        owners["Owners: everything, and the members"] ~~~ editors["Editors: set up and share the projects"] ~~~ viewers["Viewers: read the reports"]
+    end
+    organization --> projects["All its projects"]
+    guest["Someone given access to one project"] --> report["That project's report, and nothing else"]
+    link["Anyone with a share link"] --> report

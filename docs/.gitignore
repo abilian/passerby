@@ -1,0 +1,9 @@
+# Built by Zensical
+/site/
+/.cache/
+
+# Copied in by the Makefile
+/src/assets/
+/src/reference/changelog.md
+
+.hop3-local.toml

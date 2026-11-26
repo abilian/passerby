@@ -1,0 +1,104 @@
+# Abilian Analytics documentation: Zensical configuration.
+# Build with `make build` (the Makefile copies in what it needs first).
+
+[project]
+
+site_name = "Abilian Analytics"
+site_description = "Self-hosted, cookie-free web analytics: install, use and run it"
+site_author = "Abilian SAS"
+site_url = "https://analytics.lab.abilian.com/"
+
+docs_dir = "src"
+site_dir = "site"
+
+repo_url = "https://github.com/abilian/abilian-analytics"
+edit_uri = "edit/main/docs/src"
+
+copyright = "Copyright &copy; 2024-2026 Abilian SAS"
+
+nav = [
+    { "Home" = "index.md" },
+    { "Get started" = [
+        { "Try it locally" = "get-started/install.md" },
+        { "Deploy" = "get-started/deploy.md" },
+    ]},
+    { "Guide" = [
+        { "Projects and hostnames" = "guide/projects.md" },
+        { "The tracking snippet" = "guide/tracking.md" },
+        { "Reports" = "guide/reports.md" },
+        { "Is the site up?" = "guide/uptime.md" },
+        { "Sharing" = "guide/sharing.md" },
+        { "Members" = "guide/members.md" },
+        { "Filtering bad traffic" = "guide/filtering.md" },
+        { "No consent banner" = "guide/no-consent-banner.md" },
+        { "Privacy and retention" = "guide/privacy.md" },
+        { "The CNIL's criteria, one by one" = "guide/consent-exemption.md" },
+        { "Importing from Umami and Matomo" = "guide/importing.md" },
+    ]},
+    { "Operations" = [
+        { "First deployment on Hop3" = "operations/first-deployment.md" },
+        { "Day to day" = "operations/day-to-day.md" },
+        { "Identity provider" = "operations/identity-provider.md" },
+        { "Troubleshooting" = "operations/troubleshooting.md" },
+    ]},
+    { "Reference" = [
+        { "Configuration" = "reference/configuration.md" },
+        { "Command line" = "reference/cli.md" },
+        { "API" = "reference/api.md" },
+        # Copied from ../CHANGES.md by the Makefile.
+        { "Changelog" = "reference/changelog.md" },
+    ]},
+    { "Contributing" = [
+        { "Contributing" = "project/contributing.md" },
+        { "Code of conduct" = "project/code-of-conduct.md" },
+    ]},
+]
+
+# The app's font and colours (copied into assets/ by the Makefile).
+extra_css = ["stylesheets/extra.css"]
+
+[project.theme]
+
+variant = "modern"
+language = "en"
+custom_dir = "overrides"
+logo = "assets/abilian-mark.png"
+favicon = "assets/favicon.png"
+# No web fonts from Google: the app's own Figtree is served with the site
+# (see extra.css). A privacy-first tool's documentation sends no visitor to
+# a third party.
+font = false
+
+features = [
+    "content.action.edit",
+    "content.code.copy",
+    "navigation.footer",
+    "navigation.instant",
+    "navigation.path",
+    "navigation.sections",
+    "navigation.tabs",
+    "navigation.top",
+    "navigation.tracking",
+    "search.highlight",
+    "toc.follow",
+]
+
+[[project.theme.palette]]
+scheme = "default"
+primary = "custom"
+accent = "custom"
+toggle.icon = "lucide/sun"
+toggle.name = "Switch to dark mode"
+
+[[project.theme.palette]]
+scheme = "slate"
+primary = "custom"
+accent = "custom"
+toggle.icon = "lucide/moon"
+toggle.name = "Switch to light mode"
+
+[project.theme.icon]
+repo = "fontawesome/brands/github"
+
+[project.plugins]
+search = { enabled = true }

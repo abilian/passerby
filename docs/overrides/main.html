@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+
+{#
+  The site counts its visits with Abilian Analytics itself: no cookie, no
+  third party. A project must claim analytics.lab.abilian.com (or
+  *.lab.abilian.com) for the visits to be recorded.
+
+  With `navigation.instant`, the head runs once per document; the tracker
+  counts the later pages through `history.pushState`.
+#}
+{% block extrahead %}
+  {{ super() }}
+  <script defer src="https://stats.hop3.abilian.com/t.js"></script>
+{% endblock %}

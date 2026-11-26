@@ -1,0 +1,10 @@
+flowchart TD
+    hit["A page view, from the snippet"] --> host("Does a project claim the page's hostname?")
+    host -- no --> unclaimed["Counted under Unclaimed hostnames, for an administrator to attach"]
+    host -- yes --> dropped("Do Not Track, where the project respects it, or an ignored address?")
+    dropped -- yes --> gone["Not recorded"]
+    dropped -- no --> hash["Hashed with the user agent, the project and the day's salt: the address isn't kept"]
+    hash --> visit["The same hash within 30 minutes goes on with its visit"]
+    visit --> filters("A crawler, a headless browser, a hosting network, a blocked country, referrer spam?")
+    filters -- yes --> excluded["Kept with its reason, under Excluded traffic, out of the reports"]
+    filters -- no --> counted["In the reports"]

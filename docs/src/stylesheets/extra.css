@@ -1,0 +1,31 @@
+/* The app's look: its font (Figtree, served with the site) and Abilian's colours
+   (src/app/web/static/theme.css). */
+
+@font-face {
+  font-family: "Figtree";
+  font-weight: 300 900;
+  font-display: swap;
+  src: url("../assets/fonts/figtree.woff2") format("woff2");
+}
+
+:root {
+  --md-text-font: "Figtree";  /* the theme falls back on system fonts */
+}
+
+[data-md-color-primary="custom"] {
+  --md-primary-fg-color: #0f3269;        /* the wordmark's navy */
+  --md-primary-fg-color--light: #2b4f8c;
+  --md-primary-fg-color--dark: #0a2248;
+}
+
+[data-md-color-accent="custom"] {
+  --md-accent-fg-color: #2986ff;         /* the logo's blue */
+  --md-accent-fg-color--transparent: rgb(41 134 255 / 10%);
+}
+
+/* Screenshots and diagrams: white pictures, framed so that they stand out
+   from the page, in the light theme and the dark one. */
+.md-typeset img[src*="images/"] {
+  border: 1px solid var(--md-default-fg-color--lightest);
+  border-radius: 6px;
+}

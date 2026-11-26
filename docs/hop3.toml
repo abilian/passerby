@@ -1,0 +1,17 @@
+# The documentation site, built by `make build` into site/.
+# Deploy with `make deploy` (build, then `hop3 deploy`), from this directory.
+
+[metadata]
+id = "abilian-analytics-docs"
+title = "Abilian Analytics documentation"
+description = "How to install, use and run Abilian Analytics"
+license = "Apache-2.0"
+
+[build]
+toolchain = "static"
+static-dir = "site"
+# Only the built site is served: the sources stay here.
+ignore = ["/src/", "/overrides/", "/.cache/"]
+
+[domains]
+list = ["analytics.lab.abilian.com"]

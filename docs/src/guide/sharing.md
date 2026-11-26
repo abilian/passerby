@@ -1,0 +1,29 @@
+# Sharing
+
+## Giving someone access
+
+A client with an account on the instance can read one project's report. On the **Sharing** page of the project's settings, under **People with access**, add the email of their account; administrators create accounts under **Administration → Users**. A colleague who works on all your projects is better [invited as a member](members.md).
+
+They then find the project under **Shared with you** in the menu, and on their overview. They see the report, with its ranges and filters, and nothing else: not the visit log, the excluded traffic or the settings, and no "needs attention" alerts, which are for the owners and editors to act on. Remove them to take the access back.
+
+## Share links
+
+To show a project's report to someone without an account (a client, a board), create a share link on the **Sharing** page of the project's settings, under **Share links**, with a word saying who it is for.
+
+Whoever opens the link sees the report, read-only: the figures, the chart, the breakdowns and the events, with the ranges and filters, but not the visit log, the excluded traffic or the settings.
+
+![A share link's report: the project's figures and chart, without the app's menu](../images/screenshots/share.png)
+
+- Revoke the link to close it. Create one per audience, so that each can be revoked alone.
+- The pages a link opens are not indexed by search engines, and don't pass the link on to the sites they link to.
+
+## Embedding a report
+
+A share link's report can appear in a frame on another site, such as a client's intranet. Under the link, in **Allow embedding on**, write the sites whose pages may frame it, space apart: `https://intranet.client.com`. Only the scheme and host count, so all the site's pages may frame it. The settings then give the `<iframe>` to paste into the page.
+
+- The frame opens the link with `?embed`. The report drops its header and the footer. Its links stay within the frame.
+- Other sites still can't frame the report: the link's pages tell browsers which sites may frame them (`Content-Security-Policy: frame-ancestors`). A link without sites can't be framed at all, like every other page of the app.
+- A frame on a public page publishes the link, since anyone can read it in the page's source. Embed a link on pages for the people it is meant for.
+- Revoking the link empties the frame.
+
+In consent-exempt mode, the frame shows what the shared report shows, held back alike.
