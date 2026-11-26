@@ -5,7 +5,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-**Upgrading**: needs NeoZen 0.13. `alembic upgrade head` gives each account an organization, which owns the account's projects, and turns viewers into roles: everyone reads and changes what they did before. Hop3 runs it on release. Back up first.
+**Upgrading**: needs NeoZen 0.13. `alembic upgrade head` gives each account an organization, which owns the account's projects, and turns viewers into roles: everyone reads and changes what they did before. Hop3 runs it on release. Back up first: going back to 0.7.0 means restoring the backup ([operations guide](https://analytics.lab.abilian.com/operations/day-to-day/#to-080)).
 
 ### Added
 
