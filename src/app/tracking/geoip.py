@@ -14,7 +14,7 @@ from contextlib import suppress
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Literal, Protocol
 
 import geoip2.database
 from geoip2.errors import AddressNotFoundError
@@ -46,6 +46,12 @@ class GeoInfo:
     country: str = ""
     asn: int | None = None
     asn_org: str = ""
+
+
+class Locator(Protocol):
+    """What ingest asks of an address: its country and its network."""
+
+    def lookup(self, ip: IPv4Address | IPv6Address) -> GeoInfo: ...
 
 
 def database_path(directory: str | Path, kind: Kind) -> Path:

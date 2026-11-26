@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A demo**: with `DEMO=true`, an instance makes three projects of made-up sites, with 90 days of history and a share link, then adds visits every minute. At each start, it prints a link that signs in without a password. `demo/` deploys one with the released app, on Hop3 or with Docker Compose, or runs one from a checkout. `abilian-analytics demo seed` adds the same projects to an instance.
 - **`abilian-analytics db upgrade`** brings the schema up to date, as `alembic upgrade head` does in a checkout: the migrations are now inside the package, so an app installed from PyPI can migrate its database.
 - **No consent banner**: a page of the guide explains, in plain words, why the app needs none, with the fine print.
 

@@ -1,0 +1,14 @@
+# The demo's copy of the app's layout.toml, which the tests check against the
+# app's services (tests/a_unit/test_entrypoints.py).
+# The app's processes, for Myxo: one, which serves the web app and runs the
+# background jobs on their schedules (app.worker). `myxo migrate layout.toml`
+# creates Myxo's tables (myxo_*) in the app's database, where the schedules
+# record their runs; `myxo serve layout.toml` runs the process.
+database = "${DATABASE_URL}"
+
+[processes.web]
+services = ["web", "jobs"]
+
+[services.web]
+host = "${HOST:-127.0.0.1}"
+port = "${PORT:-5000}"

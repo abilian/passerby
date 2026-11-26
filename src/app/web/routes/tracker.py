@@ -7,7 +7,7 @@ import json
 import logging
 import math
 import re
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from dishka.integrations.litestar import FromDishka, inject
 from litestar import Controller, Request, Response, get, post
@@ -17,21 +17,17 @@ from sqlalchemy.ext.asyncio import AsyncSession  # noqa: TC002 - Dishka
 
 from app.config import Settings  # noqa: TC001 - Dishka
 from app.db import utcnow
-from app.housekeeping.retention import purge
+from app.housekeeping.retention import record
 from app.tracking.geoip import GeoIP  # noqa: TC001 - Dishka
 from app.tracking.ingest import (
     SCREEN_CLASSES,
     Hit,
     Ingestor,
-    Outcome,
     PageMeasures,
     is_dnt_enabled,
 )
 from app.web.security import client_key, get_client_ip
 from app.web.static_files import StaticFile
-
-if TYPE_CHECKING:
-    from datetime import datetime
 
 log = logging.getLogger(__name__)
 
@@ -161,15 +157,6 @@ def build_hit(request: Request, body: dict[str, Any], origin: str | None) -> Hit
         not_found=body.get("notFound") is True,
         page=parse_measures(body),
     )
-
-
-async def record(ingestor: Ingestor, hit: Hit, now: datetime) -> Outcome:
-    """Record a hit. The day's first also runs the daily housekeeping, which
-    tracking leaves to its callers."""
-    outcome = await ingestor.record(hit, now)
-    if ingestor.new_day:
-        await purge(ingestor.db, now, ingestor.settings.excluded_retention_days)
-    return outcome
 
 
 class TrackerController(Controller):

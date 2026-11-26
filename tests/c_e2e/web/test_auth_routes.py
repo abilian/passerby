@@ -10,7 +10,9 @@ import secrets
 import pytest
 from litestar.testing import AsyncTestClient
 
-from tests.c_e2e.conftest import E2ETestSettings, create_test_app
+from app.accounts.models import User
+from app.demo.traffic import OWNER_EMAIL, sign_in_path
+from tests.c_e2e.conftest import E2ETestSettings, add_user, create_test_app
 
 
 @pytest.mark.anyio
@@ -113,3 +115,22 @@ async def test_no_demo_in_production(db_session) -> None:
     assert demo.status_code == 404
     assert 'href="/demo/"' in dev_home.text
     assert dev_demo.status_code == 200
+
+
+@pytest.mark.anyio
+async def test_a_demo_instance_signs_its_owner_in_by_link(db_session) -> None:
+    add_user(db_session, User.new(OWNER_EMAIL, "demo"))
+    demo = E2ETestSettings(demo=True)
+    link = sign_in_path(demo)
+
+    async with AsyncTestClient(app=create_test_app(demo)) as client:
+        wrong = await client.get(f"{link}0")
+        signed_in = await client.get(link, follow_redirects=False)
+        dashboard = await client.get("/dashboard/", follow_redirects=False)
+    async with AsyncTestClient(app=create_test_app(E2ETestSettings())) as client:
+        not_a_demo = await client.get(link)
+
+    assert wrong.status_code == 404
+    assert signed_in.headers["location"] == "/dashboard/"
+    assert dashboard.status_code == 200
+    assert not_a_demo.status_code == 404

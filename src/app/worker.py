@@ -10,6 +10,8 @@ down, a mail server away, db-ip.com unreachable) leaves the others be.
 from __future__ import annotations
 
 import logging
+import random
+import sys
 from contextlib import asynccontextmanager
 from datetime import timedelta
 from typing import TYPE_CHECKING
@@ -23,6 +25,7 @@ from app.alerts.reports import send_reports
 from app.alerts.send import Sender, incident_alert, send_alerts, send_incidents
 from app.config import get_settings
 from app.db import utcnow
+from app.demo.traffic import announcement, tick
 from app.liveness.checks import TIMEOUT as LIVENESS_TIMEOUT, check_sites
 from app.reporting.stats import AsyncStatsService
 from app.tracking.geoip import (
@@ -40,9 +43,11 @@ log = logging.getLogger(__name__)
 
 
 def quiet_libraries() -> None:
-    """Leave out of the log what goes well in the libraries: httpx logs every
-    request it makes (each site check, each redirect) at INFO."""
+    """Leave out of the log what goes well in the libraries, at INFO: httpx
+    logs every request it makes (each site check, each redirect), Alembic
+    each reading of the schema's version (the health checks)."""
     logging.getLogger("httpx").setLevel(logging.WARNING)
+    logging.getLogger("alembic").setLevel(logging.WARNING)
 
 
 # GeoIP: checked daily, and a file downloaded again after a week, so that a
@@ -56,6 +61,9 @@ ALERTS_EVERY = timedelta(minutes=5)
 LIVENESS_EVERY = timedelta(minutes=5)
 # Reports due are looked for this often; they go out from 7:00, local time.
 REPORTS_EVERY = timedelta(minutes=15)
+# A demo instance gets its made-up visits this often (DEMO); the first
+# time, its projects and their history.
+DEMO_EVERY = timedelta(minutes=1)
 # What a webhook gets to answer.
 WEBHOOK_TIMEOUT = 10
 UP_TO_DATE = "up to date"
@@ -84,11 +92,13 @@ async def update_geoip(max_age: timedelta | None) -> list[tuple[Kind, str]]:
 
 @asynccontextmanager
 async def transaction() -> AsyncGenerator[AsyncSession]:
-    """A session for one run of a job, committed if the run succeeds."""
+    """A session for one run of a job, committed if the run succeeds; the
+    job may commit on the way."""
     engine = create_async_engine(get_settings().async_database_url)
     try:
-        async with AsyncSession(engine) as session, session.begin():
+        async with AsyncSession(engine) as session:
             yield session
+            await session.commit()
     finally:
         await engine.dispose()
 
@@ -97,6 +107,9 @@ class Worker(Service):
     """The jobs. Each answers for its own failures through Myxo's log."""
 
     name = "jobs"
+    # On a demo instance: its links are printed, on the demo job's first run
+    # in this process, after the lines of the start.
+    announced = False
 
     async def run(self, ready: Callable[[], None]) -> None:
         quiet_libraries()
@@ -146,3 +159,15 @@ class Worker(Service):
             await send_reports(
                 AsyncStatsService(session, now), Sender(client, settings, now)
             )
+
+    @scheduled(every=DEMO_EVERY)
+    async def demo(self) -> None:
+        settings = get_settings()
+        if not settings.demo:
+            return
+        if not self.announced:
+            print(announcement(settings), file=sys.stderr, flush=True)
+            self.announced = True
+        async with transaction() as session:
+            rng = random.Random()  # noqa: S311 - made-up visits: nothing secret
+            await tick(session, settings, utcnow(), rng)

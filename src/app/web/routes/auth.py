@@ -3,15 +3,17 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from hmac import compare_digest
 from typing import Annotated
 from zoneinfo import available_timezones
 
 from dishka.integrations.litestar import FromDishka, inject
 from litestar import Controller, Request, Response, get, post
 from litestar.enums import RequestEncodingType
-from litestar.exceptions import ClientException
+from litestar.exceptions import ClientException, NotFoundException
 from litestar.params import (
     Body,
+    FromPath,
     FromQuery,
     JSONBody,
     QueryParameter,
@@ -19,9 +21,11 @@ from litestar.params import (
 from litestar.response import Redirect, Template
 from sqlalchemy.ext.asyncio import AsyncSession  # noqa: TC002 - Dishka
 
-from app.accounts.models import User  # noqa: TC001 - Dishka
+from app.accounts.models import User, user_with_email
 from app.accounts.oidc import CALLBACK_PATH, Identities, SignInRefusedError
 from app.accounts.users import authenticate
+from app.config import Settings  # noqa: TC001 - Dishka
+from app.demo.traffic import OWNER_EMAIL, sign_in_token
 from app.web.auth.guards import auth_guard, get_current_user
 from app.web.auth.identity import (
     STATE_COOKIE,
@@ -89,6 +93,28 @@ class AuthController(Controller):
             return self._login_error("Invalid email or password")
         response = Redirect(path="/dashboard/")
         await session_manager.sign_in(request, response, user)
+        return response
+
+    @get("/demo/{token:str}")
+    @inject
+    async def demo(
+        self,
+        request: Request,
+        token: FromPath[str],
+        db: FromDishka[AsyncSession],
+        settings: FromDishka[Settings],
+        session_manager: FromDishka[SessionManager],
+    ) -> Redirect:
+        """A demo instance's sign-in link, which it prints at start: its
+        owner's account, without a password. Whoever reads the app's log,
+        or knows SECRET_KEY, may use it."""
+        owner = await db.scalar(user_with_email(OWNER_EMAIL))
+        if not (
+            settings.demo and owner and compare_digest(token, sign_in_token(settings))
+        ):
+            raise NotFoundException
+        response = Redirect(path="/dashboard/")
+        await session_manager.sign_in(request, response, owner)
         return response
 
     @post("/oidc", guards=[oidc_guard], middleware=[PASSWORD_ATTEMPTS.middleware])

@@ -46,6 +46,10 @@ class Settings(BaseSettings):
     # the links in what it sends: alerts, emails. Without it, they have none.
     public_url: str = Field(default="", alias="PUBLIC_URL")
 
+    # A demo instance: the jobs add made-up visits to the projects that
+    # `abilian-analytics demo seed` made, a few a minute (app.demo).
+    demo: bool = Field(default=False, alias="DEMO")
+
     # Where the worker sends mail (alerts, reports): an SMTP server without
     # authentication, as Hop3's email addon injects it (127.0.0.1:25, its
     # relay). Without SMTP_HOST, the app sends no mail and offers none.

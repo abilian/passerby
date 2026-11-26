@@ -1,0 +1,12 @@
+# The demo of Abilian Analytics, deployed on its own (README.md): the app is
+# a released version, from PyPI. `uv lock` here after each release.
+[project]
+name = "abilian-analytics-demo"
+version = "0"
+requires-python = ">=3.12.4"
+# The first release with the demo and `abilian-analytics db upgrade`.
+dependencies = ["abilian-analytics>=0.8.1"]
+
+[tool.uv]
+# Not a package: an environment to run the app in.
+package = false

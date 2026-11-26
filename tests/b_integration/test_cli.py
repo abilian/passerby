@@ -141,6 +141,26 @@ def test_db_upgrade_makes_the_schema(tmp_path: Path, monkeypatch) -> None:
     get_settings.cache_clear()
 
 
+def test_demo_seed_once(db: Session, monkeypatch, capsys) -> None:
+    run(monkeypatch, "pw\n", "user", "create", "a@example.com")
+    capsys.readouterr()
+
+    assert (
+        run(monkeypatch, "", "demo", "seed", "--owner", "a@example.com", "--days", "1")
+        == 0
+    )
+    out = capsys.readouterr().out
+    assert "/share/northwind-coffee/" in out
+    assert "no site is monitored" in out
+    assert run(monkeypatch, "", "demo", "seed", "--owner", "a@example.com") == 1
+    assert "there already" in capsys.readouterr().err
+
+
+def test_demo_seed_has_an_owner_of_its_own(db: Session, monkeypatch, capsys) -> None:
+    assert run(monkeypatch, "", "demo", "seed", "--days", "1") == 0
+    assert user(db, "demo@example.com").username == "demo"
+
+
 @pytest.mark.parametrize("source", ["umami", "matomo"])
 def test_import_a_missing_file(db: Session, monkeypatch, capsys, source) -> None:
     run(monkeypatch, "pw\n", "user", "create", "a@example.com")

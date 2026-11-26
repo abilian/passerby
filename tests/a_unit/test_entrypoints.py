@@ -1,6 +1,7 @@
 """What starts the app must name a layout that Myxo accepts.
 
-hop3.toml and the Makefile start the app with `myxo serve LAYOUT`. Nothing
+hop3.toml, the Makefile and the demo's hop3.toml start the app with
+`myxo serve LAYOUT`, the layout's path relative to their directory. Nothing
 imports the layout from Python: a service renamed, an entry point missing or
 a bad setting would break startup without failing a single test.
 """
@@ -18,7 +19,7 @@ import pytest
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 # Every file that starts the app. One that disappears fails the tests rather
 # than dropping its check.
-PROCFILES = ("hop3.toml", "Makefile")
+PROCFILES = ("hop3.toml", "Makefile", "demo/hop3.toml")
 
 # "myxo serve layout.toml" -> "layout.toml"
 MYXO_LAYOUT = re.compile(r"\bmyxo serve\s+([\w./-]+\.toml)")
@@ -47,7 +48,7 @@ def test_the_layout_checks_out(procfile: str, layout: str, tmp_path: Path) -> No
     # and sys.executable, never from user input.
     result = subprocess.run(  # noqa: S603
         [sys.executable, "-m", "myxo", "check", layout],
-        cwd=PROJECT_ROOT,
+        cwd=(PROJECT_ROOT / procfile).parent,
         env=env,
         capture_output=True,
         text=True,

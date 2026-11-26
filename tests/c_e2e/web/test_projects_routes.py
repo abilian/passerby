@@ -47,6 +47,7 @@ PUBLIC = {
     "/auth/logout",
     "/auth/oidc",  # signing in, too: test_oidc_sign_in.py
     "/auth/oidc/callback",
+    "/auth/demo/{token:str}",  # the link is the key: test_auth_routes.py
     "/static/{file_path:path}",
     "/share/{token:str}",  # the link is the key
     "/invitations/{token:str}",  # accepting asks for the account: test_members.py

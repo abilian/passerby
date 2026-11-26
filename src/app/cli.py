@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import getpass
+import random
 import sys
 from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
@@ -20,6 +21,7 @@ from app.accounts.sessions import Sessions
 from app.accounts.users import UserError, create_user, generated_password
 from app.config import get_settings
 from app.db import alembic_config, load_models, schema_is_current, utcnow
+from app.demo.traffic import DAYS, OWNER_EMAIL, SHARE_TOKEN, DemoError, demo_owner, seed
 from app.housekeeping.reapply import reapply_rules
 from app.housekeeping.retention import purge
 from app.imports.base import DumpError
@@ -144,6 +146,24 @@ async def purge_data(session: AsyncSession, args: argparse.Namespace) -> None:
     )
 
 
+async def demo_seed(session: AsyncSession, args: argparse.Namespace) -> None:
+    """The demo's projects, in the owner's organization, with their history."""
+    if args.owner:
+        owner = await _get_user(session, args.owner)
+    else:
+        owner = await demo_owner(session)
+    settings = get_settings()
+    rng = random.Random()  # noqa: S311 - made-up visits: nothing secret
+    try:
+        visits = await seed(session, settings, owner, utcnow(), args.days, rng)
+    except DemoError as e:
+        raise CommandError(str(e)) from e
+    print(f"{visits} visits over {args.days} days")
+    print(f"The demo's share link: {settings.public_url}/share/{SHARE_TOKEN}/")
+    if not settings.public_url:
+        print("Without PUBLIC_URL, no site is monitored.")
+
+
 async def import_history(session: AsyncSession, args: argparse.Namespace) -> None:
     owner = await _get_user(session, args.owner)
     organizations = await Access(session).organizations(owner, Permission.CREATE)
@@ -238,6 +258,25 @@ def add_db_parser(commands: argparse._SubParsersAction) -> None:
     upgrade.set_defaults(handler=db_upgrade, database=False)
 
 
+def add_demo_parser(commands: argparse._SubParsersAction) -> None:
+    demo = commands.add_parser("demo", help="made-up traffic, for a demo")
+    demo_commands = demo.add_subparsers(required=True, metavar="action")
+    demo_create = demo_commands.add_parser(
+        "seed",
+        help="create made-up projects with their history; DEMO=true adds visits",
+    )
+    demo_create.add_argument(
+        "--owner",
+        metavar="EMAIL",
+        help=f"whose organization gets the projects (default: {OWNER_EMAIL}, "
+        "made without a password if missing)",
+    )
+    demo_create.add_argument(
+        "--days", type=int, default=DAYS, help=f"of history (default: {DAYS})"
+    )
+    demo_create.set_defaults(handler=demo_seed)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="abilian-analytics")
     commands = parser.add_subparsers(required=True, metavar="command")
@@ -320,6 +359,7 @@ def build_parser() -> argparse.ArgumentParser:
         )
         source.set_defaults(handler=import_history, importer=importer, before=before)
 
+    add_demo_parser(commands)
     add_db_parser(commands)
 
     geoip = commands.add_parser("geoip", help="country and network databases")
@@ -358,7 +398,7 @@ async def geoip_update(args: argparse.Namespace) -> None:
 
 
 async def run(args: argparse.Namespace) -> None:
-    """Run one command in a transaction, committed only if it succeeds."""
+    """Run one command, committed if it succeeds."""
     engine = create_async_engine(get_settings().async_database_url)
     try:
         async with engine.connect() as connection:
@@ -368,8 +408,11 @@ async def run(args: argparse.Namespace) -> None:
                     "Run `abilian-analytics db upgrade` first."
                 )
                 raise CommandError(msg)
-        async with AsyncSession(engine) as session, session.begin():
+        # Closed without a commit, the session rolls back. A command may
+        # commit on the way (demo seed, a day at a time).
+        async with AsyncSession(engine) as session:
             await args.handler(session, args)
+            await session.commit()
     finally:
         await engine.dispose()
 

@@ -19,7 +19,7 @@ LAYERS = [
     ["app.organizations", "app.sharing", "app.filtering"],
     ["app.tracking", "app.liveness"],
     ["app.reporting", "app.imports", "app.housekeeping"],
-    ["app.alerts"],
+    ["app.alerts", "app.demo"],
     ["app.worker"],
     ["app.web", "app.cli"],
 ]

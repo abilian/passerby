@@ -15,6 +15,7 @@ from app.accounts.models import User
 from app.accounts.users import personal_organization
 from app.config import Settings
 from app.filtering.models import ExcludedReason
+from app.housekeeping.retention import record
 from app.projects.models import HostPattern, Project, Site, StatusEnum, UnclaimedHost
 from app.tracking.geoip import GeoInfo, GeoIP
 from app.tracking.ingest import (
@@ -25,7 +26,6 @@ from app.tracking.ingest import (
     Outcome,
 )
 from app.tracking.models import DailySalt, Event, EventType, Visit
-from app.web.routes.tracker import record
 from tests.b_integration.conftest import NOW
 
 if TYPE_CHECKING:

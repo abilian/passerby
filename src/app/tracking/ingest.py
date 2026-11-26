@@ -55,7 +55,7 @@ if TYPE_CHECKING:
     from user_agents.parsers import UserAgent
 
     from app.config import Settings
-    from app.tracking.geoip import GeoIP
+    from app.tracking.geoip import Locator
 
 log = logging.getLogger(__name__)
 
@@ -207,7 +207,7 @@ def get_device_type(ua: UserAgent) -> DeviceType:
 class Ingestor:
     """Records hits. One instance per request, sharing its DB session."""
 
-    def __init__(self, db: AsyncSession, settings: Settings, geoip: GeoIP) -> None:
+    def __init__(self, db: AsyncSession, settings: Settings, geoip: Locator) -> None:
         self.db = db
         self.settings = settings
         self.geoip = geoip

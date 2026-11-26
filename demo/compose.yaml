@@ -1,0 +1,36 @@
+# The demo in containers: the released app and PostgreSQL (README.md). From this
+# directory: `docker compose up`, then, once the demo has filled in (a few
+# minutes), http://localhost:5000/share/northwind-coffee/.
+name: abilian-analytics-demo
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Containerfile
+    environment:
+      DATABASE_URL: postgresql://demo:demo@db/demo
+      # The monitored site is checked on the app's own /health, from inside
+      # the container.
+      PUBLIC_URL: http://localhost:5000
+    ports:
+      - "5000:5000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: demo
+      POSTGRES_PASSWORD: demo
+      POSTGRES_DB: demo
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "demo"]
+      interval: 2s
+      retries: 30
+
+volumes:
+  db:

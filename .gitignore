@@ -18,3 +18,6 @@
 .coverage
 /sandbox/
 .hop3-local.toml
+
+# The demo run on this machine (demo/Makefile)
+/demo/data/
