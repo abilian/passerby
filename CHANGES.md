@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **A project with a monitored site loads fast again.** Once the site had a few weeks of checks, its report took seconds to find the latest one, about 9 seconds after 30 days on SQLite. The checks are now indexed by site and time (a migration).
+- **The alerts find a project's last visit through an index**, instead of reading all its visits: tens of milliseconds less on each report and on the bell's page.
 
 ## [0.8.0] - 2026-11-26
 

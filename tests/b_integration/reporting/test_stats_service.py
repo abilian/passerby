@@ -101,6 +101,18 @@ async def test_excluded_visits_are_left_out(world, stats) -> None:
     assert [row["value"] for row in result.pages] == ["/"]
 
 
+async def test_last_seen_is_the_latest_counted_visit(world, stats) -> None:
+    lab, quiet = await world.project("Lab"), await world.project("Quiet")
+    site = await world.site(lab)
+    await world.visit(site, NOW - timedelta(days=3))
+    await world.visit(site, NOW - timedelta(days=2), duration=timedelta(minutes=5))
+    await world.visit(site, NOW - timedelta(hours=1), excluded=ExcludedReason.BOT_UA)
+
+    last = await stats._last_seen([lab.id, quiet.id])
+
+    assert last == {lab.id: NOW - timedelta(days=2) + timedelta(minutes=5)}
+
+
 async def test_the_period_is_respected(world, stats) -> None:
     project = await world.project()
     site = await world.site(project, "a.example.com")

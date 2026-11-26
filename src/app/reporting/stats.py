@@ -28,7 +28,7 @@ from sqlalchemy import (
     select,
 )
 
-from app.projects.models import Site
+from app.projects.models import Project, Site
 from app.reporting.filters import (
     BROWSER_VERSION,
     NO_FILTERS,
@@ -52,8 +52,6 @@ if TYPE_CHECKING:
     from uuid import UUID
 
     from sqlalchemy.ext.asyncio import AsyncSession
-
-    from app.projects.models import Project
 
 UTC_ZONE = ZoneInfo("UTC")
 RESULTS_LIMIT = 10
@@ -740,12 +738,17 @@ class AsyncStatsService:
 
     async def _last_seen(self, ids: list[UUID]) -> dict[UUID, datetime]:
         """When each project was last visited, whatever the period: a tracker
-        gone silent shows here first."""
+        gone silent shows here first. Its latest visit, read backwards along
+        ix_visit_project_last_seen: a max() would read all of them."""
+        latest = (
+            select(Visit.last_seen_at)
+            .where(Visit.project_id == Project.id, Visit.excluded_reason.is_(None))
+            .order_by(Visit.last_seen_at.desc())
+            .limit(1)
+            .scalar_subquery()
+        )
         rows = await self.session.execute(
-            select(Visit.project_id, func.max(Visit.last_seen_at))
-            .where(Visit.project_id.in_(ids))
-            .where(Visit.excluded_reason.is_(None))
-            .group_by(Visit.project_id)
+            select(Project.id, latest).where(Project.id.in_(ids))
         )
         return {pid: _as_utc(moment) for pid, moment in rows.tuples() if moment}
 
