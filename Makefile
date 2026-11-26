@@ -20,12 +20,19 @@ lint:
 	uv run --active ruff check
 	uv run --active ruff format --check
 	@make typecheck
+	@make typecheck-tests
 
 typecheck:
 	uv run --active ty check src
 	uv run --active pyrefly check src
 	uv run --active zuban check src
 	uv run --active mypy src
+
+typecheck-tests:
+	uv run --active ty check tests
+	uv run --active pyrefly check tests
+	uv run --active zuban check tests
+	# uv run --active mypy tests
 
 format:
 	uv run --active ruff format src tests

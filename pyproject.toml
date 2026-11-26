@@ -121,12 +121,6 @@ root = "tests/a_unit"
 label = "unit"
 target_share = 0.6
 
-[tool.pyrefly]
-project-includes = [
-    "**/*.py*",
-]
-min-severity = "warn"
-
 [[tool.tepyd.tiers]]
 name = "b_integration"
 root = "tests/b_integration"
@@ -151,3 +145,11 @@ stylesheet = [
     "src/app/web/static/ads/ads.css",
     "src/app/web/static/theme.css",
 ]
+
+[tool.pyrefly]
+preset = "default"
+project-includes = [
+    "**/*.py*",
+    "**/*.ipynb",
+]
+search-path = ["src", "."]
