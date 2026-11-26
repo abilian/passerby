@@ -6,7 +6,7 @@ from datetime import datetime
 from uuid import UUID
 
 from advanced_alchemy.base import UUIDAuditBase
-from sqlalchemy import ForeignKey, String
+from sqlalchemy import ForeignKey, Index, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 # The longest reason kept for a failure ("503", "timed out", a TLS error…).
@@ -16,7 +16,13 @@ MAX_REASON = 200
 class LivenessCheck(UUIDAuditBase):
     """One request to a watched site, and what came back. Kept CHECKS_KEPT."""
 
-    site_id: Mapped[UUID] = mapped_column(ForeignKey("site.id"), index=True)
+    __table_args__ = (
+        # A site's checks, and its latest (`latest_check`) at a glance: a
+        # site checked every 5 minutes has 8,640 of them.
+        Index("ix_liveness_check_site_checked", "site_id", "checked_at"),
+    )
+
+    site_id: Mapped[UUID] = mapped_column(ForeignKey("site.id"))
     checked_at: Mapped[datetime] = mapped_column(index=True)
     ok: Mapped[bool]
     status: Mapped[int | None] = mapped_column(default=None)  # None: no answer

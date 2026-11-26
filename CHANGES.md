@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`abilian-analytics db upgrade`** brings the schema up to date, as `alembic upgrade head` does in a checkout: the migrations are now inside the package, so an app installed from PyPI can migrate its database.
 - **No consent banner**: a page of the guide explains, in plain words, why the app needs none, with the fine print.
 
+### Fixed
+
+- **A project with a monitored site loads fast again.** Once the site had a few weeks of checks, its report took seconds to find the latest one, about 9 seconds after 30 days on SQLite. The checks are now indexed by site and time (a migration).
+
 ## [0.8.0] - 2026-11-26
 
 **Upgrading**: needs NeoZen 0.13. `alembic upgrade head` gives each account an organization, which owns the account's projects, and turns viewers into roles: everyone reads and changes what they did before. Hop3 runs it on release. Back up first: going back to 0.7.0 means restoring the backup ([operations guide](https://analytics.lab.abilian.com/operations/day-to-day/#to-080)).
