@@ -36,6 +36,8 @@ def normalize_hostname(host: str) -> str:
     host = host.strip().lower().rstrip(".")
     if host.startswith("["):  # IPv6 literal, possibly with a port
         return host[1 : host.find("]")]
+    if host.count(":") > 1:  # IPv6 literal unbracketed, as urlsplit gives it
+        return host
     host = host.split(":", maxsplit=1)[0]
     return host.removeprefix("www.")
 

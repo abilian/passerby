@@ -101,6 +101,7 @@ class TestHostnames:
             ("example.com:8080", "example.com"),
             ("example.com.", "example.com"),
             ("[::1]:8080", "::1"),
+            ("2001:db8::1", "2001:db8::1"),  # as urlsplit gives it
             ("wwwx.example.com", "wwwx.example.com"),
         ],
     )

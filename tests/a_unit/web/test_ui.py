@@ -34,7 +34,13 @@ from app.web.ui import (
 
 @pytest.mark.parametrize(
     ("value", "text"),
-    [(0, "0"), (12345, "12,345"), (123_456, "123k"), (1_234_567, "1.2M")],
+    [
+        (0, "0"),
+        (12345, "12,345"),
+        (123_456, "123k"),
+        (999_600, "1.0M"),  # not 1000k
+        (1_234_567, "1.2M"),
+    ],
 )
 def test_num(value: float, text: str) -> None:
     assert num(value) == text

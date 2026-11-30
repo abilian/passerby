@@ -163,7 +163,7 @@ class Report(Headline):
     otherwise."""
 
     # The compared period's figures; None when there is none.
-    compare: Headline | None = Headline()
+    compare: Headline | None = None
     # A consent-exempt project's filtered report, under MIN_VISITS visits in
     # the period or the one before: nothing else is filled in. Its other
     # filtered reports have no chart.
@@ -784,8 +784,7 @@ class AsyncStatsService:
         )
         top: dict[UUID, tuple[int, str, int]] = {}
         for pid, asn, org, count in rows.tuples():
-            if asn is None:  # filtered out above; the column's type allows it
-                continue
+            assert asn is not None  # filtered out above; the column's type allows it
             best = top.get(pid)
             if best is None or (count, -asn) > (best[2], -best[0]):
                 top[pid] = (asn, org, count)
@@ -1349,7 +1348,8 @@ class AsyncStatsService:
                 stmt = stmt.where(RECORDED[table])
             visits = func.count(Visit.id)
         else:
-            raise ValueError(table)
+            msg = f"{table}: not a column; campaigns are named in _campaign_counts"
+            raise ValueError(msg)
         return self._held_back(stmt, project, visits) if held_back else stmt
 
     @staticmethod

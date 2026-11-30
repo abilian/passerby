@@ -7,7 +7,7 @@ from __future__ import annotations
 from dataclasses import dataclass, fields
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import exists, select
+from sqlalchemy import exists, func, select
 
 from app.projects.models import Site
 from app.reporting.models import PREFIX_MARK
@@ -98,9 +98,12 @@ VISIT_FILTERS: dict[str, Any] = {
 
 
 def page_matches(page: str) -> ColumnElement[bool]:
-    """A page view of this path, or under this prefix (/docs/*)."""
+    """A page view of this path, or under this prefix (/docs/*). Compared
+    as a string, case included, on both databases: LIKE ignores case on
+    SQLite."""
     if page.endswith(PREFIX_MARK):
-        return Event.path.startswith(page.removesuffix(PREFIX_MARK), autoescape=True)
+        prefix = page.removesuffix(PREFIX_MARK)
+        return func.substr(Event.path, 1, len(prefix)) == prefix
     return Event.path == page
 
 

@@ -694,6 +694,18 @@ async def test_a_consent_exempt_report_holds_back_small_figures(
     assert pages.rows == [{"value": "/", "count": MIN_VISITS, "previous": None}]
 
 
+async def test_a_page_prefix_keeps_its_case(world, stats) -> None:
+    """As on PostgreSQL: LIKE ignores case on SQLite."""
+    project = await world.project()
+    site = await world.site(project, "a.example.com")
+    await world.visit(site, NOW - timedelta(days=1), "/Docs/a")
+    await world.visit(site, NOW - timedelta(days=1), "/docs/b")
+
+    docs = await stats.get_stats(project, WEEK, filters=Filters(page="/docs/*"))
+
+    assert docs.visits == 1
+
+
 async def test_a_consent_exempt_project_holds_back_small_totals(
     world, stats, db_session
 ) -> None:

@@ -12,11 +12,11 @@ DASH = "\u2013"
 
 
 def num(value: float) -> str:
-    """12,345 below 100k, then 123k, 1.2M."""
-    if value >= 1_000_000:
-        return f"{value / 1_000_000:.1f}M"
+    """12,345 below 100k, then 123k, 1.2M (999,600 too: not 1000k)."""
+    if value >= 100_000 and (thousands := round(value / 1000)) < 1000:
+        return f"{thousands}k"
     if value >= 100_000:
-        return f"{value / 1000:.0f}k"
+        return f"{value / 1_000_000:.1f}M"
     return f"{value:,.0f}"
 
 
