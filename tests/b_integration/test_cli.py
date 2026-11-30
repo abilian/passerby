@@ -55,6 +55,25 @@ def test_user_create_then_set_password(db: Session, monkeypatch) -> None:
     assert user(db, "a@example.com").check_password("second")
 
 
+def test_a_taken_email_is_refused_before_the_password(
+    db: Session, monkeypatch, capsys
+) -> None:
+    """Not after it was typed twice."""
+    run(monkeypatch, "first\n", "user", "create", "a@example.com")
+    capsys.readouterr()
+
+    assert run(monkeypatch, "", "user", "create", "a@example.com") == 1
+    assert "already exists" in capsys.readouterr().err
+
+
+def test_a_token_lasts_a_day_at_least(db: Session, monkeypatch, capsys) -> None:
+    run(monkeypatch, "pw\n", "user", "create", "a@example.com")
+    capsys.readouterr()
+
+    assert run(monkeypatch, "", "token", "issue", "a@example.com", "--days", "0") == 1
+    assert "1 or more" in capsys.readouterr().err
+
+
 def test_set_a_generated_password(db: Session, monkeypatch, capsys) -> None:
     run(monkeypatch, "first\n", "user", "create", "a@example.com")
     capsys.readouterr()

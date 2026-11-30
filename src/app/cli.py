@@ -63,7 +63,7 @@ async def _get_user(session: AsyncSession, email: str) -> User:
     email = normalize_email(email)
     user = await session.scalar(user_with_email(email))
     if user is None:
-        msg = f"No user with email {email}"
+        msg = f"No user with email {email}: `abilian-analytics user list` lists them"
         raise CommandError(msg)
     return user
 
@@ -80,17 +80,19 @@ def print_generated(args: argparse.Namespace, password: str) -> None:
 
 
 async def user_create(session: AsyncSession, args: argparse.Namespace) -> None:
-    password = new_password(args)
     try:
         user = await create_user(
             session,
             args.email,
-            password,
+            None,
             username=args.username or "",
             superuser=args.superuser,
         )
     except UserError as e:
         raise CommandError(str(e)) from e
+    # Asked once the account can be made: a refused email asks for nothing.
+    password = new_password(args)
+    user.set_password(password)
     print(f"Created user {user.email}")
     print_generated(args, password)
 
@@ -132,6 +134,9 @@ async def user_set_password(session: AsyncSession, args: argparse.Namespace) -> 
 
 
 async def token_issue(session: AsyncSession, args: argparse.Namespace) -> None:
+    if args.days < 1:
+        msg = f"--days wants a number of days, 1 or more, not {args.days}"
+        raise CommandError(msg)
     user = await _get_user(session, args.email)
     token = user.generate_api_token(expires_in_days=args.days)
     print(token)
@@ -159,8 +164,10 @@ async def demo_seed(session: AsyncSession, args: argparse.Namespace) -> None:
     except DemoError as e:
         raise CommandError(str(e)) from e
     print(f"{visits} visits over {args.days} days")
-    print(f"The demo's share link: {settings.public_url}/share/{SHARE_TOKEN}/")
-    if not settings.public_url:
+    if settings.public_url:
+        print(f"The demo's share link: {settings.public_url}/share/{SHARE_TOKEN}/")
+    else:
+        print(f"The demo's share link: /share/{SHARE_TOKEN}/ on the app's address.")
         print("Without PUBLIC_URL, no site is monitored.")
 
 
