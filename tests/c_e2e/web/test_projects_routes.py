@@ -417,7 +417,7 @@ async def test_the_comparison_chosen(
     assert "compare=year" in year_details.text  # its links keep it
     assert "Last 30 days. Click a row" in none.text
     assert "The period before</li>" not in none.text  # no ghost line
-    assert "ads-change" not in none.text
+    assert "abl-change" not in none.text
     assert ">Change</th>" not in none_details.text
     assert "compared with the period before" in wrong.text
 
@@ -1123,7 +1123,7 @@ async def test_errors_are_pages_for_browsers(
         for_the_api = await client.get(f"/projects/{uuid4()}/")
 
     assert missing.status_code == theirs_page.status_code == 404
-    assert '<h1 class="ads-card__title">Not found</h1>' in missing.text
+    assert '<h1 class="abl-card__title">Not found</h1>' in missing.text
     assert forbidden.status_code == 403
     assert "Not allowed" in forbidden.text
     assert for_the_api.json()["status_code"] == 404
@@ -1247,7 +1247,7 @@ async def test_a_table_in_full(litestar_app, db_session, owner, owner_cookies) -
     assert '<a href="../../?range=7d&amp;page=%2Fpricing">/pricing</a>' in details.text
     pricing = re.search(r"/pricing</a>.*?</tr>", details.text, re.DOTALL)
     assert pricing
-    cells = re.findall(r'<td class="ads-end[^"]*">(.*?)</td>', pricing.group(0))
+    cells = re.findall(r'<td class="abl-end[^"]*">(.*?)</td>', pricing.group(0))
     # 2 page views of 3, 1 the week before: twice as many.
     assert cells[:3] == ["<strong>2</strong>", "66.7%", "1"]
     assert "100%" in cells[3]
@@ -1276,9 +1276,9 @@ async def test_engagement(litestar_app, db_session, owner, owner_cookies) -> Non
         quiet = re.search(r"/quiet</a>.*?</tr>", page, re.DOTALL)
         assert slow
         assert quiet
-        assert '<span class="ads-badge ads-tone-danger">4.5 s</span>' in slow.group(0)
+        assert '<span class="abl-badge abl-tone-danger">4.5 s</span>' in slow.group(0)
         assert ">60%<" in slow.group(0)
-        assert "ads-badge" not in quiet.group(0)  # nothing measured: dashes
+        assert "abl-badge" not in quiet.group(0)  # nothing measured: dashes
 
 
 async def test_not_found(litestar_app, db_session, owner, owner_cookies) -> None:

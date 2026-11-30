@@ -261,12 +261,12 @@ def project_pages(project: Project) -> list[dict[str, str]]:
 
 
 TONES = {
-    "brand": "ads-tone-brand",
-    "success": "ads-tone-success",
-    "warning": "ads-tone-warning",
-    "danger": "ads-tone-danger",
-    "info": "ads-tone-info",
-    "neutral": "ads-tone-neutral",
+    "brand": "abl-tone-brand",
+    "success": "abl-tone-success",
+    "warning": "abl-tone-warning",
+    "danger": "abl-tone-danger",
+    "info": "abl-tone-info",
+    "neutral": "abl-tone-neutral",
 }
 
 # A change below this, or on fewer visits than this, stays grey: +40% of 5
@@ -277,7 +277,7 @@ NOTABLE_POINTS = 2
 
 
 def _change_span(tone: str, title: str, text: str) -> Markup:
-    return Markup('<span class="ads-change {}" title="{}">{}</span>').format(
+    return Markup('<span class="abl-change {}" title="{}">{}</span>').format(
         TONES[tone], title, text
     )
 
@@ -332,7 +332,7 @@ def spark(values: list[float], tone: str = "info", label: str = "") -> Markup:
         if label
         else Markup(' aria-hidden="true"')
     )
-    return Markup('<span class="ads-sparkline {}"{}>{}</span>').format(
+    return Markup('<span class="abl-sparkline {}"{}>{}</span>').format(
         TONES[tone], aria, bars
     )
 
@@ -418,14 +418,14 @@ def chart(
     ghost_path = line.format(d=path(ghost), w=1.5, dash="4 4") if len(ghost) > 1 else ""
     tail_path = line.format(d=path(tail), w=2, dash="3 4") if tail else ""
     svg = Markup(
-        '<svg class="ads-full" viewBox="0 0 {w} {h}" height="{h}" width="100%" '
+        '<svg class="abl-full" viewBox="0 0 {w} {h}" height="{h}" width="100%" '
         'preserveAspectRatio="none" role="img" '
         'aria-label="{what} per {unit}, this period and the previous one">'
-        '<g class="ads-muted">{grid}{ghost}</g>'
-        '<g class="ads-toned ads-tone-info">'
+        '<g class="abl-muted">{grid}{ghost}</g>'
+        '<g class="abl-toned abl-tone-info">'
         '<path d="{area}" fill="currentColor" fill-opacity=".12"/>'
         "{solid}{tail}</g>"
-        '<g class="ads-toned ads-tone-warning">{lines}</g></svg>'
+        '<g class="abl-toned abl-tone-warning">{lines}</g></svg>'
     ).format(
         w=width,
         h=height,
@@ -449,11 +449,11 @@ def chart(
     # Outside the SVG, as the axis is: the markers keep their shape.
     markers = (
         Markup(
-            '<div class="aa-chart__marks ads-tone-warning" aria-hidden="true">{}</div>'
+            '<div class="aa-chart__marks abl-tone-warning" aria-hidden="true">{}</div>'
         ).format(
             Markup("").join(
                 Markup(
-                    '<span class="ads-tip" style="--x: {:.2f}%" data-tip="{}">▼</span>'
+                    '<span class="abl-tip" style="--x: {:.2f}%" data-tip="{}">▼</span>'
                 ).format(x * 100, text)
                 for x, text in marks
             )
@@ -464,8 +464,8 @@ def chart(
     return Markup(
         '<div class="aa-chart">{markers}<div class="aa-chart__axis" aria-hidden="true">'
         "{axis}</div>{svg}"
-        '<div class="ads-spread ads-muted aa-chart__ticks">{labels}</div></div>'
-        '<div class="ads-muted">Peak {peak} {what} {article} {unit}</div>'
+        '<div class="abl-spread abl-muted aa-chart__ticks">{labels}</div></div>'
+        '<div class="abl-muted">Peak {peak} {what} {article} {unit}</div>'
     ).format(
         markers=markers,
         axis=axis,
@@ -524,7 +524,7 @@ def _icons() -> dict[str, str]:
     return json.loads((STATIC_DIR / "icons.json").read_text())
 
 
-def icon(name: str, classes: str = "ads-icon") -> Markup:
+def icon(name: str, classes: str = "abl-icon") -> Markup:
     """Tabler's icons (MIT), the subset in `static/icons.json`."""
     attributes = Markup('class="{}" aria-hidden="true" focusable="false"').format(
         classes
@@ -630,6 +630,7 @@ GLOBALS = {
     "max_note": MAX_NOTE,
     "stylesheet": Asset("ads/ads.css"),
     "shell_script": Asset("ads/shell.js"),
+    "restore_script": Asset("ads/restore.js"),
     "num": num,
     "duration": duration,
     "change": change,

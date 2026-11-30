@@ -26,7 +26,7 @@ The process runs on [Myxo](https://myxo.lab.abilian.com), which keeps the schedu
 
 !!! warning "The client's address"
 
-    The reverse proxy must append the client's address to `X-Forwarded-For` (nginx: `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`). The app trusts only the right-most entry of that header, the one your proxy adds. With a second proxy in front, such as a CDN, the addresses it records would be the CDN's.
+    The reverse proxy must append the client's address to `X-Forwarded-For` (nginx: `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`). The app trusts only the right-most entry of that header, the one your proxy adds, and only from a private or loopback address, as your proxy's is. With a second proxy in front, such as a CDN, the addresses it records would be the CDN's.
 
 ## GeoIP databases
 

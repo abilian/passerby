@@ -2,13 +2,13 @@
 {% extends "public.html" %}
 {% block title %}{{ title }} · Abilian Analytics{% endblock %}
 {% block body %}
-<div class="ads-card"><div class="ads-card__body ads-stack">
-  <h1 class="ads-card__title">{{ title }}</h1>
+<div class="abl-card"><div class="abl-card__body abl-stack">
+  <h1 class="abl-card__title">{{ title }}</h1>
   <p>{{ message }}</p>
-  <div class="ads-cluster ads-gap-sm">
-    <a class="ads-btn ads-btn--primary" href="/dashboard/">Back to the overview</a>
-    <span class="ads-muted">Error {{ status }}</span>
+  <div class="abl-cluster abl-gap-sm">
+    <a class="abl-btn abl-btn--primary" href="/dashboard/">Back to the overview</a>
+    <span class="abl-muted">Error {{ status }}</span>
   </div>
-  {% if traceback %}<pre class="ads-log">{{ traceback }}</pre>{% endif %}
+  {% if traceback %}<pre class="abl-log">{{ traceback }}</pre>{% endif %}
 </div></div>
 {% endblock %}

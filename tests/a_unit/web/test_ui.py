@@ -54,14 +54,14 @@ def test_duration(seconds: float | None, text: str) -> None:
 
 
 def test_change_is_toned_by_good_or_bad_not_direction() -> None:
-    assert "ads-tone-success" in change(110, 100)
-    assert "ads-tone-danger" in change(110, 100, up_is_good=False)
-    assert "ads-tone-danger" in change(80, 100)
+    assert "abl-tone-success" in change(110, 100)
+    assert "abl-tone-danger" in change(110, 100, up_is_good=False)
+    assert "abl-tone-danger" in change(80, 100)
 
 
 def test_small_changes_stay_neutral() -> None:
-    assert "ads-tone-neutral" in change(103, 100)  # under 5%
-    assert "ads-tone-neutral" in change(8, 5)  # +60%, but of 5 visits
+    assert "abl-tone-neutral" in change(103, 100)  # under 5%
+    assert "abl-tone-neutral" in change(8, 5)  # +60%, but of 5 visits
 
 
 def test_change_without_a_previous_value() -> None:
@@ -76,7 +76,7 @@ def test_no_change_for_a_held_back_figure() -> None:
 
 def test_points_change() -> None:
     assert "↓ 3 pts" in points_change(61, 64, up_is_good=False)
-    assert "ads-tone-success" in points_change(61, 64, up_is_good=False)
+    assert "abl-tone-success" in points_change(61, 64, up_is_good=False)
     assert points_change(None, 64, up_is_good=False) == ""
 
 
@@ -89,7 +89,7 @@ def test_spark_scales_to_its_peak() -> None:
 
 
 def test_spark_of_nothing() -> None:
-    assert "ads-sparkline" in spark([])
+    assert "abl-sparkline" in spark([])
     assert "--v: 0.00" in spark([0, 0])
 
 
@@ -122,9 +122,9 @@ def test_flag(code: str | None, emoji: str) -> None:
 
 
 def test_icon_carries_its_classes_and_hides_from_screen_readers() -> None:
-    html = icon("filter", "ads-icon big")
+    html = icon("filter", "abl-icon big")
     assert html.startswith("<svg")
-    assert 'class="ads-icon big" aria-hidden="true"' in html
+    assert 'class="abl-icon big" aria-hidden="true"' in html
 
 
 def test_when_is_local_and_drops_this_year() -> None:

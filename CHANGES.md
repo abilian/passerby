@@ -3,6 +3,29 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+**Upgrading**: `alembic upgrade head` lets two projects each have a site of the same hostname; Hop3 runs it on release. Going back to 0.8.1 fails while a hostname has sites in two projects. Three things may stop working. A site watched on an address of the server's network fails the checks, and shows as down. A webhook on such an address fails; the project's settings say why. An app run by uvicorn alone, without the background jobs, no longer deletes expired data: `layout.toml` runs both.
+
+### Fixed
+
+- **A hostname moved to another project** took the site along, and the first project's visits then broke the overview and the bell. Each project now has a site for the hostname; the first keeps the history.
+- **A hostname pattern can't overlap another organization's**: the most specific pattern takes the hits, so a project could claim a subdomain of another organization's site and receive the visits.
+- **Importing a dump again** deleted that tool's history in all organizations. It now deletes it in the projects the dump fills. A Matomo dump the importer can't read, or an Umami event without a session, now stops the import instead of importing nothing.
+- **Alerts and email reports went out again at each run** when one of them failed, since the failure undid the record of those already sent. A project name with a line break was such a failure.
+- **On PostgreSQL, hits failed for a while each day**: the first hit of the day ran the purge, and those arriving meanwhile waited on it. The purge is now a daily background job. A visitor's hits are also recorded one after the other, so two at once don't make two visits.
+- **A heartbeat from a tab hidden for long** started a new visit, with no page viewed. The tracker marks its heartbeats: the app drops a late one.
+- **The webhooks, the site checks and the certificate reads** request public addresses only, as the favicon fetcher did: no loopback, private network or cloud metadata service. A watched address that the checks couldn't read stopped all the checks.
+- **A site no longer watched while it was down** stayed down on the bell for good. A certificate's warning no longer vanishes, then comes back as a new alert, when a check fails to read the certificate.
+- **Consent-exempt projects** showed counts of fewer than 10 visits that the report holds back: a filtered table's total, a page's flow, a site's visits on the overview, and who is online.
+- **Rate limits could be dodged** by a client reaching the app without a proxy, by sending its own `X-Forwarded-For`. The app now reads that header from private and loopback addresses only. Invitations are limited per account.
+- **Shortening a project's retention** deletes the older visits at the next purge, as deleting the project would: owners alone can now do it. Editors can still keep visits longer.
+- **A page prefix** in a filter, a goal or a funnel now matches case on SQLite too, as on PostgreSQL.
+- **An IPv6 referrer** lost all but the first group of the address.
+- **A site that doesn't answer**, or is too slow, no longer loses the project's icon.
+- **Figures just under a million** read 1.0M: 999,600 used to read 1000k.
+- **The command line**: `user create` checks the email before asking for a password; `token issue` refuses less than a day; an unknown email points to `user list`.
+
 ## [0.8.1] - 2026-11-26
 
 ### Added

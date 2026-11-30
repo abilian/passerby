@@ -14,7 +14,7 @@
 {% endblock %}
 {% block icon %}<link rel="icon" href="/favicon.png" type="image/png">{% endblock %}
 {% block brand_href %}/dashboard/{% endblock %}
-{% block brand_mark %}<span class="ads-brand__mark"><img src="{{ static }}/abilian-mark.png" alt=""></span>{% endblock %}
+{% block brand_mark %}<span class="abl-brand__mark"><img src="{{ static }}/abilian-mark.png" alt=""></span>{% endblock %}
 {% block brand_name %}<span class="aa-brandname">Abilian Analytics</span>{% endblock %}
 
 {% block nav %}{{ ads_nav.menu(sidebar.nav(path), sidebar.current(path, request.query_params.get("label", ""))) }}
@@ -22,17 +22,17 @@
     sidebar, so that a folded one stays open while the panel is in use. -#}
 {% set more = sidebar.more %}
 {% if more %}
-<div id="{{ sidebar.more_panel }}" class="ads-popover__panel aa-more" popover aria-label="More projects" data-aa-more>
-  <input class="ads-input" type="search" placeholder="Filter" aria-label="Filter the projects" data-aa-filter>
+<div id="{{ sidebar.more_panel }}" class="abl-popover__panel aa-more" popover aria-label="More projects" data-aa-more>
+  <input class="abl-input" type="search" placeholder="Filter" aria-label="Filter the projects" data-aa-filter>
   <ul class="aa-more__list">
     {% for entry in more %}
-    <li><a class="ads-menu__item" href="{{ entry.href }}">
-      {%- if entry.image %}<span class="ads-nav__icon"><img src="{{ entry.image }}" alt=""></span>
-      {%- else %}<span class="ads-nav__icon ads-nav__initial" aria-hidden="true">{{ entry.label[:1] }}</span>{% endif %}
+    <li><a class="abl-menu__item" href="{{ entry.href }}">
+      {%- if entry.image %}<span class="abl-nav__icon"><img src="{{ entry.image }}" alt=""></span>
+      {%- else %}<span class="abl-nav__icon abl-nav__initial" aria-hidden="true">{{ entry.label[:1] }}</span>{% endif %}
       <span>{{ entry.label }}</span></a></li>
     {% endfor %}
   </ul>
-  <p class="ads-muted aa-more__none" hidden data-aa-filter-none>No project matches.</p>
+  <p class="abl-muted aa-more__none" hidden data-aa-filter-none>No project matches.</p>
 </div>
 {% endif %}
 {% endblock %}
@@ -40,30 +40,30 @@
 {% block topbar_start %}
 {#- A quick finder (app.js): the projects and the menu's pages that match, as one types.
     Without the script, or on Enter with nothing chosen, the search page. -#}
-<form class="ads-input-icon" method="get" action="/projects/search/" role="search" data-aa-finder>
-  <span class="ads-input-icon__addon">{{ icon("search") }}</span>
-  <input class="ads-input" type="search" name="q" value="{{ q if q is defined }}" placeholder="Search   /" aria-label="Search projects and sites" autocomplete="off" data-aa-search>
-  <ul class="ads-menu aa-finder__list" id="finder" role="listbox" aria-label="Found" hidden></ul>
+<form class="abl-input-icon" method="get" action="/projects/search/" role="search" data-aa-finder>
+  <span class="abl-input-icon__addon">{{ icon("search") }}</span>
+  <input class="abl-input" type="search" name="q" value="{{ q if q is defined }}" placeholder="Search   /" aria-label="Search projects and sites" autocomplete="off" data-aa-search>
+  <ul class="abl-menu aa-finder__list" id="finder" role="listbox" aria-label="Found" hidden></ul>
 </form>
 {% endblock %}
 
 {# DB-IP's licence (CC BY 4.0) asks for this wherever its data shows. #}
 {% block page_foot %}
-<footer class="ads-container aa-foot ads-muted"><a href="https://db-ip.com">IP Geolocation by DB-IP</a></footer>
+<footer class="abl-container aa-foot abl-muted"><a href="https://db-ip.com">IP Geolocation by DB-IP</a></footer>
 {% endblock %}
 
 {% block topbar_end %}
 {% set needs = sidebar.attention %}
-<a class="ads-btn ads-btn--ghost ads-tip aa-bell" href="/attention/" data-tip="Needs attention" aria-label="Needs attention{{ (': ' ~ needs) if needs }}"{{ ' aria-current="page"' | safe if path == "/attention/" }}>{{ icon("bell") }}{% if needs %}<span class="ads-badge ads-tone-danger aa-bell__count">{{ needs }}</span>{% endif %}</a>
-<button class="ads-btn ads-btn--ghost ads-tip" data-tip="Toggle theme" data-ads-theme aria-label="Toggle theme">{{ icon("moon", "ads-icon aa-for-light") }}{{ icon("sun", "ads-icon aa-for-dark") }}</button>
-<details class="ads-dropdown">
-  <summary class="ads-cluster ads-gap-sm" aria-label="Account"><span class="ads-avatar ads-avatar--sm">{{ user.username[:2] | upper }}</span></summary>
-  <div class="ads-menu">
-    <div class="ads-menu__item ads-muted">{{ user.email }}</div>
-    <a class="ads-menu__item" href="/account/">{{ icon("user") }}Password and API token</a>
-    <div class="ads-menu__sep"></div>
+<a class="abl-btn abl-btn--ghost abl-tip aa-bell" href="/attention/" data-tip="Needs attention" aria-label="Needs attention{{ (': ' ~ needs) if needs }}"{{ ' aria-current="page"' | safe if path == "/attention/" }}>{{ icon("bell") }}{% if needs %}<span class="abl-badge abl-tone-danger aa-bell__count">{{ needs }}</span>{% endif %}</a>
+<button class="abl-btn abl-btn--ghost abl-tip" data-tip="Toggle theme" data-abl-theme aria-label="Toggle theme">{{ icon("moon", "abl-icon aa-for-light") }}{{ icon("sun", "abl-icon aa-for-dark") }}</button>
+<details class="abl-dropdown">
+  <summary class="abl-cluster abl-gap-sm" aria-label="Account"><span class="abl-avatar abl-avatar--sm">{{ user.username[:2] | upper }}</span></summary>
+  <div class="abl-menu">
+    <div class="abl-menu__item abl-muted">{{ user.email }}</div>
+    <a class="abl-menu__item" href="/account/">{{ icon("user") }}Password and API token</a>
+    <div class="abl-menu__sep"></div>
     <form method="post" action="/auth/logout">
-      <button class="ads-menu__item">{{ icon("logout") }}Sign out</button>
+      <button class="abl-menu__item">{{ icon("logout") }}Sign out</button>
     </form>
   </div>
 </details>

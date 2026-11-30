@@ -9,50 +9,50 @@
 {% set url = "/members/" ~ organization.id ~ "/" %}
 
 {% block body %}
-{% if error %}<div class="ads-alert ads-tone-danger" role="alert"><div class="ads-alert__desc">{{ error }}</div></div>{% endif %}
+{% if error %}<div class="abl-alert abl-tone-danger" role="alert"><div class="abl-alert__desc">{{ error }}</div></div>{% endif %}
 {% if link %}
-<div class="ads-alert ads-tone-success" role="status">
-  <div class="ads-stack ads-gap-sm">
-    <div class="ads-alert__desc">{{ "The invitation is sent to" if mailed else "Pass this link on to" }} <strong>{{ link_for }}</strong>{{ ". The link is shown once" if mailed else ": it is shown once" }}, and lets in nobody but the account of that address, within a week.</div>
+<div class="abl-alert abl-tone-success" role="status">
+  <div class="abl-stack abl-gap-sm">
+    <div class="abl-alert__desc">{{ "The invitation is sent to" if mailed else "Pass this link on to" }} <strong>{{ link_for }}</strong>{{ ". The link is shown once" if mailed else ": it is shown once" }}, and lets in nobody but the account of that address, within a week.</div>
     {{ m.copyable(link, "Invitation of " ~ link_for) }}
   </div>
 </div>
 {% endif %}
 
-<div class="ads-with-aside">
-  <div class="ads-stack">
-    <div class="ads-card">
-      <div class="ads-card__head"><h2 class="ads-card__title">Members</h2></div>
-      <div class="ads-table-scroll">
-        <table class="ads-table ads-table--nowrap ads-table--vcenter">
+<div class="abl-with-aside">
+  <div class="abl-stack">
+    <div class="abl-card">
+      <div class="abl-card__head"><h2 class="abl-card__title">Members</h2></div>
+      <div class="abl-table-scroll">
+        <table class="abl-table abl-table--nowrap abl-table--vcenter">
           <thead><tr><th>Person</th><th>Role</th><th></th></tr></thead>
           <tbody>
             {% for member in members %}
             {% set person, me = member.user, member.user.id == user.id %}
             <tr>
               <td>
-                <strong>{{ person.email }}</strong>{% if me %} <span class="ads-badge ads-tone-info">you</span>{% endif %}
-                {% if not person.is_active %} <span class="ads-badge ads-tone-neutral">deactivated</span>{% endif %}
+                <strong>{{ person.email }}</strong>{% if me %} <span class="abl-badge abl-tone-info">you</span>{% endif %}
+                {% if not person.is_active %} <span class="abl-badge abl-tone-neutral">deactivated</span>{% endif %}
               </td>
               <td>{{ roles[member.role][0] if member.role else "None" }}</td>
-              <td class="ads-end">
+              <td class="abl-end">
                 {% if manages %}
-                <details class="ads-dropdown">
-                  <summary class="ads-btn ads-btn--ghost ads-btn--sm" aria-label="Actions for {{ person.email }}">{{ icon("dots") }}</summary>
-                  <div class="ads-menu">
+                <details class="abl-dropdown">
+                  <summary class="abl-btn abl-btn--ghost abl-btn--sm" aria-label="Actions for {{ person.email }}">{{ icon("dots") }}</summary>
+                  <div class="abl-menu">
                     {% for role, (title, _) in roles.items() if role != member.role %}
-                    <form method="post" action="{{ url }}{{ person.id }}/role"><input type="hidden" name="role" value="{{ role }}"><button class="ads-menu__item">Make {{ "an" if title[0] in "EO" else "a" }} {{ title | lower }}</button></form>
+                    <form method="post" action="{{ url }}{{ person.id }}/role"><input type="hidden" name="role" value="{{ role }}"><button class="abl-menu__item">Make {{ "an" if title[0] in "EO" else "a" }} {{ title | lower }}</button></form>
                     {% endfor %}
-                    <div class="ads-menu__sep"></div>
+                    <div class="abl-menu__sep"></div>
                     <form method="post" action="{{ url }}{{ person.id }}/delete"
                           onsubmit="return confirm('{{ 'Leave' if me else 'Remove this person' }}? Every project here closes to {{ 'you' if me else 'them' }}.')">
-                      <button class="ads-menu__item ads-menu__item--danger">{{ "Leave" if me else "Remove" }}</button>
+                      <button class="abl-menu__item abl-menu__item--danger">{{ "Leave" if me else "Remove" }}</button>
                     </form>
                   </div>
                 </details>
                 {% elif me %}
                 <form method="post" action="{{ url }}{{ person.id }}/delete" onsubmit="return confirm('Leave? Every project here closes to you.')">
-                  <button class="ads-btn ads-btn--ghost ads-btn--sm">Leave</button>
+                  <button class="abl-btn abl-btn--ghost abl-btn--sm">Leave</button>
                 </form>
                 {% endif %}
               </td>
@@ -61,22 +61,22 @@
           </tbody>
         </table>
       </div>
-      <div class="ads-card__foot ads-muted">
+      <div class="abl-card__foot abl-muted">
         {% for title, does in roles.values() %}{{ "An" if title[0] in "EO" else "A" }} {{ title | lower }} {{ does }}.{{ " " if not loop.last }}{% endfor %}
       </div>
     </div>
     {% if invitations %}
-    <div class="ads-card">
-      <div class="ads-card__head"><h2 class="ads-card__title">Invited</h2></div>
-      <div class="ads-card__body ads-stack ads-gap-sm">
+    <div class="abl-card">
+      <div class="abl-card__head"><h2 class="abl-card__title">Invited</h2></div>
+      <div class="abl-card__body abl-stack abl-gap-sm">
         {% for invited in invitations %}
-        <div class="ads-spread">
+        <div class="abl-spread">
           <div>
             <div>{{ invited.email }}</div>
-            <div class="ads-muted">{{ roles[invited.role][0] }}, until {{ when(invited.expires_at, user.timezone) }}</div>
+            <div class="abl-muted">{{ roles[invited.role][0] }}, until {{ when(invited.expires_at, user.timezone) }}</div>
           </div>
           <form method="post" action="{{ url }}invitations/{{ invited.id }}/delete">
-            <button class="ads-btn ads-btn--ghost ads-btn--sm" aria-label="Withdraw the invitation of {{ invited.email }}">Withdraw</button>
+            <button class="abl-btn abl-btn--ghost abl-btn--sm" aria-label="Withdraw the invitation of {{ invited.email }}">Withdraw</button>
           </form>
         </div>
         {% endfor %}
@@ -86,32 +86,32 @@
   </div>
 
   {% if manages %}
-  <aside class="ads-stack">
-    <form class="ads-card" method="post" action="{{ url }}invitations/">
-      <div class="ads-card__head"><h2 class="ads-card__title">Invite someone</h2></div>
-      <div class="ads-card__body ads-stack">
-        <div class="ads-field">
-          <label class="ads-label ads-label--required" for="email">Email</label>
-          <input class="ads-input" id="email" name="email" type="email" value="{{ form.email if form }}" required>
+  <aside class="abl-stack">
+    <form class="abl-card" method="post" action="{{ url }}invitations/">
+      <div class="abl-card__head"><h2 class="abl-card__title">Invite someone</h2></div>
+      <div class="abl-card__body abl-stack">
+        <div class="abl-field">
+          <label class="abl-label abl-label--required" for="email">Email</label>
+          <input class="abl-input" id="email" name="email" type="email" value="{{ form.email if form }}" required>
         </div>
-        <div class="ads-field">
-          <label class="ads-label" for="role">Role</label>
-          <select class="ads-select" id="role" name="role">
+        <div class="abl-field">
+          <label class="abl-label" for="role">Role</label>
+          <select class="abl-select" id="role" name="role">
             {% for role in invited_roles %}
             <option value="{{ role }}"{{ " selected" if form and form.role == role }}>{{ roles[role][0] }}: {{ roles[role][1] }}</option>
             {% endfor %}
           </select>
         </div>
-        <p class="ads-help">For every project here. They accept with the account of this address, which an administrator creates if they have none. To show someone one project alone, see its <strong>Sharing</strong> settings.</p>
-        <div><button class="ads-btn ads-btn--primary">{{ icon("send") }} Invite</button></div>
+        <p class="abl-help">For every project here. They accept with the account of this address, which an administrator creates if they have none. To show someone one project alone, see its <strong>Sharing</strong> settings.</p>
+        <div><button class="abl-btn abl-btn--primary">{{ icon("send") }} Invite</button></div>
       </div>
     </form>
-    <form class="ads-card" method="post" action="{{ url }}name">
-      <div class="ads-card__head"><h2 class="ads-card__title">Name</h2></div>
-      <div class="ads-card__body ads-stack">
-        <input class="ads-input" name="name" value="{{ organization.name }}" maxlength="128" required aria-label="Name">
-        <p class="ads-help">What the people you invite read.</p>
-        <div><button class="ads-btn">{{ icon("device-floppy") }} Save</button></div>
+    <form class="abl-card" method="post" action="{{ url }}name">
+      <div class="abl-card__head"><h2 class="abl-card__title">Name</h2></div>
+      <div class="abl-card__body abl-stack">
+        <input class="abl-input" name="name" value="{{ organization.name }}" maxlength="128" required aria-label="Name">
+        <p class="abl-help">What the people you invite read.</p>
+        <div><button class="abl-btn">{{ icon("device-floppy") }} Save</button></div>
       </div>
     </form>
   </aside>

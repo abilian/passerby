@@ -5,10 +5,10 @@
 {% block heading %}{{ project.name }}{% endblock %}
 {% block actions %}
 {#- Those who set the project up reach its other pages from the menu; a viewer, the live page from here. -#}
-{% if read_only %}<a class="ads-btn ads-btn--ghost" href="/projects/{{ project.id }}/live/">{{ icon("heartbeat") }} Live</a>{% endif %}
+{% if read_only %}<a class="abl-btn abl-btn--ghost" href="/projects/{{ project.id }}/live/">{{ icon("heartbeat") }} Live</a>{% endif %}
 <form method="post" action="/projects/{{ project.id }}/star">
   <input type="hidden" name="next" value="/projects/{{ project.id }}/{{ url_with() }}">
-  <button class="ads-btn ads-btn--ghost aa-star" aria-pressed="{{ 'true' if starred else 'false' }}">{{ icon("star") }} {{ "Starred" if starred else "Star" }}</button>
+  <button class="abl-btn abl-btn--ghost aa-star" aria-pressed="{{ 'true' if starred else 'false' }}">{{ icon("star") }} {{ "Starred" if starred else "Star" }}</button>
 </form>
 {% endblock %}
 
@@ -16,7 +16,7 @@
 {{ m.period_bar() }}
 {# What needs a look, over the last 7 days (reporting.attention), whatever the range. #}
 {% for problem in alerts %}
-<div class="ads-alert {{ tones[problem.tone] }}" role="status"><div class="ads-alert__desc">
+<div class="abl-alert {{ tones[problem.tone] }}" role="status"><div class="abl-alert__desc">
   <strong>{{ problem.title }}</strong> {{ problem.detail }}.
   {% if problem.kind == "surge" %}<a href="/projects/{{ project.id }}/filtering/">See the excluded traffic</a>.{% endif %}
   {% if problem.kind == "not-found" %}<a href="#not-found">See the addresses not found</a>.{% endif %}

@@ -55,7 +55,7 @@ async def test_save_apply_and_remove_a_segment(
     assert unfiltered.status_code == 400
     # Chosen, it replaces the filters in place.
     assert apply in owners.text
-    assert 'French visitors</strong> <span class="ads-muted">country</span>' in (
+    assert 'French visitors</strong> <span class="abl-muted">country</span>' in (
         settings.text
     )
     assert 'aria-current="true">French visitors</a>' in viewers.text

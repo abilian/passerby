@@ -22,95 +22,95 @@
 /* --- 1. Knobs ---------------------------------------------------------------------- */
 
 :root {
-  --ads-brand: #0f3269;          /* the wordmark's navy */
-  --ads-info: #2986ff;           /* the logo's blue: data */
-  --ads-success: #00a3ad;        /* the logo's cyan, deepened to read as text */
-  --ads-danger: #e8305f;         /* the logo's pink (#ff4a77), deepened to carry white text */
-  --ads-warning: #ec8a00;
-  --ads-neutral-hue: 222;        /* greys leaning towards the navy */
-  --ads-neutral-chroma: .9;
-  --ads-radius-scale: 1.33;      /* 8px cards: softer than Tabler, not bubbly */
-  --ads-shadow-strength: .35;    /* borders carry the structure, not shadows */
+  --abl-brand: #0f3269;          /* the wordmark's navy */
+  --abl-info: #2986ff;           /* the logo's blue: data */
+  --abl-success: #00a3ad;        /* the logo's cyan, deepened to read as text */
+  --abl-danger: #e8305f;         /* the logo's pink (#ff4a77), deepened to carry white text */
+  --abl-warning: #ec8a00;
+  --abl-neutral-hue: 222;        /* greys leaning towards the navy */
+  --abl-neutral-chroma: .9;
+  --abl-radius-scale: 1.33;      /* 8px cards: softer than Tabler, not bubbly */
+  --abl-shadow-strength: .35;    /* borders carry the structure, not shadows */
   /* Figtree (variable) for text: weights between the usual steps, which Barlow's
      fixed weights couldn't give (400 too thin, 700 too bold). Barlow Condensed, the
      typeface of abilian.com's headings, stays for figures. */
-  --ads-font: "Figtree", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --ads-text-base: .9375rem;
-  --ads-weight-normal: 450;
-  --ads-weight-medium: 550;
-  --ads-weight-bold: 650;
+  --abl-font: "Figtree", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --abl-text-base: .9375rem;
+  --abl-weight-normal: 450;
+  --abl-weight-medium: 550;
+  --abl-weight-bold: 650;
   /* Darkens inks in light mode (an intent's colour as text by 25% per step, muted text by
      12%). At 0, ADS's default, coloured and muted text fail WCAG AA; at 1 they pass
      narrowly; 1.5 puts muted text at AAA (7:1), which is what reads as crisp. */
-  --ads-contrast: 1.5;
+  --abl-contrast: 1.5;
   /* Sentence case for small labels: Abilian's voice. */
-  --ads-label-case: none;
-  --ads-label-tracking: normal;
+  --abl-label-case: none;
+  --abl-label-tracking: normal;
   /* A flat page: surfaces on white rather than cards on grey. */
-  --ads-page-contrast: 0;
-  --ads-font-figures: "Barlow Condensed", var(--ads-font);
+  --abl-page-contrast: 0;
+  --abl-font-figures: "Barlow Condensed", var(--abl-font);
 }
 
 /* --- 2. App layer -------------------------------------------------------------------- */
 
 /* Without capitals, the sidebar's section labels need size and weight to hold their place
    as headings: the text size, bold, in the strong ink. A local choice (ADS request 1). */
-.ads-nav__section {
-  font-size: var(--ads-text);
-  font-weight: var(--ads-weight-bold);
-  color: var(--ads-ink-strong);
+.abl-nav__section {
+  font-size: var(--abl-text);
+  font-weight: var(--abl-weight-bold);
+  color: var(--abl-ink-strong);
 }
 
 /* The flat page puts ADS's page colour on the surface: the sidebar keeps a grey of its own.
    A local choice (ADS request 31). */
-.ads-sidebar { background: var(--ads-sunken); }
+.abl-sidebar { background: var(--abl-sunken); }
 
 /* A figure: the one typographic flourish of the app. */
 .aa-figure {
-  font-family: var(--ads-font-figures);
+  font-family: var(--abl-font-figures);
   font-weight: 600;
   font-size: 2.25rem;
   line-height: 1;
   font-variant-numeric: tabular-nums;
   letter-spacing: -.01em;
-  color: var(--ads-ink-strong);
+  color: var(--abl-ink-strong);
 }
 .aa-figure--sm { font-size: 1.5rem; }
 
-/* The figure band is ADS's (`ads-band`); in the report its items are links that pick
+/* The figure band is ADS's (`abl-band`); in the report its items are links that pick
    what the chart draws, marked like ADS's pressed buttons. */
-.ads-band > a { text-decoration: none; }
-.ads-band > a:hover { background: var(--ads-sunken); }
-.ads-band > [aria-current="true"] { box-shadow: inset 0 -2px 0 0 var(--ads-brand); }
+.abl-band > a { text-decoration: none; }
+.abl-band > a:hover { background: var(--abl-sunken); }
+.abl-band > [aria-current="true"] { box-shadow: inset 0 -2px 0 0 var(--abl-brand); }
 
 /* Halves: two panels of one card (two short tables), side by side when there is room,
    divided by hairlines: the card's line showing through a 1px gap, as in ADS's band. */
 .aa-halves {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--ads-border-width);
-  background: var(--ads-line-soft);
-  border-block-start: var(--ads-border-width) solid var(--ads-line-soft);
+  gap: var(--abl-border-width);
+  background: var(--abl-line-soft);
+  border-block-start: var(--abl-border-width) solid var(--abl-line-soft);
 }
-.aa-halves > * { flex: 1 1 22rem; background: var(--ads-surface); }
+.aa-halves > * { flex: 1 1 22rem; background: var(--abl-surface); }
 
 /* A band or halves at the top or bottom of a card would paint square corners over the
    card's rounded ones (ADS rounds a table's wrapper there, not these): they clip, to the
    card's inner radius. An open menu in the halves must not be clipped. */
-.ads-card > :is(.ads-band, .aa-halves) { overflow: hidden; }
+.abl-card > :is(.abl-band, .aa-halves) { overflow: hidden; }
 .aa-halves:has(details[open]) { overflow: visible; }
 /* ADS lines a table's outer columns up with the card's title, and drops its bottom margin,
    when its wrapper is the card's child; here the wrapper is a half's. */
-.aa-halves > .ads-table-scroll > .ads-table { margin-bottom: 0; }
-.aa-halves > .ads-table-scroll > .ads-table :is(th, td):first-child { padding-inline-start: var(--ads-space-5); }
-.aa-halves > .ads-table-scroll > .ads-table :is(th, td):last-child { padding-inline-end: var(--ads-space-5); }
-.ads-card > :is(.ads-band, .aa-halves):first-child {
-  border-start-start-radius: calc(var(--ads-radius-lg) - var(--ads-border-width));
-  border-start-end-radius: calc(var(--ads-radius-lg) - var(--ads-border-width));
+.aa-halves > .abl-table-scroll > .abl-table { margin-bottom: 0; }
+.aa-halves > .abl-table-scroll > .abl-table :is(th, td):first-child { padding-inline-start: var(--abl-space-5); }
+.aa-halves > .abl-table-scroll > .abl-table :is(th, td):last-child { padding-inline-end: var(--abl-space-5); }
+.abl-card > :is(.abl-band, .aa-halves):first-child {
+  border-start-start-radius: calc(var(--abl-radius-lg) - var(--abl-border-width));
+  border-start-end-radius: calc(var(--abl-radius-lg) - var(--abl-border-width));
 }
-.ads-card > :is(.ads-band, .aa-halves):last-child {
-  border-end-start-radius: calc(var(--ads-radius-lg) - var(--ads-border-width));
-  border-end-end-radius: calc(var(--ads-radius-lg) - var(--ads-border-width));
+.abl-card > :is(.abl-band, .aa-halves):last-child {
+  border-end-start-radius: calc(var(--abl-radius-lg) - var(--abl-border-width));
+  border-end-end-radius: calc(var(--abl-radius-lg) - var(--abl-border-width));
 }
 
 /* The main chart: its scale in a gutter on the left (labels placed by `--at`, from the
@@ -118,14 +118,14 @@
 .aa-chart {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
-  column-gap: var(--ads-space-2);
+  column-gap: var(--abl-space-2);
 }
 .aa-chart__axis {
   position: relative;
   min-width: 4ch;
-  font-size: var(--ads-text-xs);
+  font-size: var(--abl-text-xs);
   font-variant-numeric: tabular-nums;
-  color: var(--ads-ink-muted);
+  color: var(--abl-ink-muted);
 }
 .aa-chart__axis > span { position: absolute; inset-inline-end: 0; top: var(--at); translate: 0 -50%; }
 .aa-chart__ticks { grid-column: 2; }
@@ -137,59 +137,59 @@
   translate: -50% 0;
   font-size: .7rem;
   line-height: 1rem;
-  color: var(--ads-tone-solid);
+  color: var(--abl-tone-solid);
 }
 
-/* Breakdowns: each row's share as a pale fill behind its label (ADS's `ads-share`). */
+/* Breakdowns: each row's share as a pale fill behind its label (ADS's `abl-share`). */
 /* The fill needs room around the label, but the label lines up with the card's title:
    the list gives that room back into the card's padding. */
-.aa-bars { margin: 0 calc(-1 * var(--ads-space-2)); padding: 0; list-style: none; }
+.aa-bars { margin: 0 calc(-1 * var(--abl-space-2)); padding: 0; list-style: none; }
 .aa-bars > li {
   display: flex;
   justify-content: space-between;
-  gap: var(--ads-space-3);
+  gap: var(--abl-space-3);
   margin-block: 2px;
-  padding: var(--ads-space-1) var(--ads-space-2);
-  border-radius: var(--ads-radius-sm);
+  padding: var(--abl-space-1) var(--abl-space-2);
+  border-radius: var(--abl-radius-sm);
 }
-.aa-bars a { color: var(--ads-ink); text-decoration: none; }
+.aa-bars a { color: var(--abl-ink); text-decoration: none; }
 .aa-bars a:hover { text-decoration: underline; }
-.aa-bars__value { font-variant-numeric: tabular-nums; color: var(--ads-ink-muted); }
+.aa-bars__value { font-variant-numeric: tabular-nums; color: var(--abl-ink-muted); }
 
 /* The product name, set like Abilian's headings. */
 .aa-brandname {
-  font-family: var(--ads-font-figures);
+  font-family: var(--abl-font-figures);
   font-weight: 600;
   font-size: 1.375rem;
-  color: var(--ads-brand-ink);
+  color: var(--abl-brand-ink);
 }
 
 /* A project's icon: its site's favicon, fetched once by the server and served from here
    (never loaded by the browser from the site), and replaceable in the project's settings. */
 /* At 80% of the icon box: a favicon fills its square edge to edge, where an icon of the
    set keeps a margin inside its own. Same for the initial below. */
-.aa-favicon { display: block; width: 80%; height: 80%; margin: auto; object-fit: contain; border-radius: var(--ads-radius-sm); }
+.aa-favicon { display: block; width: 80%; height: 80%; margin: auto; object-fit: contain; border-radius: var(--abl-radius-sm); }
 .aa-project-icon { display: inline-flex; flex: none; width: 1rem; height: 1rem; }
 .aa-project-icon--lg { width: 2rem; height: 2rem; }
 /* An icon beside a name and the line under it: both lines start after the icon. */
-.aa-with-icon { display: flex; align-items: flex-start; gap: var(--ads-space-2); }
+.aa-with-icon { display: flex; align-items: flex-start; gap: var(--abl-space-2); }
 .aa-with-icon > .aa-project-icon { margin-block-start: .2em; }
 .aa-with-icon--center { align-items: center; }
 .aa-with-icon--center > .aa-project-icon { margin-block-start: 0; }
-.aa-with-icon > .ads-input { flex: 1; min-width: 0; }
+.aa-with-icon > .abl-input { flex: 1; min-width: 0; }
 
 /* In the menu, ADS shows an entry's initial only in the folded rail; among projects with
    favicons, a project without one then has its name out of line with the others. It
    shows open too, drawn as ADS draws it folded (ADS request 27). */
-.ads-nav__initial {
+.abl-nav__initial {
   display: grid;
   place-items: center;
-  font-size: var(--ads-text-xs);
-  font-weight: var(--ads-weight-bold);
-  color: var(--ads-ink-muted);
+  font-size: var(--abl-text-xs);
+  font-weight: var(--abl-weight-bold);
+  color: var(--abl-ink-muted);
   text-transform: uppercase;
-  background: var(--ads-sunken-strong);
-  border-radius: var(--ads-radius-xs);
+  background: var(--abl-sunken-strong);
+  border-radius: var(--abl-radius-xs);
 }
 
 /* Folded, ADS draws a section's heading as a 1px line and takes the labels out of
@@ -198,13 +198,13 @@
    spilling past its edge. Here nothing moves: the heading keeps its height, its text
    hidden and a line across it; the labels stay in place, unwrapped, clipped by the
    menu's edge and faded out, and fade in as it widens (ADS request 33). */
-.ads-app--folded .ads-sidebar { overflow-x: hidden; }
-.ads-app--folded .ads-sidebar :is(.ads-nav__link, .ads-nav__section, .ads-brand a) { white-space: nowrap; }
-.ads-app--folded .ads-sidebar :is(.ads-nav__link, .ads-brand a) > :not(.ads-nav__icon):not(.ads-brand__mark),
-.ads-app--folded .ads-sidebar .ads-nav__section { transition: opacity .15s ease-out, color .15s ease-out; }
-.ads-app--folded .ads-sidebar:not(:hover):not(:focus-within) :is(.ads-nav__link, .ads-brand a) { justify-content: flex-start; }
-.ads-app--folded .ads-sidebar:not(:hover):not(:focus-within) .ads-nav__list .ads-nav__link { padding-inline: var(--ads-space-3); }
-.ads-app--folded .ads-sidebar:not(:hover):not(:focus-within) :is(.ads-nav__link, .ads-brand a) > :not(.ads-nav__icon):not(.ads-brand__mark) {
+.abl-app--folded .abl-sidebar { overflow-x: hidden; }
+.abl-app--folded .abl-sidebar :is(.abl-nav__link, .abl-nav__section, .abl-brand a) { white-space: nowrap; }
+.abl-app--folded .abl-sidebar :is(.abl-nav__link, .abl-brand a) > :not(.abl-nav__icon):not(.abl-brand__mark),
+.abl-app--folded .abl-sidebar .abl-nav__section { transition: opacity .15s ease-out, color .15s ease-out; }
+.abl-app--folded .abl-sidebar:not(:hover):not(:focus-within) :is(.abl-nav__link, .abl-brand a) { justify-content: flex-start; }
+.abl-app--folded .abl-sidebar:not(:hover):not(:focus-within) .abl-nav__list .abl-nav__link { padding-inline: var(--abl-space-3); }
+.abl-app--folded .abl-sidebar:not(:hover):not(:focus-within) :is(.abl-nav__link, .abl-brand a) > :not(.abl-nav__icon):not(.abl-brand__mark) {
   position: static;
   width: auto;
   height: auto;
@@ -212,19 +212,19 @@
   clip-path: none;
   opacity: 0;
 }
-.ads-app--folded .ads-sidebar:not(:hover):not(:focus-within) .ads-nav__section {
+.abl-app--folded .abl-sidebar:not(:hover):not(:focus-within) .abl-nav__section {
   height: auto;
-  min-height: var(--ads-tap);
+  min-height: var(--abl-tap);
   margin: 0;
-  padding: var(--ads-space-4) var(--ads-space-3) var(--ads-space-1);
+  padding: var(--abl-space-4) var(--abl-space-3) var(--abl-space-1);
   text-indent: 0;
   color: transparent;
-  background: linear-gradient(var(--ads-line-soft), var(--ads-line-soft)) center / calc(100% - 2 * var(--ads-space-3)) var(--ads-border-width) no-repeat;
+  background: linear-gradient(var(--abl-line-soft), var(--abl-line-soft)) center / calc(100% - 2 * var(--abl-space-3)) var(--abl-border-width) no-repeat;
 }
-.ads-app--folded .ads-sidebar:not(:hover):not(:focus-within) .ads-nav__group:first-child .ads-nav__section { padding-top: 0; }
+.abl-app--folded .abl-sidebar:not(:hover):not(:focus-within) .abl-nav__group:first-child .abl-nav__section { padding-top: 0; }
 @media (prefers-reduced-motion: reduce) {
-  .ads-app--folded .ads-sidebar :is(.ads-nav__link, .ads-brand a) > *,
-  .ads-app--folded .ads-sidebar .ads-nav__section { transition: none; }
+  .abl-app--folded .abl-sidebar :is(.abl-nav__link, .abl-brand a) > *,
+  .abl-app--folded .abl-sidebar .abl-nav__section { transition: none; }
 }
 
 /* "More projects": the projects the menu leaves out, in a panel beside the menu, where
@@ -235,18 +235,18 @@
   margin: 0;
   border: 0;
   width: 18rem;
-  max-height: min(28rem, calc(100vh - 2 * var(--ads-space-4)));
-  padding: var(--ads-space-2);
+  max-height: min(28rem, calc(100vh - 2 * var(--abl-space-4)));
+  padding: var(--abl-space-2);
 }
-.aa-more:popover-open { display: flex; flex-direction: column; gap: var(--ads-space-2); }
+.aa-more:popover-open { display: flex; flex-direction: column; gap: var(--abl-space-2); }
 .aa-more__list { list-style: none; margin: 0; padding: 0; overflow-y: auto; }
-.aa-more__none { margin: 0; padding: var(--ads-space-2) var(--ads-space-3); }
+.aa-more__none { margin: 0; padding: var(--abl-space-2) var(--abl-space-3); }
 
 /* The quick finder's list, under the search box and as wide as it. */
-.aa-finder__list { inset-inline: 0; margin: var(--ads-space-1) 0 0; list-style: none; max-height: 70vh; overflow-y: auto; }
+.aa-finder__list { inset-inline: 0; margin: var(--abl-space-1) 0 0; list-style: none; max-height: 70vh; overflow-y: auto; }
 .aa-finder__list[hidden] { display: none; }
-.aa-finder__list [aria-selected="true"] > .ads-menu__item { background: var(--ads-sunken); }
-.aa-finder__list .ads-menu__item > .ads-muted { margin-inline-start: auto; font-size: var(--ads-text-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.aa-finder__list [aria-selected="true"] > .abl-menu__item { background: var(--abl-sunken); }
+.aa-finder__list .abl-menu__item > .abl-muted { margin-inline-start: auto; font-size: var(--abl-text-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* A project whose site has no favicon: its initial, in lists. */
 .aa-initial {
@@ -255,53 +255,53 @@
   width: 80%;
   height: 80%;
   margin: auto;
-  font-size: var(--ads-text-xs);
-  font-weight: var(--ads-weight-bold);
+  font-size: var(--abl-text-xs);
+  font-weight: var(--abl-weight-bold);
   line-height: 1;
-  color: var(--ads-ink-muted);
-  border-radius: var(--ads-radius-sm);
-  box-shadow: inset 0 0 0 var(--ads-border-width) var(--ads-line);
+  color: var(--abl-ink-muted);
+  border-radius: var(--abl-radius-sm);
+  box-shadow: inset 0 0 0 var(--abl-border-width) var(--abl-line);
 }
 
 /* The page's foot: the geolocation data's credit, small and out of the way. */
-.aa-foot { padding-block: var(--ads-space-4); font-size: var(--ads-text-xs); text-align: end; }
+.aa-foot { padding-block: var(--abl-space-4); font-size: var(--abl-text-xs); text-align: end; }
 .aa-foot a { color: inherit; }
 
 /* The search box gives way first when the top bar is short of room. */
-.ads-topbar .ads-input-icon { flex: 0 1 20rem; min-width: 0; }
-.ads-topbar .ads-input-icon .ads-input { width: 100%; }
-.ads-topbar > .ads-cluster { flex-wrap: nowrap; }
+.abl-topbar .abl-input-icon { flex: 0 1 20rem; min-width: 0; }
+.abl-topbar .abl-input-icon .abl-input { width: 100%; }
+.abl-topbar > .abl-cluster { flex-wrap: nowrap; }
 
-/* Tables keep one line per row (`ads-table--nowrap`); long values truncate (`ads-truncate`
+/* Tables keep one line per row (`abl-table--nowrap`); long values truncate (`abl-truncate`
    with a `title`). Minor columns drop out as the table's room narrows: ADS's
-   `ads-col--tertiary` under 30rem, and ours under 75rem, as the overview and the visit
-   log have up to ten columns where ADS's `ads-col--secondary` assumes fewer. */
-.ads-table .ads-truncate { max-width: 13rem; }
+   `abl-col--tertiary` under 30rem, and ours under 75rem, as the overview and the visit
+   log have up to ten columns where ADS's `abl-col--secondary` assumes fewer. */
+.abl-table .abl-truncate { max-width: 13rem; }
 @container (width < 75rem) { .aa-hide-narrow { display: none; } }
 
 /* A button in a table row keeps its size but doesn't make its row taller than the others
    (ADS does this for compact tables only). */
-.ads-table:not(.ads-table--compact) td > .ads-btn { margin-block: calc(-1 * var(--ads-space-2)); }
+.abl-table:not(.abl-table--compact) td > .abl-btn { margin-block: calc(-1 * var(--abl-space-2)); }
 
 /* List rows in shared columns, for the two lists whose column widths ADS's
-   `ads-list--columns` doesn't take (issues, reasons): each row is a subgrid of the list,
+   `abl-list--columns` doesn't take (issues, reasons): each row is a subgrid of the list,
    so every column starts at the same place in every row. Cells line up on their first line
    (the status with the title, not with the middle of two lines), and the rows get the
    same vertical padding as the card head's inner rhythm. A ghost button at the end of a
    row gives its padding back, so its text lines up with the card's edge like the rest. */
-.ads-list.aa-rows { display: grid; column-gap: var(--ads-space-4); }
+.abl-list.aa-rows { display: grid; column-gap: var(--abl-space-4); }
 .aa-rows > li {
   display: grid;
   grid-column: 1 / -1;
   grid-template-columns: subgrid;
   align-items: baseline;
-  padding-block: var(--ads-space-4);
+  padding-block: var(--abl-space-4);
 }
-.aa-rows > li > .ads-btn--ghost:last-child { justify-self: end; margin-inline-end: calc(-1 * var(--ads-space-2)); }
+.aa-rows > li > .abl-btn--ghost:last-child { justify-self: end; margin-inline-end: calc(-1 * var(--abl-space-2)); }
 .aa-issues { grid-template-columns: max-content minmax(0, 1fr) max-content; }
 .aa-issues > li > :first-child { justify-self: start; }
 .aa-issues > li > :last-child { justify-self: end; }
-.aa-issues > li { padding-block: var(--ads-space-2); }
+.aa-issues > li { padding-block: var(--abl-space-2); }
 .aa-reasons { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) max-content; }
 .aa-reasons > li { align-items: center; }
 @media (max-width: 40em) {
@@ -309,7 +309,7 @@
   .aa-issues { grid-template-columns: minmax(0, 1fr) max-content; }
   .aa-issues > li > :first-child { grid-column: 1 / -1; justify-self: start; }
   .aa-reasons { grid-template-columns: minmax(0, 1fr) max-content; }
-  .aa-reasons > li > .ads-progress { grid-column: 1 / -1; grid-row: 2; }
+  .aa-reasons > li > .abl-progress { grid-column: 1 / -1; grid-row: 2; }
 }
 
 /* A column title that sorts the table: reads as a title, with the order it gives. */
@@ -319,9 +319,9 @@
 
 /* Stars. On a project's page, a button: the outline, filled once starred. On the
    overview, a starred project's mark: no bigger than the text, smaller than a favicon. */
-.aa-star[aria-pressed="true"] { color: var(--ads-warning); }
-.aa-star[aria-pressed="true"] .ads-icon, .aa-starred__icon { fill: currentColor; }
-.aa-starred { color: var(--ads-warning); }
+.aa-star[aria-pressed="true"] { color: var(--abl-warning); }
+.aa-star[aria-pressed="true"] .abl-icon, .aa-starred__icon { fill: currentColor; }
+.aa-starred { color: var(--abl-warning); }
 .aa-starred__icon { width: .75rem; height: .75rem; vertical-align: -.05em; }
 
 /* A disclosure that reads as text (a project's "3 sites"), not a button: no padding to
@@ -329,30 +329,30 @@
 .aa-disclosure {
   display: inline-flex;
   align-items: center;
-  gap: var(--ads-space-1);
+  gap: var(--abl-space-1);
   padding: 0;
   font: inherit;
-  color: var(--ads-ink-muted);
+  color: var(--abl-ink-muted);
   background: none;
   border: 0;
   cursor: pointer;
 }
-.aa-disclosure:hover { color: var(--ads-ink); }
-.aa-disclosure:focus-visible { outline: 2px solid var(--ads-ring); outline-offset: 2px; border-radius: var(--ads-radius-sm); }
-.aa-disclosure .ads-icon { width: 1em; height: 1em; transition: rotate .15s; }
-.aa-disclosure[aria-expanded="true"] .ads-icon { rotate: 90deg; }
-@media (prefers-reduced-motion: reduce) { .aa-disclosure .ads-icon { transition: none; } }
+.aa-disclosure:hover { color: var(--abl-ink); }
+.aa-disclosure:focus-visible { outline: 2px solid var(--abl-ring); outline-offset: 2px; border-radius: var(--abl-radius-sm); }
+.aa-disclosure .abl-icon { width: 1em; height: 1em; transition: rotate .15s; }
+.aa-disclosure[aria-expanded="true"] .abl-icon { rotate: 90deg; }
+@media (prefers-reduced-motion: reduce) { .aa-disclosure .abl-icon { transition: none; } }
 
 /* A form in a dropdown menu (custom dates, a filter): ADS pads the menu vertically
    only, for its items' full-width hover. The form takes the items' inset. */
-.ads-menu > form { padding: var(--ads-space-2) var(--ads-space-3); }
+.abl-menu > form { padding: var(--abl-space-2) var(--abl-space-3); }
 
 /* The countries' map (static/world.svg): the land in a neutral tone, the countries with
    visits in the card's tone, shaded by the page (`--shade`); borders in the card's colour. */
-.aa-map { display: block; width: 100%; height: auto; margin-bottom: var(--ads-space-3); }
-.aa-map use { stroke: var(--ads-surface); stroke-width: .6; }
-.aa-map__land { fill: var(--ads-line-soft); }
-.aa-map a use { fill: var(--ads-tone-solid); fill-opacity: var(--shade); }
+.aa-map { display: block; width: 100%; height: auto; margin-bottom: var(--abl-space-3); }
+.aa-map use { stroke: var(--abl-surface); stroke-width: .6; }
+.aa-map__land { fill: var(--abl-line-soft); }
+.aa-map a use { fill: var(--abl-tone-solid); fill-opacity: var(--shade); }
 .aa-map a:hover use { fill-opacity: 1; }
 
 /* The top bar's bell: how many things need attention, on its corner. */
@@ -370,36 +370,36 @@
 }
 
 /* The overview's alert: one icon per project, in its worst alert's tone. */
-.aa-alert-icon { display: inline-flex; color: var(--ads-tone); }
+.aa-alert-icon { display: inline-flex; color: var(--abl-tone); }
 
 /* Notes under the chart: a rule above them, and the form on one line. */
-.aa-notes { border-top: var(--ads-border-width) solid var(--ads-line-soft); }
+.aa-notes { border-top: var(--abl-border-width) solid var(--abl-line-soft); }
 /* A form on one line (a goal, a person, a link): the select as wide as its
    choices, the text field the rest. ADS's fields take the whole width. */
 .aa-inline-form { flex-wrap: nowrap; }
-.aa-inline-form :is(.ads-input, .ads-select) { width: auto; }
-.aa-inline-form .ads-input { flex: 1; min-width: 0; }
+.aa-inline-form :is(.abl-input, .abl-select) { width: auto; }
+.aa-inline-form .abl-input { flex: 1; min-width: 0; }
 .aa-notes__form { flex-wrap: nowrap; }
-.aa-notes__form .ads-input { width: auto; }
-.aa-notes__form .ads-input[name="text"] { flex: 1; min-width: 0; }
+.aa-notes__form .abl-input { width: auto; }
+.aa-notes__form .abl-input[name="text"] { flex: 1; min-width: 0; }
 
 /* Text to copy (_macros.copyable): code on the sunken ground, as ADS draws a
    log, wrapped to the width; its button beside it. */
-.aa-copy { display: flex; align-items: flex-start; gap: var(--ads-space-2); }
+.aa-copy { display: flex; align-items: flex-start; gap: var(--abl-space-2); }
 .aa-code {
   flex: 1; min-width: 0; margin: 0;
-  padding: var(--ads-space-2) var(--ads-space-3);
+  padding: var(--abl-space-2) var(--abl-space-3);
   white-space: pre-wrap; overflow-wrap: anywhere;
   max-height: 16rem; overflow: auto;
-  background: var(--ads-sunken); border-radius: var(--ads-radius);
+  background: var(--abl-sunken); border-radius: var(--abl-radius);
 }
 
 /* A form's buttons at its foot, on the right: Cancel, then Save. */
 .aa-buttons { justify-content: flex-end; }
 
 /* A small button's icon at the small line's size: at its own 24px it makes
-   the button taller than one without an icon (ADS request 33). */
-.ads-btn--sm > .ads-icon { width: var(--ads-line-sm); height: var(--ads-line-sm); }
+   the button taller than one without an icon (ADS request 32). */
+.abl-btn--sm > .abl-icon { width: var(--abl-line-sm); height: var(--abl-line-sm); }
 
 /* The theme toggle shows where it leads: a moon in light mode, a sun in dark. */
 [data-theme="dark"] .aa-for-light,
@@ -409,12 +409,12 @@
    Monitoring page's addresses), and in a form on one line. A select keeps
    the room for its chevron on the end side. */
 .aa-field-sm,
-.aa-inline-form :is(.ads-input, .ads-select) {
-  padding-block: calc(var(--ads-space-1) + 1px);
-  padding-inline-start: var(--ads-space-2);
-  font-size: var(--ads-text-sm);
-  line-height: var(--ads-line-sm);
-  border-radius: var(--ads-radius-sm);
+.aa-inline-form :is(.abl-input, .abl-select) {
+  padding-block: calc(var(--abl-space-1) + 1px);
+  padding-inline-start: var(--abl-space-2);
+  font-size: var(--abl-text-sm);
+  line-height: var(--abl-line-sm);
+  border-radius: var(--abl-radius-sm);
 }
 .aa-field-sm,
-.aa-inline-form .ads-input { padding-inline-end: var(--ads-space-2); }
+.aa-inline-form .abl-input { padding-inline-end: var(--abl-space-2); }

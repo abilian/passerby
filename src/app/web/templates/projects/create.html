@@ -6,14 +6,14 @@
 {% block heading %}New project{% endblock %}
 
 {% block body %}
-{% if error %}<div class="ads-alert ads-tone-danger" role="alert"><div class="ads-alert__desc">{{ error }}</div></div>{% endif %}
-<div class="ads-with-aside">
-  <form class="ads-stack" method="post" action="/projects/create/">
+{% if error %}<div class="abl-alert abl-tone-danger" role="alert"><div class="abl-alert__desc">{{ error }}</div></div>{% endif %}
+<div class="abl-with-aside">
+  <form class="abl-stack" method="post" action="/projects/create/">
     {# Which organization, for someone who may create projects in several. #}
     {% if organizations | length > 1 %}
-    <div class="ads-field">
-      <label class="ads-label" for="organization">Organization</label>
-      <select class="ads-select" id="organization" name="organization">
+    <div class="abl-field">
+      <label class="abl-label" for="organization">Organization</label>
+      <select class="abl-select" id="organization" name="organization">
         {% for organization in organizations %}
         <option value="{{ organization.id }}"{{ " selected" if organization.id == form.organization }}>{{ organization.name }}</option>
         {% endfor %}
@@ -23,6 +23,6 @@
     {{ fields.general(form) }}
     {{ fields.privacy(form, fields.buttons("/dashboard/", "Create project")) }}
   </form>
-  <aside class="ads-stack">{{ fields.tracking_code() }}</aside>
+  <aside class="abl-stack">{{ fields.tracking_code() }}</aside>
 </div>
 {% endblock %}

@@ -14,7 +14,7 @@ Your projects belong to your **organization**: one is made with your account. Th
 | **Editor** | yes | yes | |
 | **Owner** | yes | yes | yes |
 
-- Setting up a project is everything in its settings, its visit log and excluded traffic, its notes, segments, labels and share links, the people who read it alone, and archiving it.
+- Setting up a project is everything in its settings, its visit log and excluded traffic, its notes, segments, labels and share links, the people who read it alone, and archiving it. Shortening how long its visits are kept is the owners' alone: it deletes the older ones.
 - Alerts, on the bell and by email, go to the owners and editors. Anyone who reads a project can ask for its [email report](reports.md#email-reports).
 - An organization keeps an owner: the last one can't leave or step down before making someone else an owner.
 - **Administrators** run the instance. They read the projects of the organizations they belong to, and no other.

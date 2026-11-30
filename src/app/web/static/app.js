@@ -132,7 +132,7 @@ document.addEventListener("click", function (event) {
 (function () {
   const panel = document.querySelector("[data-aa-more]");
   const link =
-    panel && document.querySelector(`.ads-nav a[href="#${panel.id}"]`);
+    panel && document.querySelector(`.abl-nav a[href="#${panel.id}"]`);
   if (!panel || !link) return;
   const filter = panel.querySelector("[data-aa-filter]");
   const rows = [...panel.querySelectorAll("li")];
@@ -150,9 +150,9 @@ document.addEventListener("click", function (event) {
     if (performance.now() - closedAt < 300) return;
     // Beside the menu; folded, beside the rail it folds back to: the panel
     // is drawn above the page, so it doesn't keep the menu open.
-    const sidebar = link.closest(".ads-sidebar");
+    const sidebar = link.closest(".abl-sidebar");
     const left = sidebar.getBoundingClientRect().left;
-    const edge = sidebar.closest(".ads-app--folded")
+    const edge = sidebar.closest(".abl-app--folded")
       ? left + foldedWidth(sidebar)
       : sidebar.getBoundingClientRect().right;
     panel.showPopover();
@@ -200,7 +200,7 @@ document.addEventListener("click", function (event) {
   function foldedWidth(sidebar) {
     const probe = document.createElement("div");
     probe.style.cssText =
-      "position: absolute; visibility: hidden; width: var(--ads-sidebar-folded)";
+      "position: absolute; visibility: hidden; width: var(--abl-sidebar-folded)";
     sidebar.append(probe);
     const width = probe.getBoundingClientRect().width;
     probe.remove();
@@ -226,12 +226,12 @@ document.addEventListener("click", function (event) {
   field.setAttribute("aria-autocomplete", "list");
 
   // The menu's pages (not its projects: the finder's own list has them all).
-  const pages = [...document.querySelectorAll(".ads-nav a.ads-nav__link")]
+  const pages = [...document.querySelectorAll(".abl-nav a.abl-nav__link")]
     .filter((link) => !link.getAttribute("href").startsWith("#"))
     .map((link) => ({
       href: link.getAttribute("href"),
       label: link.lastElementChild.textContent.trim(),
-      icon: link.querySelector(".ads-nav__icon"),
+      icon: link.querySelector(".abl-nav__icon"),
       hosts: [],
       labels: [],
     }));
@@ -269,21 +269,21 @@ document.addEventListener("click", function (event) {
     option.setAttribute("role", "option");
     option.setAttribute("aria-selected", "false");
     const link = document.createElement("a");
-    link.className = "ads-menu__item";
+    link.className = "abl-menu__item";
     link.href = item.href;
     link.tabIndex = -1;
     if (item.icon) {
       link.append(item.icon.cloneNode(true));
     } else {
       const icon = document.createElement("span");
-      icon.className = "ads-nav__icon";
+      icon.className = "abl-nav__icon";
       if (item.image) {
         const img = document.createElement("img");
         img.src = item.image;
         img.alt = "";
         icon.append(img);
       } else {
-        icon.classList.add("ads-nav__initial");
+        icon.classList.add("abl-nav__initial");
         icon.setAttribute("aria-hidden", "true");
         icon.textContent = item.label.slice(0, 1);
       }
@@ -294,7 +294,7 @@ document.addEventListener("click", function (event) {
     link.append(label);
     for (const name of item.labels) {
       const badge = document.createElement("span");
-      badge.className = "ads-badge ads-tone-info";
+      badge.className = "abl-badge abl-tone-info";
       badge.textContent = name;
       link.append(badge);
     }
@@ -302,7 +302,7 @@ document.addEventListener("click", function (event) {
     const note = item.archived ? "archived" : host;
     if (note) {
       const muted = document.createElement("span");
-      muted.className = "ads-muted";
+      muted.className = "abl-muted";
       muted.textContent = note;
       link.append(muted);
     }

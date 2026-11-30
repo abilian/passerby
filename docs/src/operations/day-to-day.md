@@ -51,4 +51,4 @@ The lists of bots, hosting networks and spam referrers come with the application
 
 ## Rate limits
 
-One address can send up to 600 hits and 10 password attempts a minute, whatever the number of workers (they are counted in the database). The address is the one nginx appends to `X-Forwarded-For` (see [the first deployment](first-deployment.md#4-the-tracking-snippet)).
+One address can send up to 600 hits and 10 password attempts a minute. The password attempts are counted in the database; the hits, in the memory of the process (`layout.toml` runs one). The address is the one nginx appends to `X-Forwarded-For` (see [the first deployment](first-deployment.md#4-the-tracking-snippet)).

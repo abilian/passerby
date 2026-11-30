@@ -1,27 +1,27 @@
 {#- A project's settings: what is recorded and kept, the consent exemption's conditions, the privacy notice. -#}
 {% extends "projects/settings/_page.html" %}
 {% block settings %}
-<div class="ads-stack">
-  <form class="ads-stack" method="post" action="{{ report }}settings/privacy/">
+<div class="abl-stack">
+  <form class="abl-stack" method="post" action="{{ report }}settings/privacy/">
     {{ fields.privacy(form, fields.buttons(request.url.path)) }}
   </form>
   {# The conditions of the consent exemption that the settings decide (housekeeping.health). #}
-  <div class="ads-card" id="exemption">
-    <div class="ads-card__head"><div>
-      <h2 class="ads-card__title">Without a consent banner</h2>
-      <p class="ads-card__subtitle">What the CNIL's exemption from consent asks of this project's settings. From the saved settings; nothing is blocked.</p>
+  <div class="abl-card" id="exemption">
+    <div class="abl-card__head"><div>
+      <h2 class="abl-card__title">Without a consent banner</h2>
+      <p class="abl-card__subtitle">What the CNIL's exemption from consent asks of this project's settings. From the saved settings; nothing is blocked.</p>
     </div></div>
     {{ m.checks(exemption) }}
   </div>
   {# The privacy notice: from the saved settings, not the form's. #}
   {% from "projects/_privacy_notice.html" import notice_en, notice_fr %}
-  <div class="ads-card" id="privacy-notice">
-    <div class="ads-card__head"><h2 class="ads-card__title">Privacy notice</h2></div>
-    <div class="ads-card__body ads-stack ads-gap-sm">
-      <p class="ads-muted">To paste into each site's privacy page, as HTML, with the opt-out switch. It follows the saved settings. Replace the publisher's name in brackets with yours.</p>
-      <h3 class="ads-label">English</h3>
+  <div class="abl-card" id="privacy-notice">
+    <div class="abl-card__head"><h2 class="abl-card__title">Privacy notice</h2></div>
+    <div class="abl-card__body abl-stack abl-gap-sm">
+      <p class="abl-muted">To paste into each site's privacy page, as HTML, with the opt-out switch. It follows the saved settings. Replace the publisher's name in brackets with yours.</p>
+      <h3 class="abl-label">English</h3>
       {{ m.copyable(notice_en(project)|forceescape, "Privacy notice in English") }}
-      <h3 class="ads-label">French</h3>
+      <h3 class="abl-label">French</h3>
       {{ m.copyable(notice_fr(project)|forceescape, "Privacy notice in French") }}
     </div>
   </div>

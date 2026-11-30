@@ -12,12 +12,12 @@
 {% block heading %}Settings{% endblock %}
 
 {% block body %}
-<nav class="ads-tabs" aria-label="Settings">
+<nav class="abl-tabs" aria-label="Settings">
   {% for address, title in sections.items() %}
-  <a class="ads-tab" href="{{ report }}settings/{{ (address ~ '/') if address }}"{{ ' aria-current="page"' | safe if address == section }}>{{ title }}</a>
+  <a class="abl-tab" href="{{ report }}settings/{{ (address ~ '/') if address }}"{{ ' aria-current="page"' | safe if address == section }}>{{ title }}</a>
   {% endfor %}
 </nav>
-{% if error %}<div class="ads-alert ads-tone-danger" role="alert"><div class="ads-alert__desc">{{ error }}</div></div>
-{% elif request.query_params.get("saved") %}<div class="ads-alert ads-tone-success" role="status"><div class="ads-alert__desc">Saved.</div></div>{% endif %}
+{% if error %}<div class="abl-alert abl-tone-danger" role="alert"><div class="abl-alert__desc">{{ error }}</div></div>
+{% elif request.query_params.get("saved") %}<div class="abl-alert abl-tone-success" role="status"><div class="abl-alert__desc">Saved.</div></div>{% endif %}
 {% block settings %}{% endblock %}
 {% endblock %}

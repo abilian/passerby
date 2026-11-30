@@ -133,7 +133,7 @@ async def shoot(base: str, shop: str, organization: str) -> None:
         ("overview", "/dashboard/", None),
         ("report", f"/projects/{shop}/", None),
         ("uptime", f"/projects/{shop}/", "#uptime"),
-        ("attention", "/attention/", "main .ads-card"),
+        ("attention", "/attention/", "main .abl-card"),
         ("excluded", f"/projects/{shop}/filtering/", None),
         ("members", f"/members/{organization}/", None),
     )

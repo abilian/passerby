@@ -672,7 +672,7 @@ async def test_the_users_page_counts_the_projects_one_owns(
 
     counts = dict(
         re.findall(
-            r'<strong>(\w+)@example.com</strong>.*?<td class="ads-end">(\d+)</td>',
+            r'<strong>(\w+)@example.com</strong>.*?<td class="abl-end">(\d+)</td>',
             page,
             re.DOTALL,
         )

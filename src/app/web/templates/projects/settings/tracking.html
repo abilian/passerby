@@ -1,70 +1,70 @@
 {#- A project's settings: the tracking code, and the goals the report counts. -#}
 {% extends "projects/settings/_page.html" %}
 {% block settings %}
-<div class="ads-stack">
+<div class="abl-stack">
   {{ fields.tracking_code() }}
   {# Goals: what the report counts as a success. #}
-  <div class="ads-card" id="goals">
-    <div class="ads-card__head"><h2 class="ads-card__title">Goals</h2></div>
-    <div class="ads-card__body ads-stack ads-gap-sm">
-      <p class="ads-muted">The report counts the visits that reached each goal: saw a page, or sent an event. A page ending with <code>*</code> covers every page under it, as <code>/docs/*</code>.</p>
-      {% if goal_error %}<div class="ads-alert ads-tone-danger" role="alert"><div class="ads-alert__desc">{{ goal_error }}</div></div>{% endif %}
+  <div class="abl-card" id="goals">
+    <div class="abl-card__head"><h2 class="abl-card__title">Goals</h2></div>
+    <div class="abl-card__body abl-stack abl-gap-sm">
+      <p class="abl-muted">The report counts the visits that reached each goal: saw a page, or sent an event. A page ending with <code>*</code> covers every page under it, as <code>/docs/*</code>.</p>
+      {% if goal_error %}<div class="abl-alert abl-tone-danger" role="alert"><div class="abl-alert__desc">{{ goal_error }}</div></div>{% endif %}
       {% for goal in goals %}
-      <div class="ads-spread">
+      <div class="abl-spread">
         <span>{{ "Page" if goal.kind == "page" else "Event" }} <code>{{ goal.value }}</code></span>
         <form method="post" action="/projects/{{ project.id }}/goals/{{ goal.id }}/delete">
-          <button class="ads-btn ads-btn--ghost ads-btn--sm" aria-label="Remove the goal {{ goal.value }}">Remove</button>
+          <button class="abl-btn abl-btn--ghost abl-btn--sm" aria-label="Remove the goal {{ goal.value }}">Remove</button>
         </form>
       </div>
       {% endfor %}
-      <form class="ads-cluster ads-gap-sm aa-inline-form" method="post" action="/projects/{{ project.id }}/goals/">
-        <select class="ads-select" name="kind" aria-label="Kind of goal">
+      <form class="abl-cluster abl-gap-sm aa-inline-form" method="post" action="/projects/{{ project.id }}/goals/">
+        <select class="abl-select" name="kind" aria-label="Kind of goal">
           <option value="page">Page</option>
           <option value="event">Event</option>
         </select>
-        <input class="ads-input" name="value" required maxlength="255" placeholder="/pricing, /docs/*, Signup" aria-label="Page or event name">
-        <button class="ads-btn ads-btn--sm">{{ icon("plus") }} Add goal</button>
+        <input class="abl-input" name="value" required maxlength="255" placeholder="/pricing, /docs/*, Signup" aria-label="Page or event name">
+        <button class="abl-btn abl-btn--sm">{{ icon("plus") }} Add goal</button>
       </form>
     </div>
   </div>
   {# Funnels: steps the report follows visits through, in order. #}
-  <div class="ads-card" id="funnels">
-    <div class="ads-card__head"><h2 class="ads-card__title">Funnels</h2></div>
-    <div class="ads-card__body ads-stack ads-gap-sm">
-      <p class="ads-muted">The report counts the visits that took each step of a funnel in order, and those lost between steps. A step is a page, a prefix such as <code>/docs/*</code>, or an event, as a goal is.</p>
-      {% if funnel_error %}<div class="ads-alert ads-tone-danger" role="alert"><div class="ads-alert__desc">{{ funnel_error }}</div></div>{% endif %}
+  <div class="abl-card" id="funnels">
+    <div class="abl-card__head"><h2 class="abl-card__title">Funnels</h2></div>
+    <div class="abl-card__body abl-stack abl-gap-sm">
+      <p class="abl-muted">The report counts the visits that took each step of a funnel in order, and those lost between steps. A step is a page, a prefix such as <code>/docs/*</code>, or an event, as a goal is.</p>
+      {% if funnel_error %}<div class="abl-alert abl-tone-danger" role="alert"><div class="abl-alert__desc">{{ funnel_error }}</div></div>{% endif %}
       {% for funnel in funnels %}
-      <div class="ads-spread">
+      <div class="abl-spread">
         <span><strong>{{ funnel.name }}</strong> {% for kind, value in funnel.steps %}<code>{{ value }}</code>{% if not loop.last %} → {% endif %}{% endfor %}</span>
         <form method="post" action="/projects/{{ project.id }}/funnels/{{ funnel.id }}/delete">
-          <button class="ads-btn ads-btn--ghost ads-btn--sm" aria-label="Remove the funnel {{ funnel.name }}">Remove</button>
+          <button class="abl-btn abl-btn--ghost abl-btn--sm" aria-label="Remove the funnel {{ funnel.name }}">Remove</button>
         </form>
       </div>
       {% endfor %}
-      <form class="ads-stack ads-gap-sm" method="post" action="/projects/{{ project.id }}/funnels/">
-        <div class="ads-field">
-          <label class="ads-label" for="funnel-name">Name</label>
-          <input class="ads-input" id="funnel-name" name="name" required maxlength="100" value="{{ funnel_name | default('') }}" placeholder="Sign-up">
+      <form class="abl-stack abl-gap-sm" method="post" action="/projects/{{ project.id }}/funnels/">
+        <div class="abl-field">
+          <label class="abl-label" for="funnel-name">Name</label>
+          <input class="abl-input" id="funnel-name" name="name" required maxlength="100" value="{{ funnel_name | default('') }}" placeholder="Sign-up">
         </div>
-        <div class="ads-field">
-          <label class="ads-label" for="funnel-steps">Steps, one a line</label>
-          <textarea class="ads-textarea" id="funnel-steps" name="steps" rows="4" required placeholder="/pricing&#10;/signup&#10;Signup">{{ funnel_steps | default('') }}</textarea>
-          <p class="ads-help">2 to 6 steps. A line starting with <code>/</code> is a page; any other is an event's name.</p>
+        <div class="abl-field">
+          <label class="abl-label" for="funnel-steps">Steps, one a line</label>
+          <textarea class="abl-textarea" id="funnel-steps" name="steps" rows="4" required placeholder="/pricing&#10;/signup&#10;Signup">{{ funnel_steps | default('') }}</textarea>
+          <p class="abl-help">2 to 6 steps. A line starting with <code>/</code> is a page; any other is an event's name.</p>
         </div>
-        <div><button class="ads-btn ads-btn--sm">{{ icon("plus") }} Add funnel</button></div>
+        <div><button class="abl-btn abl-btn--sm">{{ icon("plus") }} Add funnel</button></div>
       </form>
     </div>
   </div>
   {# Segments: sets of filters saved from the report, offered to all who read it. #}
-  <div class="ads-card" id="segments">
-    <div class="ads-card__head"><h2 class="ads-card__title">Segments</h2></div>
-    <div class="ads-card__body ads-stack ads-gap-sm">
-      <p class="ads-muted">Filters saved under a name, offered in the report's <strong>Add filter</strong> menu to everyone who reads it, viewers and share links included. Save one from the report: filter it, then <strong>Save these filters as</strong>.</p>
+  <div class="abl-card" id="segments">
+    <div class="abl-card__head"><h2 class="abl-card__title">Segments</h2></div>
+    <div class="abl-card__body abl-stack abl-gap-sm">
+      <p class="abl-muted">Filters saved under a name, offered in the report's <strong>Add filter</strong> menu to everyone who reads it, viewers and share links included. Save one from the report: filter it, then <strong>Save these filters as</strong>.</p>
       {% for segment in segments %}
-      <div class="ads-spread">
-        <span><strong>{{ segment.name }}</strong> {% for name, value in segment.filters.items() %}<span class="ads-muted">{{ filter_labels[name] | lower }}</span> {{ value_label(name, value) }}{% if not loop.last %}, {% endif %}{% endfor %}</span>
+      <div class="abl-spread">
+        <span><strong>{{ segment.name }}</strong> {% for name, value in segment.filters.items() %}<span class="abl-muted">{{ filter_labels[name] | lower }}</span> {{ value_label(name, value) }}{% if not loop.last %}, {% endif %}{% endfor %}</span>
         <form method="post" action="/projects/{{ project.id }}/segments/{{ segment.id }}/delete">
-          <button class="ads-btn ads-btn--ghost ads-btn--sm" aria-label="Remove the segment {{ segment.name }}">Remove</button>
+          <button class="abl-btn abl-btn--ghost abl-btn--sm" aria-label="Remove the segment {{ segment.name }}">Remove</button>
         </form>
       </div>
       {% else %}

@@ -2,38 +2,38 @@
     by the owner's page (projects/flow.html) and a share link's (share/flow.html). A page
     step leads to that page's flow; links stay relative, so they keep to the page they're
     on. -#}
-<div class="ads-cluster ads-gap-sm">
-  <span class="ads-muted">{{ range.label }}: {% if flow.views is none %}fewer than {{ min_visits }} visits viewed{% else %}{{ num(flow.views) }} view{{ "s" if flow.views != 1 }} of{% endif %} <strong>{{ filters.page }}</strong>{% for name, value in filters.active().items() if name != "page" %}, {{ filter_labels[name] | lower }} {{ value_label(name, value) }}{% endfor %}. <a href="../{{ url_with() }}">Back to the report</a>.</span>
-  <a class="ads-btn ads-btn--ghost ads-btn--sm ads-push" href="csv{{ url_with() }}" download>{{ icon("download") }} CSV</a>
+<div class="abl-cluster abl-gap-sm">
+  <span class="abl-muted">{{ range.label }}: {% if flow.views is none %}fewer than {{ min_visits }} visits viewed{% else %}{{ num(flow.views) }} view{{ "s" if flow.views != 1 }} of{% endif %} <strong>{{ filters.page }}</strong>{% for name, value in filters.active().items() if name != "page" %}, {{ filter_labels[name] | lower }} {{ value_label(name, value) }}{% endfor %}. <a href="../{{ url_with() }}">Back to the report</a>.</span>
+  <a class="abl-btn abl-btn--ghost abl-btn--sm abl-push" href="csv{{ url_with() }}" download>{{ icon("download") }} CSV</a>
 </div>
 
 {% macro steps(title, subtitle, found) %}
-<div class="ads-card">
-  <div class="ads-card__head"><div>
-    <h2 class="ads-card__title">{{ title }}</h2>
-    <p class="ads-card__subtitle">{{ subtitle }}</p>
+<div class="abl-card">
+  <div class="abl-card__head"><div>
+    <h2 class="abl-card__title">{{ title }}</h2>
+    <p class="abl-card__subtitle">{{ subtitle }}</p>
   </div></div>
   {% if found %}
-  <div class="ads-card__body"><ul class="aa-bars ads-tone-info">
+  <div class="abl-card__body"><ul class="aa-bars abl-tone-info">
     {% for step in found %}
-    <li class="ads-share" style="--share: {{ (step.views * 100 / flow.views) | round(1) }}%">
-      <span class="ads-truncate" title="{{ step.value }}">
+    <li class="abl-share" style="--share: {{ (step.views * 100 / flow.views) | round(1) }}%">
+      <span class="abl-truncate" title="{{ step.value }}">
         {%- if step.kind == "page" %}<a href="{{ url_with(page=step.value) }}">{{ step.value }}</a>
-        {%- elif step.kind == "exit" %}<span class="ads-muted">End of the visit</span>
-        {%- elif step.value %}<span class="ads-muted">Arrived from</span> {{ step.value }}
-        {%- else %}<span class="ads-muted">Arrived directly, or from an unknown page</span>{% endif -%}
+        {%- elif step.kind == "exit" %}<span class="abl-muted">End of the visit</span>
+        {%- elif step.value %}<span class="abl-muted">Arrived from</span> {{ step.value }}
+        {%- else %}<span class="abl-muted">Arrived directly, or from an unknown page</span>{% endif -%}
       </span>
-      <span class="aa-bars__value">{{ num(step.views) }} <span class="ads-muted">({{ "%.0f%%" | format(step.views * 100 / flow.views) }})</span></span>
+      <span class="aa-bars__value">{{ num(step.views) }} <span class="abl-muted">({{ "%.0f%%" | format(step.views * 100 / flow.views) }})</span></span>
     </li>
     {% endfor %}
   </ul></div>
   {% else %}
-  <div class="ads-card__body"><p class="ads-muted">Nothing in this period.</p></div>
+  <div class="abl-card__body"><p class="abl-muted">Nothing in this period.</p></div>
   {% endif %}
 </div>
 {% endmacro %}
 
-<div class="ads-grid ads-col-lg">
+<div class="abl-grid abl-col-lg">
   {{ steps("Came from", "The page before in the visit, or for an entry, the site the visitor came from.", flow.came_from) }}
   {{ steps("Went to", "The next page in the visit, or its end.", flow.went_to) }}
 </div>

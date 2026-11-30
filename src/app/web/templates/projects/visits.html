@@ -4,22 +4,22 @@
 {% block pretitle %}<a href="/dashboard/">Projects</a> › <a href="/projects/{{ project.id }}/">{{ project.name }}</a>{% endblock %}
 {% block heading %}Visits{% endblock %}
 {% block actions %}
-<div class="ads-segmented" role="group" aria-label="Show">
+<div class="abl-segmented" role="group" aria-label="Show">
   {% for key, label in [("counted", "Counted"), ("left-out", "Left out"), ("all", "All")] %}
-  <a class="ads-segmented__item" href="?show={{ key }}"{{ ' aria-current="true"' | safe if show == key }}>{{ label }}</a>
+  <a class="abl-segmented__item" href="?show={{ key }}"{{ ' aria-current="true"' | safe if show == key }}>{{ label }}</a>
   {% endfor %}
 </div>
-<a class="ads-btn" href="/projects/{{ project.id }}/visits.csv?show={{ show }}" download>{{ icon("download") }} CSV</a>
+<a class="abl-btn" href="/projects/{{ project.id }}/visits.csv?show={{ show }}" download>{{ icon("download") }} CSV</a>
 {% endblock %}
 
 {% block body %}
 {% if visits %}
-<div class="ads-card">
-  <div class="ads-table-scroll">
-    <table class="ads-table ads-table--nowrap ads-table--vcenter ads-table--hover">
+<div class="abl-card">
+  <div class="abl-table-scroll">
+    <table class="abl-table abl-table--nowrap abl-table--vcenter abl-table--hover">
       <thead>
-        <tr><th>Started</th><th class="ads-end">Duration</th><th class="ads-end ads-col--tertiary">Pages</th><th>Entry page</th>
-          <th class="ads-col--tertiary">Referrer</th><th>Country</th><th>Browser</th>
+        <tr><th>Started</th><th class="abl-end">Duration</th><th class="abl-end abl-col--tertiary">Pages</th><th>Entry page</th>
+          <th class="abl-col--tertiary">Referrer</th><th>Country</th><th>Browser</th>
           <th class="aa-hide-narrow">Device</th><th class="aa-hide-narrow">Network</th><th>Status</th></tr>
       </thead>
       <tbody>
@@ -27,27 +27,27 @@
         {% set path = paths.get(visit.id, {"pages": 0, "entry": "", "referrer": ""}) %}
         <tr>
           <td>{{ when(visit.started_at, user.timezone) }}</td>
-          <td class="ads-end">{{ duration(visit.duration.total_seconds()) }}</td>
-          <td class="ads-end ads-col--tertiary">{{ path.pages }}</td>
-          <td class="ads-truncate" title="{{ path.entry }}">{% if path.entry %}<a href="/projects/{{ project.id }}/?page={{ path.entry | urlencode }}">{{ path.entry }}</a>{% else %}–{% endif %}</td>
-          <td class="ads-col--tertiary">{{ path.referrer or "–" }}</td>
-          <td>{% if visit.country %}{{ flag(visit.country) }} {{ visit.country }}{% else %}<span class="ads-muted">–</span>{% endif %}</td>
+          <td class="abl-end">{{ duration(visit.duration.total_seconds()) }}</td>
+          <td class="abl-end abl-col--tertiary">{{ path.pages }}</td>
+          <td class="abl-truncate" title="{{ path.entry }}">{% if path.entry %}<a href="/projects/{{ project.id }}/?page={{ path.entry | urlencode }}">{{ path.entry }}</a>{% else %}–{% endif %}</td>
+          <td class="abl-col--tertiary">{{ path.referrer or "–" }}</td>
+          <td>{% if visit.country %}{{ flag(visit.country) }} {{ visit.country }}{% else %}<span class="abl-muted">–</span>{% endif %}</td>
           <td>{{ visit.browser or "–" }}{% if visit.os %} · {{ visit.os }}{% endif %}</td>
           <td class="aa-hide-narrow">{{ visit.device_type | capitalize }}</td>
-          <td class="ads-muted ads-truncate aa-hide-narrow" title="{{ visit.asn_org }}">{% if visit.asn %}AS{{ visit.asn }} {{ visit.asn_org }}{% else %}–{% endif %}</td>
-          <td>{% if visit.excluded_reason %}<span class="ads-badge ads-tone-warning">{{ visit.excluded_reason.value }}</span>
-              {% elif visit.is_bounce %}<span class="ads-badge ads-tone-neutral">bounce</span>
-              {% else %}<span class="ads-badge ads-tone-success">engaged</span>{% endif %}</td>
+          <td class="abl-muted abl-truncate aa-hide-narrow" title="{{ visit.asn_org }}">{% if visit.asn %}AS{{ visit.asn }} {{ visit.asn_org }}{% else %}–{% endif %}</td>
+          <td>{% if visit.excluded_reason %}<span class="abl-badge abl-tone-warning">{{ visit.excluded_reason.value }}</span>
+              {% elif visit.is_bounce %}<span class="abl-badge abl-tone-neutral">bounce</span>
+              {% else %}<span class="abl-badge abl-tone-success">engaged</span>{% endif %}</td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
-  <div class="ads-card__foot ads-spread">
-    <span class="ads-muted">{{ num(offset + 1) }}–{{ num(offset + visits | length) }} of {{ num(total) }} {{ {"all": "visits", "counted": "counted visits", "left-out": "visits left out"}[show] }}, most recent first</span>
-    <nav class="ads-cluster ads-gap-sm" aria-label="Pages">
-      {% if offset > 0 %}<a class="ads-btn ads-btn--ghost ads-btn--sm" href="?show={{ show }}&amp;offset={{ [offset - limit, 0] | max }}&amp;limit={{ limit }}">{{ icon("chevron-left") }} Newer</a>{% endif %}
-      {% if offset + limit < total %}<a class="ads-btn ads-btn--ghost ads-btn--sm" href="?show={{ show }}&amp;offset={{ offset + limit }}&amp;limit={{ limit }}">Older {{ icon("chevron-right") }}</a>{% endif %}
+  <div class="abl-card__foot abl-spread">
+    <span class="abl-muted">{{ num(offset + 1) }}–{{ num(offset + visits | length) }} of {{ num(total) }} {{ {"all": "visits", "counted": "counted visits", "left-out": "visits left out"}[show] }}, most recent first</span>
+    <nav class="abl-cluster abl-gap-sm" aria-label="Pages">
+      {% if offset > 0 %}<a class="abl-btn abl-btn--ghost abl-btn--sm" href="?show={{ show }}&amp;offset={{ [offset - limit, 0] | max }}&amp;limit={{ limit }}">{{ icon("chevron-left") }} Newer</a>{% endif %}
+      {% if offset + limit < total %}<a class="abl-btn abl-btn--ghost abl-btn--sm" href="?show={{ show }}&amp;offset={{ offset + limit }}&amp;limit={{ limit }}">Older {{ icon("chevron-right") }}</a>{% endif %}
     </nav>
   </div>
 </div>

@@ -7,59 +7,59 @@
 {% set prev = stats.compare %}
 {% set active = filters.active() %}
 {% if not project.is_active and not read_only %}
-<div class="ads-alert ads-tone-warning" role="status"><div class="ads-alert__desc">
+<div class="abl-alert abl-tone-warning" role="status"><div class="abl-alert__desc">
   This project is archived: its hits are not recorded, and it is left out of the overview. <a href="/projects/{{ project.id }}/settings/">Restore it</a> in its settings.
 </div></div>
 {% endif %}
 {# Filters: chips you remove; rows below add them. #}
-<div class="ads-cluster ads-gap-sm">
+<div class="abl-cluster abl-gap-sm">
   {% if active %}
-  <span class="ads-muted">Filtered by</span>
+  <span class="abl-muted">Filtered by</span>
   {% for name, value in active.items() %}
-  <span class="ads-chip">{{ filter_labels[name] }} is <strong>{{ value_label(name, value) }}</strong> <a class="ads-chip__x" href="{{ url_with(**{name: None}) }}" aria-label="Remove this filter">{{ icon("x") }}</a></span>
+  <span class="abl-chip">{{ filter_labels[name] }} is <strong>{{ value_label(name, value) }}</strong> <a class="abl-chip__x" href="{{ url_with(**{name: None}) }}" aria-label="Remove this filter">{{ icon("x") }}</a></span>
   {% endfor %}
-  {% if filters.page %}<a class="ads-btn ads-btn--ghost ads-btn--sm" href="flow/{{ url_with() }}">Where its visitors came from and went</a>{% endif %}
-  {% if active | length > 1 %}<a class="ads-btn ads-btn--ghost ads-btn--sm" href="{{ url_with(**dict.fromkeys(active)) }}">Clear</a>{% endif %}
+  {% if filters.page %}<a class="abl-btn abl-btn--ghost abl-btn--sm" href="flow/{{ url_with() }}">Where its visitors came from and went</a>{% endif %}
+  {% if active | length > 1 %}<a class="abl-btn abl-btn--ghost abl-btn--sm" href="{{ url_with(**dict.fromkeys(active)) }}">Clear</a>{% endif %}
   {% else %}
-  <span class="ads-muted">{{ range.label }}{{ (", compared with " ~ compared_with) if compare != "none" }}. Click a row to filter by it.</span>
+  <span class="abl-muted">{{ range.label }}{{ (", compared with " ~ compared_with) if compare != "none" }}. Click a row to filter by it.</span>
   {% endif %}
   {# Without JavaScript: the form sends ?add=…&value=…, and the server turns it
      into the filter. #}
-  <details class="ads-dropdown ads-push">
-    <summary class="ads-btn ads-btn--sm">{{ icon("plus") }} Add filter</summary>
-    <div class="ads-menu">
+  <details class="abl-dropdown abl-push">
+    <summary class="abl-btn abl-btn--sm">{{ icon("plus") }} Add filter</summary>
+    <div class="abl-menu">
       {# Saved segments: each replaces the filters in place with its own. #}
       {% for segment in segments %}
       {% set changes = dict.fromkeys(active) %}{% set _ = changes.update(segment.filters) %}
-      <a class="ads-menu__item" href="{{ url_with(**changes) }}"{{ ' aria-current="true"' | safe if segment.filters == active }}>{{ segment.name }}</a>
-      {% if loop.last %}<div class="ads-menu__sep"></div>{% endif %}
+      <a class="abl-menu__item" href="{{ url_with(**changes) }}"{{ ' aria-current="true"' | safe if segment.filters == active }}>{{ segment.name }}</a>
+      {% if loop.last %}<div class="abl-menu__sep"></div>{% endif %}
       {% endfor %}
-      <form class="ads-stack ads-gap-sm" method="get">
+      <form class="abl-stack abl-gap-sm" method="get">
         {% for name, value in kept_params.items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
         <input type="hidden" name="range" value="{{ range.key }}">
         {% if range.key == "custom" %}<input type="hidden" name="start" value="{{ start }}"><input type="hidden" name="end" value="{{ end }}">{% endif %}
-        <div class="ads-field">
-          <label class="ads-label" for="add">Filter by</label>
-          <select class="ads-select" id="add" name="add">
+        <div class="abl-field">
+          <label class="abl-label" for="add">Filter by</label>
+          <select class="abl-select" id="add" name="add">
             {% for name, label in filter_labels.items() if name not in active %}<option value="{{ name }}">{{ label }}</option>{% endfor %}
           </select>
         </div>
-        <div class="ads-field">
-          <label class="ads-label" for="filter-value">Value</label>
-          <input class="ads-input" id="filter-value" name="value" required placeholder="/pricing, google.com, FR…">
+        <div class="abl-field">
+          <label class="abl-label" for="filter-value">Value</label>
+          <input class="abl-input" id="filter-value" name="value" required placeholder="/pricing, google.com, FR…">
         </div>
-        <button class="ads-btn ads-btn--primary ads-btn--sm">Apply</button>
+        <button class="abl-btn abl-btn--primary abl-btn--sm">Apply</button>
       </form>
       {# Those who set the project up name the filters in place, for whoever reads the report. #}
       {% if active and not read_only %}
-      <div class="ads-menu__sep"></div>
-      <form class="ads-stack ads-gap-sm" method="post" action="/projects/{{ project.id }}/segments/">
+      <div class="abl-menu__sep"></div>
+      <form class="abl-stack abl-gap-sm" method="post" action="/projects/{{ project.id }}/segments/">
         {% for name, value in active.items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
-        <div class="ads-field">
-          <label class="ads-label" for="segment-name">Save these filters as</label>
-          <input class="ads-input" id="segment-name" name="name" required maxlength="100" placeholder="Mobile visitors from France">
+        <div class="abl-field">
+          <label class="abl-label" for="segment-name">Save these filters as</label>
+          <input class="abl-input" id="segment-name" name="name" required maxlength="100" placeholder="Mobile visitors from France">
         </div>
-        <button class="ads-btn ads-btn--sm">Save</button>
+        <button class="abl-btn abl-btn--sm">Save</button>
       </form>
       {% endif %}
     </div>
@@ -68,13 +68,13 @@
 
 {% if stats.held_back %}
 {# A consent-exempt project: too few visits to show (stats.MIN_VISITS). #}
-<div class="ads-alert ads-tone-info" role="status"><div class="ads-alert__desc">
+<div class="abl-alert abl-tone-info" role="status"><div class="abl-alert__desc">
   Fewer than {{ min_visits }} visits match these filters, in this period or the one before. This project is in consent-exempt mode: it shows no figure about so few visits, so that none can be traced to a visitor.
 </div></div>
 {% else %}
 {# The figures, then the chart: one panel. #}
-<div class="ads-card">
-  <div class="ads-band">
+<div class="abl-card">
+  <div class="abl-band">
     {# Visits and page views pick what the chart draws. #}
     {% for label, value, delta, picks in [
       ("Visits", num(stats.visits), change(stats.visits, prev.visits if prev else none), "visits"),
@@ -85,7 +85,7 @@
       ("Visit duration", duration(stats.avg_visit_duration), "", ""),
     ] %}
     {% set figure %}
-      <span class="ads-subheader">{{ label }}</span>
+      <span class="abl-subheader">{{ label }}</span>
       <span class="aa-figure">{{ value }}</span>
       <span>{{ delta }}</span>
     {% endset %}
@@ -97,38 +97,38 @@
     {% endfor %}
   </div>
   {% if not stats.chart %}
-  <div class="ads-card__body"><p class="ads-muted">No chart for a filtered report in consent-exempt mode: an hour or a day of it could hold a single visit.</p></div>
+  <div class="abl-card__body"><p class="abl-muted">No chart for a filtered report in consent-exempt mode: an hour or a day of it could hold a single visit.</p></div>
   {% else %}
   {% set unit = stats.chart.granularity %}
   {% set what = "page views" if metric == "pageviews" else "visits" %}
-  <div class="ads-card__body ads-stack ads-gap-sm">
-    <ul class="ads-legend">
-      <li><span class="ads-legend__swatch ads-tone-info"></span>{{ what | capitalize }} per {{ unit }}, {{ range.label | lower }}</li>
-      {% if stats.chart_previous %}<li><span class="ads-legend__swatch ads-tone-neutral"></span>{{ compared_with | capitalize }}</li>{% endif %}
+  <div class="abl-card__body abl-stack abl-gap-sm">
+    <ul class="abl-legend">
+      <li><span class="abl-legend__swatch abl-tone-info"></span>{{ what | capitalize }} per {{ unit }}, {{ range.label | lower }}</li>
+      {% if stats.chart_previous %}<li><span class="abl-legend__swatch abl-tone-neutral"></span>{{ compared_with | capitalize }}</li>{% endif %}
     </ul>
     {{ chart(stats.chart[metric], stats.chart_previous.get(metric, []), chart_ticks(stats.chart.labels, unit, live=live), unit=unit, what=what, partial_last=live, marks=marks) }}
   </div>
   {% endif %}
   {# Notes: what explains a change (a release, a campaign, an outage); for those who set the project up to add. #}
   {% if stats.annotations or not read_only %}
-  <div class="ads-card__body ads-stack ads-gap-sm aa-notes" id="notes">
+  <div class="abl-card__body abl-stack abl-gap-sm aa-notes" id="notes">
     {% for note in stats.annotations %}
-    <div class="ads-spread">
-      <span><span class="ads-muted">{{ when(note.at, tz) }}</span> {{ note.text }}</span>
+    <div class="abl-spread">
+      <span><span class="abl-muted">{{ when(note.at, tz) }}</span> {{ note.text }}</span>
       {% if not read_only %}
       <form method="post" action="/projects/{{ project.id }}/annotations/{{ note.id }}/delete">
         <input type="hidden" name="next" value="/projects/{{ project.id }}/{{ url_with() }}">
-        <button class="ads-btn ads-btn--ghost ads-btn--sm ads-tip" data-tip="Delete" aria-label="Delete the note of {{ when(note.at, tz) }}">{{ icon("x") }}</button>
+        <button class="abl-btn abl-btn--ghost abl-btn--sm abl-tip" data-tip="Delete" aria-label="Delete the note of {{ when(note.at, tz) }}">{{ icon("x") }}</button>
       </form>
       {% endif %}
     </div>
     {% endfor %}
     {% if not read_only %}
-    <form class="ads-cluster ads-gap-sm aa-notes__form" method="post" action="/projects/{{ project.id }}/annotations/">
+    <form class="abl-cluster abl-gap-sm aa-notes__form" method="post" action="/projects/{{ project.id }}/annotations/">
       <input type="hidden" name="next" value="/projects/{{ project.id }}/{{ url_with() }}">
-      <input class="ads-input" type="datetime-local" name="at" required aria-label="When, in your time zone">
-      <input class="ads-input" name="text" required maxlength="{{ max_note }}" placeholder="A note on the chart: a release, a campaign…" aria-label="Note">
-      <button class="ads-btn ads-btn--sm">{{ icon("plus") }} Add note</button>
+      <input class="abl-input" type="datetime-local" name="at" required aria-label="When, in your time zone">
+      <input class="abl-input" name="text" required maxlength="{{ max_note }}" placeholder="A note on the chart: a release, a campaign…" aria-label="Note">
+      <button class="abl-btn abl-btn--sm">{{ icon("plus") }} Add note</button>
     </form>
     {% endif %}
   </div>
@@ -136,9 +136,9 @@
 </div>
 
 {% macro card(title, rows, key="", empty="Unknown", details="") %}
-<div class="ads-card">
-  <div class="ads-card__head"><h2 class="ads-card__title">{{ title }}</h2></div>
-  <div class="ads-card__body">{{ m.breakdown(rows, key, empty) }}</div>
+<div class="abl-card">
+  <div class="abl-card__head"><h2 class="abl-card__title">{{ title }}</h2></div>
+  <div class="abl-card__body">{{ m.breakdown(rows, key, empty) }}</div>
   {{ all_rows(rows, details, title) }}
 </div>
 {% endmacro %}
@@ -147,17 +147,17 @@
    (?browsers=versions; the first tab's is none), `chosen` the current one; each tab is
    (value, title, rows, filter key, table in full). #}
 {% macro tabbed_card(param, chosen, label, tabs) %}
-<div class="ads-card">
-  <div class="ads-card__head">
-    <nav class="ads-tabs" aria-label="{{ label }}" data-aa-tabs="{{ param }}">
+<div class="abl-card">
+  <div class="abl-card__head">
+    <nav class="abl-tabs" aria-label="{{ label }}" data-aa-tabs="{{ param }}">
       {% for value, title, rows, key, details in tabs %}
-      <a class="ads-tab" href="{{ url_with(**{param: None if loop.first else value}) }}" data-aa-tab="tab-{{ param }}-{{ value }}" aria-controls="tab-{{ param }}-{{ value }}"{{ ' aria-current="true"' | safe if chosen == value }}>{{ title }}</a>
+      <a class="abl-tab" href="{{ url_with(**{param: None if loop.first else value}) }}" data-aa-tab="tab-{{ param }}-{{ value }}" aria-controls="tab-{{ param }}-{{ value }}"{{ ' aria-current="true"' | safe if chosen == value }}>{{ title }}</a>
       {% endfor %}
     </nav>
   </div>
   {% for value, title, rows, key, details in tabs %}
   <div id="tab-{{ param }}-{{ value }}"{{ " hidden" if chosen != value }}>
-    <div class="ads-card__body">{{ m.breakdown(rows, key) }}</div>
+    <div class="abl-card__body">{{ m.breakdown(rows, key) }}</div>
     {{ all_rows(rows, details, title) }}
   </div>
   {% endfor %}
@@ -170,7 +170,7 @@
 {% macro world_map(visits) %}
 {% set busiest = (visits.values() | max) if visits else 0 %}
 {% if busiest %}
-<svg class="aa-map ads-tone-info" viewBox="{{ world_viewbox }}" aria-hidden="true">
+<svg class="aa-map abl-tone-info" viewBox="{{ world_viewbox }}" aria-hidden="true">
   <use class="aa-map__land" href="{{ asset('world.svg') }}#land"></use>
   {% for code, count in visits.items() if code %}
   <a href="{{ url_with(country=code) }}" tabindex="-1">
@@ -184,32 +184,32 @@
 
 {# The way to a table's page of details (relative: it works for share links too). #}
 {% macro all_rows(rows, details, title) %}
-{% if details and rows %}<div class="ads-card__foot"><a href="details/{{ details }}/{{ url_with() }}">All {{ title | lower }}</a></div>{% endif %}
+{% if details and rows %}<div class="abl-card__foot"><a href="details/{{ details }}/{{ url_with() }}">All {{ title | lower }}</a></div>{% endif %}
 {% endmacro %}
 
 {# Uptime: the watched sites, as the worker's checks of the last 30 days found them. #}
 {% if uptimes %}
-<div class="ads-card" id="uptime">
-  <div class="ads-card__head"><div>
-    <h2 class="ads-card__title">Uptime</h2>
-    <p class="ads-card__subtitle">Checked every 5 minutes; the last 30 days.</p>
+<div class="abl-card" id="uptime">
+  <div class="abl-card__head"><div>
+    <h2 class="abl-card__title">Uptime</h2>
+    <p class="abl-card__subtitle">Checked every 5 minutes; the last 30 days.</p>
   </div></div>
-  <div class="ads-table-scroll">
-    <table class="ads-table ads-table--nowrap ads-table--vcenter">
-      <thead><tr><th>Site</th><th>Now</th><th class="ads-end">Answered</th><th class="ads-end">Response</th><th class="ads-end">Certificate until</th></tr></thead>
+  <div class="abl-table-scroll">
+    <table class="abl-table abl-table--nowrap abl-table--vcenter">
+      <thead><tr><th>Site</th><th>Now</th><th class="abl-end">Answered</th><th class="abl-end">Response</th><th class="abl-end">Certificate until</th></tr></thead>
       <tbody>
         {% for up in uptimes %}
         <tr>
           <td>{{ up.site.hostname }}</td>
           <td>
-            {%- if up.down_since %}<span class="ads-status ads-tone-danger"><span class="ads-status__dot"></span>Down since {{ when(up.down_since, tz) }}</span>
-            {%- elif up.last and up.last.ok %}<span class="ads-status ads-tone-success"><span class="ads-status__dot"></span>Up</span>
-            {%- elif up.last %}<span class="ads-status ads-tone-warning"><span class="ads-status__dot"></span>{{ up.last.reason }}</span>
-            {%- else %}<span class="ads-muted">Not checked yet</span>{% endif -%}
+            {%- if up.down_since %}<span class="abl-status abl-tone-danger"><span class="abl-status__dot"></span>Down since {{ when(up.down_since, tz) }}</span>
+            {%- elif up.last and up.last.ok %}<span class="abl-status abl-tone-success"><span class="abl-status__dot"></span>Up</span>
+            {%- elif up.last %}<span class="abl-status abl-tone-warning"><span class="abl-status__dot"></span>{{ up.last.reason }}</span>
+            {%- else %}<span class="abl-muted">Not checked yet</span>{% endif -%}
           </td>
-          <td class="ads-end">{{ ("%.2f%%" | format(up.availability)) if up.availability is not none else "–" }}</td>
-          <td class="ads-end">{{ ("%.0f ms" | format(up.response_ms)) if up.response_ms is not none else "–" }}</td>
-          <td class="ads-end">{{ when(up.last.cert_expires_at, tz) if up.last and up.last.cert_expires_at else "–" }}</td>
+          <td class="abl-end">{{ ("%.2f%%" | format(up.availability)) if up.availability is not none else "–" }}</td>
+          <td class="abl-end">{{ ("%.0f ms" | format(up.response_ms)) if up.response_ms is not none else "–" }}</td>
+          <td class="abl-end">{{ when(up.last.cert_expires_at, tz) if up.last and up.last.cert_expires_at else "–" }}</td>
         </tr>
         {% endfor %}
       </tbody>
@@ -221,23 +221,23 @@
 {# Goals: the visits that reached each of the project's goals, against the period before.
    A row filters the report to those visits. #}
 {% if stats.goals %}
-<div class="ads-card">
-  <div class="ads-card__head"><div>
-    <h2 class="ads-card__title">Goals</h2>
-    <p class="ads-card__subtitle">The visits counted above that reached each goal. Conversion: their share of all these visits.</p>
+<div class="abl-card">
+  <div class="abl-card__head"><div>
+    <h2 class="abl-card__title">Goals</h2>
+    <p class="abl-card__subtitle">The visits counted above that reached each goal. Conversion: their share of all these visits.</p>
   </div></div>
-  <div class="ads-table-scroll">
-    <table class="ads-table ads-table--nowrap ads-table--vcenter">
-      <thead><tr><th>Goal</th><th class="ads-end">Visits</th><th class="ads-end">Change</th><th class="ads-end">Conversion</th><th class="ads-end">Change</th></tr></thead>
+  <div class="abl-table-scroll">
+    <table class="abl-table abl-table--nowrap abl-table--vcenter">
+      <thead><tr><th>Goal</th><th class="abl-end">Visits</th><th class="abl-end">Change</th><th class="abl-end">Conversion</th><th class="abl-end">Change</th></tr></thead>
       <tbody>
         {% for row in stats.goals %}
         {% set goal = row.goal %}
         <tr>
-          <td><span class="ads-muted">{{ "Page" if goal.kind == "page" else "Event" }}</span> {% if active.get(goal.filter.keys() | first) == goal.value %}<strong>{{ goal.value }}</strong>{% else %}<a href="{{ url_with(**goal.filter) }}">{{ goal.value }}</a>{% endif %}</td>
-          <td class="ads-end">{{ num(row.visits) if row.visits is not none else "< " ~ min_visits }}</td>
-          <td class="ads-end">{{ change(row.visits, row.previous) }}</td>
-          <td class="ads-end">{{ ("%.1f%%" | format(row.rate)) if row.rate is not none else "–" }}</td>
-          <td class="ads-end">{{ points_change(row.rate, row.previous_rate, up_is_good=true) }}</td>
+          <td><span class="abl-muted">{{ "Page" if goal.kind == "page" else "Event" }}</span> {% if active.get(goal.filter.keys() | first) == goal.value %}<strong>{{ goal.value }}</strong>{% else %}<a href="{{ url_with(**goal.filter) }}">{{ goal.value }}</a>{% endif %}</td>
+          <td class="abl-end">{{ num(row.visits) if row.visits is not none else "< " ~ min_visits }}</td>
+          <td class="abl-end">{{ change(row.visits, row.previous) }}</td>
+          <td class="abl-end">{{ ("%.1f%%" | format(row.rate)) if row.rate is not none else "–" }}</td>
+          <td class="abl-end">{{ points_change(row.rate, row.previous_rate, up_is_good=true) }}</td>
         </tr>
         {% endfor %}
       </tbody>
@@ -250,23 +250,23 @@
    page or event filters the report to the visits that reached it, in order or not. #}
 {% for report in stats.funnels %}
 {% set first = report.visits[0] %}
-<div class="ads-card">
-  <div class="ads-card__head"><div>
-    <h2 class="ads-card__title">{{ report.funnel.name }}</h2>
-    <p class="ads-card__subtitle">A funnel: the visits counted above that took each step, after the steps before it.</p>
+<div class="abl-card">
+  <div class="abl-card__head"><div>
+    <h2 class="abl-card__title">{{ report.funnel.name }}</h2>
+    <p class="abl-card__subtitle">A funnel: the visits counted above that took each step, after the steps before it.</p>
   </div></div>
-  <div class="ads-table-scroll">
-    <table class="ads-table ads-table--nowrap ads-table--vcenter">
-      <thead><tr><th>Step</th><th class="ads-end">Visits</th><th class="ads-end">Kept</th><th class="ads-end">Of the first step</th></tr></thead>
+  <div class="abl-table-scroll">
+    <table class="abl-table abl-table--nowrap abl-table--vcenter">
+      <thead><tr><th>Step</th><th class="abl-end">Visits</th><th class="abl-end">Kept</th><th class="abl-end">Of the first step</th></tr></thead>
       <tbody>
         {% for goal in report.funnel.goals %}
         {% set visits = report.visits[loop.index0] %}
         {% set before = report.visits[loop.index0 - 1] if not loop.first else none %}
         <tr>
-          <td><span class="ads-muted">{{ loop.index }}. {{ "Page" if goal.kind == "page" else "Event" }}</span> <a href="{{ url_with(**goal.filter) }}">{{ goal.value }}</a></td>
-          <td class="ads-end">{{ num(visits) if visits is not none else "< " ~ min_visits }}</td>
-          <td class="ads-end">{{ ("%.0f%%" | format(visits * 100 / before)) if visits is not none and before else "–" }}</td>
-          <td class="ads-end">{{ ("%.0f%%" | format(visits * 100 / first)) if visits is not none and first and not loop.first else "–" }}</td>
+          <td><span class="abl-muted">{{ loop.index }}. {{ "Page" if goal.kind == "page" else "Event" }}</span> <a href="{{ url_with(**goal.filter) }}">{{ goal.value }}</a></td>
+          <td class="abl-end">{{ num(visits) if visits is not none else "< " ~ min_visits }}</td>
+          <td class="abl-end">{{ ("%.0f%%" | format(visits * 100 / before)) if visits is not none and before else "–" }}</td>
+          <td class="abl-end">{{ ("%.0f%%" | format(visits * 100 / first)) if visits is not none and first and not loop.first else "–" }}</td>
         </tr>
         {% endfor %}
       </tbody>
@@ -277,29 +277,29 @@
 
 {# Custom events: what visitors did, beyond viewing pages. A row filters the report to the
    visits that sent the event, and shows its properties. #}
-<div class="ads-card">
-  <div class="ads-card__head"><div>
-    <h2 class="ads-card__title">Events</h2>
-    {% if stats.events %}<p class="ads-card__subtitle">Sent during the visits counted above. Conversion: the share of these visits that sent the event.</p>{% endif %}
+<div class="abl-card">
+  <div class="abl-card__head"><div>
+    <h2 class="abl-card__title">Events</h2>
+    {% if stats.events %}<p class="abl-card__subtitle">Sent during the visits counted above. Conversion: the share of these visits that sent the event.</p>{% endif %}
   </div></div>
   {% if stats.events %}
-  <div class="ads-table-scroll">
-    <table class="ads-table ads-table--nowrap ads-table--vcenter">
-      <thead><tr><th>Event</th><th class="ads-end">Visits</th><th class="ads-end">Conversion</th><th class="ads-end">Events</th></tr></thead>
+  <div class="abl-table-scroll">
+    <table class="abl-table abl-table--nowrap abl-table--vcenter">
+      <thead><tr><th>Event</th><th class="abl-end">Visits</th><th class="abl-end">Conversion</th><th class="abl-end">Events</th></tr></thead>
       <tbody>
         {% for row in stats.events %}
         <tr>
           <td>{% if row.value == filters.event %}<strong>{{ row.value }}</strong>{% else %}<a href="{{ url_with(event=row.value) }}">{{ row.value }}</a>{% endif %}</td>
-          <td class="ads-end">{{ num(row.visits) }}</td>
-          <td class="ads-end">{{ ((row.visits * 100 / stats.visits) | round(1)) ~ "%" if stats.visits else "–" }}</td>
-          <td class="ads-end">{{ num(row.count) }}</td>
+          <td class="abl-end">{{ num(row.visits) }}</td>
+          <td class="abl-end">{{ ((row.visits * 100 / stats.visits) | round(1)) ~ "%" if stats.visits else "–" }}</td>
+          <td class="abl-end">{{ num(row.count) }}</td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
   {% else %}
-  <div class="ads-card__body ads-stack ads-gap-sm ads-muted">
+  <div class="abl-card__body abl-stack abl-gap-sm abl-muted">
     <p>No events in this period. Events count what visitors do besides viewing pages. Clicks on links to other sites and on files are counted on their own, as "Outbound link" and "File download"; other actions, such as sending a form, need an attribute.</p>
     <p>To count clicks on a link or a button, add a <code>data-event</code> attribute with a name of your choice. For example, to count sign-ups: <code>&lt;button data-event="Signup"&gt;</code>.</p>
     <p>To record a detail with each click, add an attribute whose name starts with <code>data-event-</code>. In the same example, <code>data-event-plan="pro"</code> records which plan was chosen, and this card then breaks Signups down by plan.</p>
@@ -308,61 +308,61 @@
   {% endif %}
 </div>
 {% if stats.event_properties %}
-<div class="ads-grid ads-col-lg">
+<div class="abl-grid abl-col-lg">
   {% for property in stats.event_properties %}{{ card(filters.event ~ ": " ~ property.key, property.rows) }}{% endfor %}
 </div>
 {% endif %}
 
 {# Breakdowns. Click a row: it becomes a filter. #}
-<div class="ads-grid ads-col-lg">
-  <div class="ads-card">
-    <div class="ads-card__head">
-      <nav class="ads-tabs" aria-label="Pages" data-aa-tabs="pages">
-        <a class="ads-tab" href="{{ url_with(pages=None) }}" data-aa-tab="tab-pages" aria-controls="tab-pages"{{ ' aria-current="true"' | safe if pages == "all" }}>Pages</a>
-        <a class="ads-tab" href="{{ url_with(pages='entry') }}" data-aa-tab="tab-entry-pages" aria-controls="tab-entry-pages"{{ ' aria-current="true"' | safe if pages == "entry" }}>Entry pages</a>
-        <a class="ads-tab" href="{{ url_with(pages='exit') }}" data-aa-tab="tab-exit-pages" aria-controls="tab-exit-pages"{{ ' aria-current="true"' | safe if pages == "exit" }}>Exit pages</a>
+<div class="abl-grid abl-col-lg">
+  <div class="abl-card">
+    <div class="abl-card__head">
+      <nav class="abl-tabs" aria-label="Pages" data-aa-tabs="pages">
+        <a class="abl-tab" href="{{ url_with(pages=None) }}" data-aa-tab="tab-pages" aria-controls="tab-pages"{{ ' aria-current="true"' | safe if pages == "all" }}>Pages</a>
+        <a class="abl-tab" href="{{ url_with(pages='entry') }}" data-aa-tab="tab-entry-pages" aria-controls="tab-entry-pages"{{ ' aria-current="true"' | safe if pages == "entry" }}>Entry pages</a>
+        <a class="abl-tab" href="{{ url_with(pages='exit') }}" data-aa-tab="tab-exit-pages" aria-controls="tab-exit-pages"{{ ' aria-current="true"' | safe if pages == "exit" }}>Exit pages</a>
       </nav>
     </div>
     <div id="tab-pages"{{ " hidden" if pages != "all" }}>
-      <div class="ads-card__body">{{ m.breakdown(stats.pages, "page") }}</div>
+      <div class="abl-card__body">{{ m.breakdown(stats.pages, "page") }}</div>
       {{ all_rows(stats.pages, "pages", "Pages") }}
     </div>
     <div id="tab-entry-pages"{{ " hidden" if pages != "entry" }}>
-      <div class="ads-card__body">{{ m.breakdown(stats.entry_pages, "page") }}</div>
+      <div class="abl-card__body">{{ m.breakdown(stats.entry_pages, "page") }}</div>
       {{ all_rows(stats.entry_pages, "entry-pages", "Entry pages") }}
     </div>
     <div id="tab-exit-pages"{{ " hidden" if pages != "exit" }}>
-      <div class="ads-card__body">{{ m.breakdown(stats.exit_pages, "page") }}</div>
+      <div class="abl-card__body">{{ m.breakdown(stats.exit_pages, "page") }}</div>
       {{ all_rows(stats.exit_pages, "exit-pages", "Exit pages") }}
     </div>
   </div>
   {% if project.consent_exempt %}{{ card("Referrers", stats.referrers, "referrer", details="referrers") }}
   {% elif filters.referrer %}{{ card("Links from " ~ filters.referrer, stats.referrer_urls) }}
   {% else %}
-  <div class="ads-card">
-    <div class="ads-card__head">
-      <nav class="ads-tabs" aria-label="Sources" data-aa-tabs="sources">
-        <a class="ads-tab" href="{{ url_with(sources=None) }}" data-aa-tab="tab-referrers" aria-controls="tab-referrers"{{ ' aria-current="true"' | safe if sources == "referrers" }}>Referrers</a>
-        <a class="ads-tab" href="{{ url_with(sources='campaigns') }}" data-aa-tab="tab-campaigns" aria-controls="tab-campaigns"{{ ' aria-current="true"' | safe if sources == "campaigns" }}>Campaigns</a>
+  <div class="abl-card">
+    <div class="abl-card__head">
+      <nav class="abl-tabs" aria-label="Sources" data-aa-tabs="sources">
+        <a class="abl-tab" href="{{ url_with(sources=None) }}" data-aa-tab="tab-referrers" aria-controls="tab-referrers"{{ ' aria-current="true"' | safe if sources == "referrers" }}>Referrers</a>
+        <a class="abl-tab" href="{{ url_with(sources='campaigns') }}" data-aa-tab="tab-campaigns" aria-controls="tab-campaigns"{{ ' aria-current="true"' | safe if sources == "campaigns" }}>Campaigns</a>
       </nav>
     </div>
     <div id="tab-referrers"{{ " hidden" if sources != "referrers" }}>
-      <div class="ads-card__body">{{ m.breakdown(stats.referrers, "referrer") }}</div>
+      <div class="abl-card__body">{{ m.breakdown(stats.referrers, "referrer") }}</div>
       {{ all_rows(stats.referrers, "referrers", "Referrers") }}
     </div>
     <div id="tab-campaigns"{{ " hidden" if sources != "campaigns" }}>
-      <div class="ads-card__body">
+      <div class="abl-card__body">
         {{ m.breakdown(stats.campaigns) }}
-        <p class="ads-help">From the <code>utm_campaign</code> and <code>utm_source</code> of the page each visit started on.</p>
+        <p class="abl-help">From the <code>utm_campaign</code> and <code>utm_source</code> of the page each visit started on.</p>
       </div>
       {{ all_rows(stats.campaigns, "campaigns", "Campaigns") }}
     </div>
   </div>
   {% endif %}
   {% if not filters.site %}{{ card("Sites", stats.hostnames, "site", details="sites") }}{% endif %}
-  <div class="ads-card">
-    <div class="ads-card__head"><h2 class="ads-card__title">Countries</h2></div>
-    <div class="ads-card__body">
+  <div class="abl-card">
+    <div class="abl-card__head"><h2 class="abl-card__title">Countries</h2></div>
+    <div class="abl-card__body">
       {{ world_map(stats.country_visits) }}
       {{ m.breakdown(stats.countries, "country") }}
     </div>
@@ -390,20 +390,20 @@
 </div>
 
 {# How the top pages' views went: time, scroll, and speed. #}
-<div class="ads-card" id="engagement">
-  <div class="ads-card__head"><div>
-    <h2 class="ads-card__title">Engagement and speed</h2>
-    <p class="ads-card__subtitle">Median time and scroll per view; the speed most views beat (75th percentile), coloured by Google's thresholds.</p>
+<div class="abl-card" id="engagement">
+  <div class="abl-card__head"><div>
+    <h2 class="abl-card__title">Engagement and speed</h2>
+    <p class="abl-card__subtitle">Median time and scroll per view; the speed most views beat (75th percentile), coloured by Google's thresholds.</p>
   </div></div>
   {% if stats.pages %}
-  <div class="ads-table-scroll">
-    <table class="ads-table ads-table--nowrap ads-table--vcenter">
-      <thead><tr><th>Page</th><th class="ads-end">Page views</th>{{ m.engagement_head() }}</tr></thead>
+  <div class="abl-table-scroll">
+    <table class="abl-table abl-table--nowrap abl-table--vcenter">
+      <thead><tr><th>Page</th><th class="abl-end">Page views</th>{{ m.engagement_head() }}</tr></thead>
       <tbody>
         {% for row in stats.pages %}
         <tr>
-          <td class="ads-truncate" title="{{ row.value }}"><a href="{{ url_with(page=row.value) }}">{{ row.value }}</a></td>
-          <td class="ads-end">{{ num(row.count) }}</td>
+          <td class="abl-truncate" title="{{ row.value }}"><a href="{{ url_with(page=row.value) }}">{{ row.value }}</a></td>
+          <td class="abl-end">{{ num(row.count) }}</td>
           {{ m.engagement_cells(stats.engagement[row.value]) }}
         </tr>
         {% endfor %}
@@ -412,27 +412,27 @@
   </div>
   {{ all_rows(stats.pages, "engagement", "Pages") }}
   {% else %}
-  <div class="ads-card__body"><p class="ads-muted">Nothing in this period.</p></div>
+  <div class="abl-card__body"><p class="abl-muted">Nothing in this period.</p></div>
   {% endif %}
 </div>
 
 {# The addresses marked not found (data-404, or notFound()), and the links that led there:
    the page before in the visit, or the referrer. Shown when there are some. #}
 {% if stats.not_found %}
-<div class="ads-card" id="not-found">
-  <div class="ads-card__head"><div>
-    <h2 class="ads-card__title">Not found</h2>
-    <p class="ads-card__subtitle">Pages marked as not found, and where their visitors came from: fix the link at its source, or redirect the address.</p>
+<div class="abl-card" id="not-found">
+  <div class="abl-card__head"><div>
+    <h2 class="abl-card__title">Not found</h2>
+    <p class="abl-card__subtitle">Pages marked as not found, and where their visitors came from: fix the link at its source, or redirect the address.</p>
   </div></div>
-  <div class="ads-table-scroll">
-    <table class="ads-table ads-table--vcenter">
-      <thead><tr><th>Address</th><th class="ads-end">Page views</th><th>Came from</th></tr></thead>
+  <div class="abl-table-scroll">
+    <table class="abl-table abl-table--vcenter">
+      <thead><tr><th>Address</th><th class="abl-end">Page views</th><th>Came from</th></tr></thead>
       <tbody>
         {% for row in stats.not_found %}
         <tr>
-          <td class="ads-truncate" title="{{ row.path }}"><a href="{{ url_with(page=row.path) }}">{{ row.path }}</a></td>
-          <td class="ads-end">{{ num(row.views) }}</td>
-          <td>{% for source, views in row.sources %}<span class="ads-truncate" title="{{ source }}">{{ source }} <span class="ads-muted">({{ num(views) }})</span></span>{% if not loop.last %}<br>{% endif %}{% else %}<span class="ads-muted">Direct, or unknown</span>{% endfor %}</td>
+          <td class="abl-truncate" title="{{ row.path }}"><a href="{{ url_with(page=row.path) }}">{{ row.path }}</a></td>
+          <td class="abl-end">{{ num(row.views) }}</td>
+          <td>{% for source, views in row.sources %}<span class="abl-truncate" title="{{ source }}">{{ source }} <span class="abl-muted">({{ num(views) }})</span></span>{% if not loop.last %}<br>{% endif %}{% else %}<span class="abl-muted">Direct, or unknown</span>{% endfor %}</td>
         </tr>
         {% endfor %}
       </tbody>
@@ -442,4 +442,4 @@
 {% endif %}
 {% endif %}
 
-<p class="ads-muted">{{ icon("info-circle") }} {{ num(stats.excluded) }} visit{{ "s" if stats.excluded != 1 }} from bots, hosting networks and spam {{ "are" if stats.excluded != 1 else "is" }} left out of these figures. {% if not read_only %}<a href="/projects/{{ project.id }}/filtering/{{ url_with(**dict.fromkeys(active)) }}">See the excluded traffic</a>.{% endif %}</p>
+<p class="abl-muted">{{ icon("info-circle") }} {{ num(stats.excluded) }} visit{{ "s" if stats.excluded != 1 }} from bots, hosting networks and spam {{ "are" if stats.excluded != 1 else "is" }} left out of these figures. {% if not read_only %}<a href="/projects/{{ project.id }}/filtering/{{ url_with(**dict.fromkeys(active)) }}">See the excluded traffic</a>.{% endif %}</p>

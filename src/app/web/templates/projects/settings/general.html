@@ -1,70 +1,70 @@
 {#- A project's settings: its name and hostnames, its sites, its icon; archiving and deleting it. -#}
 {% extends "projects/settings/_page.html" %}
 {% block settings %}
-<div class="ads-with-aside">
-  <div class="ads-stack">
+<div class="abl-with-aside">
+  <div class="abl-stack">
     <form method="post" action="{{ report }}settings/">
       {{ fields.general(form, fields.buttons(request.url.path)) }}
     </form>
     {# Sites: the hostnames the patterns caught; an archived one records no more hits. #}
-    <div class="ads-card" id="sites">
-      <div class="ads-card__head"><h2 class="ads-card__title">Sites</h2></div>
-      <div class="ads-card__body ads-stack ads-gap-sm">
-        <p class="ads-muted">The hostnames these patterns have caught. Archive one to stop recording its hits, as for a test or retired site: its history stays in the reports. Each shows the last page seen with the opt-out switch.</p>
+    <div class="abl-card" id="sites">
+      <div class="abl-card__head"><h2 class="abl-card__title">Sites</h2></div>
+      <div class="abl-card__body abl-stack abl-gap-sm">
+        <p class="abl-muted">The hostnames these patterns have caught. Archive one to stop recording its hits, as for a test or retired site: its history stays in the reports. Each shows the last page seen with the opt-out switch.</p>
         {% for site in sites %}
-        <div class="ads-spread">
+        <div class="abl-spread">
           <div>
-            <div>{{ site.hostname }} <span class="ads-muted">first visit {{ when(site.created_at, user.timezone) }}{% if site.archived_at %}, archived {{ when(site.archived_at, user.timezone) }}{% endif %}</span></div>
-            <div class="ads-muted">{% if site.optout_seen_at %}Opt-out switch on <a href="https://{{ site.hostname }}{{ site.optout_path }}">{{ site.optout_path }}</a>, seen {{ when(site.optout_seen_at, user.timezone) }}{% else %}Opt-out switch not seen yet{% endif %}</div>
+            <div>{{ site.hostname }} <span class="abl-muted">first visit {{ when(site.created_at, user.timezone) }}{% if site.archived_at %}, archived {{ when(site.archived_at, user.timezone) }}{% endif %}</span></div>
+            <div class="abl-muted">{% if site.optout_seen_at %}Opt-out switch on <a href="https://{{ site.hostname }}{{ site.optout_path }}">{{ site.optout_path }}</a>, seen {{ when(site.optout_seen_at, user.timezone) }}{% else %}Opt-out switch not seen yet{% endif %}</div>
           </div>
           <form method="post" action="/projects/{{ project.id }}/sites/{{ site.id }}/{{ 'restore' if site.archived_at else 'archive' }}/">
-            <button class="ads-btn ads-btn--ghost ads-btn--sm" aria-label="{{ 'Restore' if site.archived_at else 'Archive' }} {{ site.hostname }}">{{ "Restore" if site.archived_at else "Archive" }}</button>
+            <button class="abl-btn abl-btn--ghost abl-btn--sm" aria-label="{{ 'Restore' if site.archived_at else 'Archive' }} {{ site.hostname }}">{{ "Restore" if site.archived_at else "Archive" }}</button>
           </form>
         </div>
         {% else %}
-        <p class="ads-muted">None yet: no hit has matched these hostnames.</p>
+        <p class="abl-muted">None yet: no hit has matched these hostnames.</p>
         {% endfor %}
       </div>
     </div>
   </div>
-  <aside class="ads-stack">
-    <div class="ads-card">
-      <div class="ads-card__head"><h2 class="ads-card__title">Icon</h2></div>
-      <div class="ads-card__body ads-stack ads-gap-sm">
-        {% if icon_error %}<div class="ads-alert ads-tone-danger" role="alert"><div class="ads-alert__desc">{{ icon_error }}</div></div>{% endif %}
+  <aside class="abl-stack">
+    <div class="abl-card">
+      <div class="abl-card__head"><h2 class="abl-card__title">Icon</h2></div>
+      <div class="abl-card__body abl-stack abl-gap-sm">
+        {% if icon_error %}<div class="abl-alert abl-tone-danger" role="alert"><div class="abl-alert__desc">{{ icon_error }}</div></div>{% endif %}
         <div class="aa-with-icon aa-with-icon--center">
           <span class="aa-project-icon aa-project-icon--lg">{{ m.project_icon(project) }}</span>
-          <span class="ads-muted">{% if project.icon_uploaded %}Your image.{% elif project.icon_version %}The favicon of the project's site.{% else %}No favicon found: the project's initial.{% endif %}</span>
+          <span class="abl-muted">{% if project.icon_uploaded %}Your image.{% elif project.icon_version %}The favicon of the project's site.{% else %}No favicon found: the project's initial.{% endif %}</span>
         </div>
-        <form class="ads-stack ads-gap-sm" method="post" action="/projects/{{ project.id }}/icon/" enctype="multipart/form-data">
-          <input class="ads-input" name="data" type="file" accept="image/png,image/svg+xml,image/x-icon,image/gif,image/jpeg,image/webp" aria-label="Image" required>
-          <div><button class="ads-btn ads-btn--sm">{{ icon("upload") }} Use this image</button></div>
+        <form class="abl-stack abl-gap-sm" method="post" action="/projects/{{ project.id }}/icon/" enctype="multipart/form-data">
+          <input class="abl-input" name="data" type="file" accept="image/png,image/svg+xml,image/x-icon,image/gif,image/jpeg,image/webp" aria-label="Image" required>
+          <div><button class="abl-btn abl-btn--sm">{{ icon("upload") }} Use this image</button></div>
         </form>
         <form method="post" action="/projects/{{ project.id }}/icon/fetch/">
-          <button class="ads-btn ads-btn--ghost ads-btn--sm">{{ icon("refresh") }} Use the site's favicon</button>
+          <button class="abl-btn abl-btn--ghost abl-btn--sm">{{ icon("refresh") }} Use the site's favicon</button>
         </form>
-        <p class="ads-help">Shown in the menu and the overview. The favicon is fetched by this server, once; visitors' and users' browsers never load it from the site.</p>
+        <p class="abl-help">Shown in the menu and the overview. The favicon is fetched by this server, once; visitors' and users' browsers never load it from the site.</p>
       </div>
     </div>
-    <div class="ads-card ads-card--status ads-tone-danger">
-      <div class="ads-card__head"><h2 class="ads-card__title">Danger zone</h2></div>
-      <div class="ads-card__body ads-stack ads-gap-sm">
+    <div class="abl-card abl-card--status abl-tone-danger">
+      <div class="abl-card__head"><h2 class="abl-card__title">Danger zone</h2></div>
+      <div class="abl-card__body abl-stack abl-gap-sm">
         {% set deleting = " Deleting removes the project, its sites, visits and events for good." if may_delete %}
         {% if project.is_active %}
-        <p class="ads-muted">Archiving stops recording and keeps the data.{{ deleting }}</p>
+        <p class="abl-muted">Archiving stops recording and keeps the data.{{ deleting }}</p>
         {% else %}
-        <p class="ads-muted">This project is archived: its hits are not recorded. Restore it to record them again.{{ deleting }}</p>
+        <p class="abl-muted">This project is archived: its hits are not recorded. Restore it to record them again.{{ deleting }}</p>
         {% endif %}
-        <div class="ads-cluster ads-gap-sm">
+        <div class="abl-cluster abl-gap-sm">
           {% if project.is_active %}
-          <form method="post" action="/projects/{{ project.id }}/archive/"><button class="ads-btn ads-btn--sm">{{ icon("archive") }} Archive</button></form>
+          <form method="post" action="/projects/{{ project.id }}/archive/"><button class="abl-btn abl-btn--sm">{{ icon("archive") }} Archive</button></form>
           {% else %}
-          <form method="post" action="/projects/{{ project.id }}/restore/"><button class="ads-btn ads-btn--sm">{{ icon("arrow-back-up") }} Restore</button></form>
+          <form method="post" action="/projects/{{ project.id }}/restore/"><button class="abl-btn abl-btn--sm">{{ icon("arrow-back-up") }} Restore</button></form>
           {% endif %}
           {% if may_delete %}
           <form method="post" action="/projects/{{ project.id }}/delete/"
                 onsubmit="return confirm('Delete this project and all its data? This cannot be undone.')">
-            <button class="ads-btn ads-btn--sm ads-btn--danger">{{ icon("trash") }} Delete</button>
+            <button class="abl-btn abl-btn--sm abl-btn--danger">{{ icon("trash") }} Delete</button>
           </form>
           {% endif %}
         </div>

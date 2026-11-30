@@ -7,7 +7,7 @@
 {% if attention.count %}
 <form method="post" action="/attention/dismiss">
   <input type="hidden" name="keys" value="{{ attention.keys | join(' ') }}">
-  <button class="ads-btn ads-btn--ghost ads-tip" data-tip="Hidden for a week; what is still wrong then shows again">{{ icon("check") }} Dismiss all</button>
+  <button class="abl-btn abl-btn--ghost abl-tip" data-tip="Hidden for a week; what is still wrong then shows again">{{ icon("check") }} Dismiss all</button>
 </form>
 {% endif %}
 {% endblock %}
@@ -15,24 +15,24 @@
 {% macro dismiss(keys) -%}
 <form method="post" action="/attention/dismiss">
   <input type="hidden" name="keys" value="{{ keys }}">
-  <button class="ads-btn ads-btn--ghost ads-btn--sm ads-tip" data-tip="Hide for a week" aria-label="Dismiss">{{ icon("x") }}</button>
+  <button class="abl-btn abl-btn--ghost abl-btn--sm abl-tip" data-tip="Hide for a week" aria-label="Dismiss">{{ icon("x") }}</button>
 </form>
 {%- endmacro %}
 
 {% block body %}
-<div class="ads-card">
-  <div class="ads-card__head"><div>
-    <h2 class="ads-card__title">Last 7 days</h2>
-    <p class="ads-card__subtitle">Your projects' traffic against the week before, and what the filters left out.</p>
+<div class="abl-card">
+  <div class="abl-card__head"><div>
+    <h2 class="abl-card__title">Last 7 days</h2>
+    <p class="abl-card__subtitle">Your projects' traffic against the week before, and what the filters left out.</p>
   </div></div>
   {% if attention.count %}
-  <ul class="ads-list aa-rows aa-issues">
+  <ul class="abl-list aa-rows aa-issues">
     {% for project, problem in attention.problems %}
     <li>
-      <span class="ads-status {{ tones[problem.tone] }}"><span class="ads-status__dot"></span>{{ problem.title }}</span>
-      <div><a href="/projects/{{ project.id }}/"><strong>{{ project.name }}</strong></a> <span class="ads-muted">{{ problem.detail }}</span></div>
-      <div class="ads-cluster ads-gap-sm">
-        <a class="ads-btn ads-btn--ghost ads-btn--sm" href="/projects/{{ project.id }}/{{ 'filtering/' if problem.kind == 'surge' }}{{ '#not-found' if problem.kind == 'not-found' }}">Look</a>
+      <span class="abl-status {{ tones[problem.tone] }}"><span class="abl-status__dot"></span>{{ problem.title }}</span>
+      <div><a href="/projects/{{ project.id }}/"><strong>{{ project.name }}</strong></a> <span class="abl-muted">{{ problem.detail }}</span></div>
+      <div class="abl-cluster abl-gap-sm">
+        <a class="abl-btn abl-btn--ghost abl-btn--sm" href="/projects/{{ project.id }}/{{ 'filtering/' if problem.kind == 'surge' }}{{ '#not-found' if problem.kind == 'not-found' }}">Look</a>
         {{ dismiss(problem.key(project.id)) }}
       </div>
     </li>
@@ -40,17 +40,17 @@
     {% set unclaimed = attention.unclaimed %}
     {% if unclaimed %}
     <li>
-      <span class="ads-status ads-tone-info"><span class="ads-status__dot"></span>{{ unclaimed | length }} unclaimed hostname{{ "s" if unclaimed | length > 1 }}</span>
-      <div><strong>{{ unclaimed[0].hostname }}</strong>{% if unclaimed | length > 1 %} and {{ unclaimed | length - 1 }} other{{ "s" if unclaimed | length > 2 }}{% endif %} <span class="ads-muted">send hits, but no project claims {{ "them" if unclaimed | length > 1 else "it" }}</span></div>
-      <div class="ads-cluster ads-gap-sm">
-        <a class="ads-btn ads-btn--ghost ads-btn--sm" href="/projects/unclaimed/">Review</a>
+      <span class="abl-status abl-tone-info"><span class="abl-status__dot"></span>{{ unclaimed | length }} unclaimed hostname{{ "s" if unclaimed | length > 1 }}</span>
+      <div><strong>{{ unclaimed[0].hostname }}</strong>{% if unclaimed | length > 1 %} and {{ unclaimed | length - 1 }} other{{ "s" if unclaimed | length > 2 }}{% endif %} <span class="abl-muted">send hits, but no project claims {{ "them" if unclaimed | length > 1 else "it" }}</span></div>
+      <div class="abl-cluster abl-gap-sm">
+        <a class="abl-btn abl-btn--ghost abl-btn--sm" href="/projects/unclaimed/">Review</a>
         {{ dismiss(attention.unclaimed_keys | join(' ')) }}
       </div>
     </li>
     {% endif %}
   </ul>
   {% else %}
-  <div class="ads-card__body"><p class="ads-muted">Nothing needs attention: traffic is steady, and the filters leave out no more than usual.</p></div>
+  <div class="abl-card__body"><p class="abl-muted">Nothing needs attention: traffic is steady, and the filters leave out no more than usual.</p></div>
   {% endif %}
 </div>
 {% endblock %}

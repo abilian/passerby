@@ -1,21 +1,21 @@
 {#- A project's settings: where its alerts go. -#}
 {% extends "projects/settings/_page.html" %}
 {% block settings %}
-<div class="ads-stack">
+<div class="abl-stack">
   {# Alerts: the bell's problems, posted to a chat as they appear (app.alerts). #}
-  <form class="ads-card" method="post" action="{{ report }}settings/alerts/">
-    <div class="ads-card__head"><h2 class="ads-card__title">Alerts</h2></div>
-    <div class="ads-card__body ads-stack">
-      {% if project.webhook_error %}<div class="ads-alert ads-tone-danger" role="status"><div class="ads-alert__desc">The last post failed, {{ when(project.webhook_failed_at, user.timezone) }}: {{ project.webhook_error }}. It is tried again within minutes.</div></div>{% endif %}
-      <div class="ads-field">
-        <label class="ads-label" for="webhook">Webhook</label>
-        <input class="ads-input" id="webhook" name="webhook_url" type="url" value="{{ form.webhook_url }}" placeholder="https://hooks.slack.com/services/…" aria-describedby="webhook-help">
-        <span class="ads-help" id="webhook-help">A Slack or Mattermost incoming webhook, or any address taking JSON. Each problem the bell shows is posted once, when it appears: no traffic for two days, traffic down by half, a surge of left-out visits, a monitored site down, and back up. Leave empty for none.</span>
+  <form class="abl-card" method="post" action="{{ report }}settings/alerts/">
+    <div class="abl-card__head"><h2 class="abl-card__title">Alerts</h2></div>
+    <div class="abl-card__body abl-stack">
+      {% if project.webhook_error %}<div class="abl-alert abl-tone-danger" role="status"><div class="abl-alert__desc">The last post failed, {{ when(project.webhook_failed_at, user.timezone) }}: {{ project.webhook_error }}. It is tried again within minutes.</div></div>{% endif %}
+      <div class="abl-field">
+        <label class="abl-label" for="webhook">Webhook</label>
+        <input class="abl-input" id="webhook" name="webhook_url" type="url" value="{{ form.webhook_url }}" placeholder="https://hooks.slack.com/services/…" aria-describedby="webhook-help">
+        <span class="abl-help" id="webhook-help">A Slack or Mattermost incoming webhook, or any address taking JSON. Each problem the bell shows is posted once, when it appears: no traffic for two days, traffic down by half, a surge of left-out visits, a monitored site down, and back up. Leave empty for none.</span>
       </div>
       {% if request.app.state.settings.sends_mail %}
-      <label class="ads-switch">
+      <label class="abl-switch">
         <input type="checkbox" name="email_alerts"{{ " checked" if form.email_alerts }}>
-        <span class="ads-switch__track"></span>
+        <span class="abl-switch__track"></span>
         Email them to the owners and editors too
       </label>
       {% endif %}

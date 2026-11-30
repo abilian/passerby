@@ -140,9 +140,9 @@ async def test_a_link_embedded_on_a_site(
     assert table.headers["content-security-policy"] == csp
     # No footer, nor the report's header; the links stay in the frame.
     assert "A read-only report" not in framed.text
-    assert "ads-page-header" not in framed.text
+    assert "abl-page-header" not in framed.text
     assert 'href="details/pages/?range=7d&amp;embed=1">All pages<' in framed.text
-    assert "ads-page-header" in table.text  # the way back
+    assert "abl-page-header" in table.text  # the way back
     assert 'name="embed" value="1"' in table.text  # the search keeps it
     assert csv.headers["x-frame-options"] == "DENY"
 

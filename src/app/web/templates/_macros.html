@@ -6,11 +6,11 @@
 {% macro breakdown(rows, key="", empty="Unknown", link=true) %}
 {% if rows %}
 {% set top = rows | map(attribute="count") | max %}
-<ul class="aa-bars ads-tone-info">
+<ul class="aa-bars abl-tone-info">
   {% for row in rows %}
   {% set label = value_label(key, row.value) if row.value else empty %}
-  <li class="ads-share" style="--share: {{ (row.count * 100 / top) | round(1) }}%">
-    <span class="ads-truncate" title="{{ row.value or empty }}">
+  <li class="abl-share" style="--share: {{ (row.count * 100 / top) | round(1) }}%">
+    <span class="abl-truncate" title="{{ row.value or empty }}">
       {%- if link and key and row.value %}<a href="{{ url_with(**{key: row.value}) }}">{{ label }}</a>{% else %}{{ label }}{% endif -%}
     </span>
     <span class="aa-bars__value">{{ num(row.count) }}</span>
@@ -18,7 +18,7 @@
   {% endfor %}
 </ul>
 {% else %}
-<p class="ads-muted">Nothing in this period.</p>
+<p class="abl-muted">Nothing in this period.</p>
 {% endif %}
 {% endmacro %}
 
@@ -26,50 +26,50 @@
    the page and scroll depth; the 75th percentile of the Core Web Vitals, coloured by
    Google's thresholds, and of the load time. A dash where nothing was measured. #}
 {% macro engagement_head() %}
-<th class="ads-end">Time</th>
-<th class="ads-end">Scroll</th>
-<th class="ads-end"><abbr title="Largest Contentful Paint: when the main content showed">LCP</abbr></th>
-<th class="ads-end"><abbr title="Interaction to Next Paint: how long the page took to answer a click or a key">INP</abbr></th>
-<th class="ads-end"><abbr title="Cumulative Layout Shift: how much the page moved as it loaded">CLS</abbr></th>
-<th class="ads-end ads-col--secondary">Load</th>
+<th class="abl-end">Time</th>
+<th class="abl-end">Scroll</th>
+<th class="abl-end"><abbr title="Largest Contentful Paint: when the main content showed">LCP</abbr></th>
+<th class="abl-end"><abbr title="Interaction to Next Paint: how long the page took to answer a click or a key">INP</abbr></th>
+<th class="abl-end"><abbr title="Cumulative Layout Shift: how much the page moved as it loaded">CLS</abbr></th>
+<th class="abl-end abl-col--secondary">Load</th>
 {% endmacro %}
 
 {% macro engagement_cells(e) %}
-<td class="ads-end">{{ duration(e.time) }}</td>
-<td class="ads-end">{{ ("%.0f%%" | format(e.scroll)) if e.scroll is not none else "–" }}</td>
+<td class="abl-end">{{ duration(e.time) }}</td>
+<td class="abl-end">{{ ("%.0f%%" | format(e.scroll)) if e.scroll is not none else "–" }}</td>
 {% for name, text in [
   ("lcp_ms", "%.1f s" | format(e.lcp_ms / 1000) if e.lcp_ms is not none else ""),
   ("inp_ms", "%.0f ms" | format(e.inp_ms) if e.inp_ms is not none else ""),
   ("cls", "%.2f" | format(e.cls) if e.cls is not none else ""),
 ] %}
-<td class="ads-end">{% if text %}<span class="ads-badge {{ tones[e.tone(name)] }}">{{ text }}</span>{% else %}–{% endif %}</td>
+<td class="abl-end">{% if text %}<span class="abl-badge {{ tones[e.tone(name)] }}">{{ text }}</span>{% else %}–{% endif %}</td>
 {% endfor %}
-<td class="ads-end ads-col--secondary">{{ ("%.1f s" | format(e.load_time / 1000)) if e.load_time is not none else "–" }}</td>
+<td class="abl-end abl-col--secondary">{{ ("%.1f s" | format(e.load_time / 1000)) if e.load_time is not none else "–" }}</td>
 {% endmacro %}
 
 {# The period picker: rolling ranges and this month as one control; today, yesterday and
    custom dates in a menu. Reads what routes.projects.range_context provides. #}
 {% set RANGE_BUTTONS = [("24h", "24 h"), ("7d", "7 days"), ("30d", "30 days"), ("90d", "90 days"), ("all", "All time"), ("month", "This month")] %}
 {% macro range_picker() %}
-<div class="ads-segmented" role="group" aria-label="Period">
+<div class="abl-segmented" role="group" aria-label="Period">
   {% for key, label in RANGE_BUTTONS %}
-  <a class="ads-segmented__item" href="{{ url_with(range=key, start=None, end=None) }}"{{ ' aria-current="true"' | safe if range.key == key }}>{{ label }}</a>
+  <a class="abl-segmented__item" href="{{ url_with(range=key, start=None, end=None) }}"{{ ' aria-current="true"' | safe if range.key == key }}>{{ label }}</a>
   {% endfor %}
 </div>
 {% set other = range.key in ("today", "yesterday", "custom") %}
-<details class="ads-dropdown"{{ " open" if range.error }}>
-  <summary class="{{ 'ads-btn ads-btn--primary' if other else 'ads-btn' }}">{{ icon("calendar") }} {{ range.label if other else "Custom" }}</summary>
-  <div class="ads-menu">
-    <a class="ads-menu__item" href="{{ url_with(range='today', start=None, end=None) }}">Today</a>
-    <a class="ads-menu__item" href="{{ url_with(range='yesterday', start=None, end=None) }}">Yesterday</a>
-    <div class="ads-menu__sep"></div>
-    <form class="ads-stack ads-gap-sm" method="get">
+<details class="abl-dropdown"{{ " open" if range.error }}>
+  <summary class="{{ 'abl-btn abl-btn--primary' if other else 'abl-btn' }}">{{ icon("calendar") }} {{ range.label if other else "Custom" }}</summary>
+  <div class="abl-menu">
+    <a class="abl-menu__item" href="{{ url_with(range='today', start=None, end=None) }}">Today</a>
+    <a class="abl-menu__item" href="{{ url_with(range='yesterday', start=None, end=None) }}">Yesterday</a>
+    <div class="abl-menu__sep"></div>
+    <form class="abl-stack abl-gap-sm" method="get">
       <input type="hidden" name="range" value="custom">
       {% for name, value in kept_params.items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
-      <div class="ads-field"><label class="ads-label" for="range-start">From</label><input class="ads-input" id="range-start" name="start" type="date" value="{{ start }}" required></div>
-      <div class="ads-field"><label class="ads-label" for="range-end">To</label><input class="ads-input" id="range-end" name="end" type="date" value="{{ end }}" required></div>
-      {% if range.error %}<div class="ads-alert ads-tone-danger" role="alert"><div class="ads-alert__desc">{{ range.error }}</div></div>{% endif %}
-      <button class="ads-btn ads-btn--primary">Apply</button>
+      <div class="abl-field"><label class="abl-label" for="range-start">From</label><input class="abl-input" id="range-start" name="start" type="date" value="{{ start }}" required></div>
+      <div class="abl-field"><label class="abl-label" for="range-end">To</label><input class="abl-input" id="range-end" name="end" type="date" value="{{ end }}" required></div>
+      {% if range.error %}<div class="abl-alert abl-tone-danger" role="alert"><div class="abl-alert__desc">{{ range.error }}</div></div>{% endif %}
+      <button class="abl-btn abl-btn--primary">Apply</button>
     </form>
   </div>
 </details>
@@ -79,11 +79,11 @@
 {# What a report compares its period with (reporting.periods.Compare), on the pages that
    say (pages.compare_context). #}
 {% macro compare_picker() %}
-<details class="ads-dropdown">
-  <summary class="ads-btn" aria-label="Compared with {{ compared_with }}">{{ icon("history") }} {{ {"previous": "vs. previous", "year": "vs. last year", "none": "No comparison"}[compare] }}</summary>
-  <div class="ads-menu">
+<details class="abl-dropdown">
+  <summary class="abl-btn" aria-label="Compared with {{ compared_with }}">{{ icon("history") }} {{ {"previous": "vs. previous", "year": "vs. last year", "none": "No comparison"}[compare] }}</summary>
+  <div class="abl-menu">
     {% for key, label in [("previous", "The period before"), ("year", "A year earlier, same weekdays"), ("none", "No comparison")] %}
-    <a class="ads-menu__item" href="{{ url_with(compare=key) }}"{{ ' aria-current="true"' | safe if compare == key }}>{{ label }}</a>
+    <a class="abl-menu__item" href="{{ url_with(compare=key) }}"{{ ' aria-current="true"' | safe if compare == key }}>{{ label }}</a>
     {% endfor %}
   </div>
 </details>
@@ -92,7 +92,7 @@
 {#- The row under a page's title, where the period is chosen: the same place
     whatever the title's length. -#}
 {% macro period_bar() %}
-<div class="ads-cluster ads-gap-sm">{{ range_picker() }}</div>
+<div class="abl-cluster abl-gap-sm">{{ range_picker() }}</div>
 {% endmacro %}
 
 {#- A project's icon: its site's favicon (or an uploaded image), served by us; its
@@ -104,22 +104,22 @@
 
 {# An empty state: what's missing, and the way forward. #}
 {% macro empty(title, text, href="", action="") %}
-<div class="ads-card"><div class="ads-card__body ads-stack ads-gap-sm">
-  <h2 class="ads-card__title">{{ title }}</h2>
-  <p class="ads-muted">{{ text }}</p>
-  {% if href %}<div><a class="ads-btn ads-btn--primary" href="{{ href }}">{{ action }}</a></div>{% endif %}
+<div class="abl-card"><div class="abl-card__body abl-stack abl-gap-sm">
+  <h2 class="abl-card__title">{{ title }}</h2>
+  <p class="abl-muted">{{ text }}</p>
+  {% if href %}<div><a class="abl-btn abl-btn--primary" href="{{ href }}">{{ action }}</a></div>{% endif %}
 </div></div>
 {% endmacro %}
 
 {# Checks (housekeeping.health.Check): each one's state, what it found and what to do. #}
 {% macro checks(checks) %}
-<ul class="ads-list aa-rows aa-issues">
+<ul class="abl-list aa-rows aa-issues">
   {% for check in checks %}
   <li>
-    <span class="ads-status {{ tones[check.tone] }}"><span class="ads-status__dot"></span>{{ check.name }}</span>
+    <span class="abl-status {{ tones[check.tone] }}"><span class="abl-status__dot"></span>{{ check.name }}</span>
     <div>
       <div><strong>{{ check.summary }}</strong></div>
-      {% if check.detail %}<div class="ads-muted">{{ check.detail }}</div>{% endif %}
+      {% if check.detail %}<div class="abl-muted">{{ check.detail }}</div>{% endif %}
     </div>
     <span></span>
   </li>
@@ -132,6 +132,6 @@
 {% macro copyable(text, label) %}
 <div class="aa-copy">
   <pre class="aa-code" aria-label="{{ label }}">{{ text }}</pre>
-  <button type="button" class="ads-btn ads-btn--ghost ads-btn--sm" data-aa-copy aria-label="Copy the {{ label | lower }}">{{ icon("copy") }} Copy</button>
+  <button type="button" class="abl-btn abl-btn--ghost abl-btn--sm" data-aa-copy aria-label="Copy the {{ label | lower }}">{{ icon("copy") }} Copy</button>
 </div>
 {% endmacro %}

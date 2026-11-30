@@ -4,15 +4,15 @@
 {% block heading %}{{ "Projects matching “" ~ q ~ "”" if q else "Search" }}{% endblock %}
 {% block body %}
 {% if found %}
-<div class="ads-card">
-  <ul class="ads-list">
+<div class="abl-card">
+  <ul class="abl-list">
     {% for project in found %}
     <li>
       <div class="aa-with-icon">
         <span class="aa-project-icon">{{ m.project_icon(project) }}</span>
         <div>
-          <a href="/projects/{{ project.id }}/"><strong>{{ project.name }}</strong></a>{% if not project.is_active %} <span class="ads-badge ads-tone-neutral">archived</span>{% endif %}{% for name in sidebar.labels_of(project) %} <span class="ads-badge ads-tone-info">{{ name }}</span>{% endfor %}
-          <div class="ads-muted">{{ (hostnames.get(project.id) or project.host_patterns | map(attribute="pattern") | list) | join(", ") }}</div>
+          <a href="/projects/{{ project.id }}/"><strong>{{ project.name }}</strong></a>{% if not project.is_active %} <span class="abl-badge abl-tone-neutral">archived</span>{% endif %}{% for name in sidebar.labels_of(project) %} <span class="abl-badge abl-tone-info">{{ name }}</span>{% endfor %}
+          <div class="abl-muted">{{ (hostnames.get(project.id) or project.host_patterns | map(attribute="pattern") | list) | join(", ") }}</div>
         </div>
       </div>
     </li>
@@ -22,6 +22,6 @@
 {% elif q %}
 {{ m.empty("Nothing found", "No project's name, hostnames, sites or labels contain these words.", "/dashboard/", "Back to the overview") }}
 {% else %}
-<p class="ads-muted">Type part of a project's name, of a hostname or of a label.</p>
+<p class="abl-muted">Type part of a project's name, of a hostname or of a label.</p>
 {% endif %}
 {% endblock %}

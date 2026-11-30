@@ -1,11 +1,11 @@
 {% extends "public.html" %}
-{% block brand %}<h1 class="ads-center"><img src="{{ static }}/abilian-logo.png" alt="Abilian" width="240"><br><span class="aa-brandname">Analytics</span></h1>{% endblock %}
+{% block brand %}<h1 class="abl-center"><img src="{{ static }}/abilian-logo.png" alt="Abilian" width="240"><br><span class="aa-brandname">Analytics</span></h1>{% endblock %}
 {% block body %}
-<div class="ads-card"><div class="ads-card__body ads-stack">
+<div class="abl-card"><div class="abl-card__body abl-stack">
   <p>Know how your sites are used without tracking the people who use them: no cookies, no personal data, hosted on your own server.</p>
-  <div class="ads-cluster ads-gap-sm">
-    <a class="ads-btn ads-btn--primary" href="/dashboard/">{{ icon("login") }} Sign in</a>
-    {% if demo %}<a class="ads-btn" href="/demo/">See the demo page</a>{% endif %}
+  <div class="abl-cluster abl-gap-sm">
+    <a class="abl-btn abl-btn--primary" href="/dashboard/">{{ icon("login") }} Sign in</a>
+    {% if demo %}<a class="abl-btn" href="/demo/">See the demo page</a>{% endif %}
   </div>
 </div></div>
 {% endblock %}

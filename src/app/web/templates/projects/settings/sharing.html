@@ -1,62 +1,62 @@
 {#- A project's settings: who may read its report, with an account or a link. -#}
 {% extends "projects/settings/_page.html" %}
 {% block settings %}
-<div class="ads-split">
+<div class="abl-split">
     {# Guests: people with an account who may read this project's report, and nothing else. #}
-    <div class="ads-card" id="access">
-      <div class="ads-card__head"><h2 class="ads-card__title">People with access</h2></div>
-      <div class="ads-card__body ads-stack ads-gap-sm">
-        <p class="ads-muted">They see this project's report when they sign in, read-only, as with a share link. To let someone into every project, see <a href="/members/{{ project.organization_id }}/">Members</a>.</p>
-        {% if guest_error %}<div class="ads-alert ads-tone-danger" role="alert"><div class="ads-alert__desc">{{ guest_error }}</div></div>{% endif %}
+    <div class="abl-card" id="access">
+      <div class="abl-card__head"><h2 class="abl-card__title">People with access</h2></div>
+      <div class="abl-card__body abl-stack abl-gap-sm">
+        <p class="abl-muted">They see this project's report when they sign in, read-only, as with a share link. To let someone into every project, see <a href="/members/{{ project.organization_id }}/">Members</a>.</p>
+        {% if guest_error %}<div class="abl-alert abl-tone-danger" role="alert"><div class="abl-alert__desc">{{ guest_error }}</div></div>{% endif %}
         {% for guest in guests %}
-        <div class="ads-spread">
+        <div class="abl-spread">
           <span>{{ guest.email }}</span>
           <form method="post" action="/projects/{{ project.id }}/guests/{{ guest.id }}/delete">
-            <button class="ads-btn ads-btn--ghost ads-btn--sm" aria-label="Remove {{ guest.email }}">Remove</button>
+            <button class="abl-btn abl-btn--ghost abl-btn--sm" aria-label="Remove {{ guest.email }}">Remove</button>
           </form>
         </div>
         {% endfor %}
-        <form class="ads-cluster ads-gap-sm aa-inline-form" method="post" action="/projects/{{ project.id }}/guests/">
-          <input class="ads-input" name="email" type="email" required placeholder="Their account's email" aria-label="Email of the person to add">
-          <button class="ads-btn ads-btn--sm">{{ icon("user-plus") }} Add person</button>
+        <form class="abl-cluster abl-gap-sm aa-inline-form" method="post" action="/projects/{{ project.id }}/guests/">
+          <input class="abl-input" name="email" type="email" required placeholder="Their account's email" aria-label="Email of the person to add">
+          <button class="abl-btn abl-btn--sm">{{ icon("user-plus") }} Add person</button>
         </form>
       </div>
     </div>
     {# Share links: the report, read-only, for people without an account. #}
-    <div class="ads-card" id="sharing">
-      <div class="ads-card__head"><h2 class="ads-card__title">Share links</h2></div>
-      <div class="ads-card__body ads-stack ads-gap-sm">
-        <p class="ads-muted">Anyone with a link sees this project's report, read-only: figures and breakdowns, not the visit log or the settings. Revoke a link to close it.</p>
+    <div class="abl-card" id="sharing">
+      <div class="abl-card__head"><h2 class="abl-card__title">Share links</h2></div>
+      <div class="abl-card__body abl-stack abl-gap-sm">
+        <p class="abl-muted">Anyone with a link sees this project's report, read-only: figures and breakdowns, not the visit log or the settings. Revoke a link to close it.</p>
         {% for link in share_links %}
         {% set url = request.base_url ~ "share/" ~ link.token ~ "/" %}
-        <div class="ads-stack ads-gap-sm" id="link-{{ link.id }}">
-          <div class="ads-spread">
+        <div class="abl-stack abl-gap-sm" id="link-{{ link.id }}">
+          <div class="abl-spread">
             <strong>{{ link.label or "Untitled link" }}</strong>
             <form method="post" action="/projects/{{ project.id }}/share/{{ link.id }}/delete"
                   onsubmit="return confirm('Revoke this link? Whoever has it will no longer see the report.')">
-              <button class="ads-btn ads-btn--ghost ads-btn--sm">Revoke</button>
+              <button class="abl-btn abl-btn--ghost abl-btn--sm">Revoke</button>
             </form>
           </div>
           {{ m.copyable(url, "Link for " ~ (link.label or "untitled")) }}
           {# Embedding: which sites' pages may frame the report (CSP frame-ancestors). #}
-          <form class="ads-stack ads-gap-sm" method="post" action="/projects/{{ project.id }}/share/{{ link.id }}/embed">
-            <label class="ads-label" for="embed-{{ link.id }}">Allow embedding on</label>
+          <form class="abl-stack abl-gap-sm" method="post" action="/projects/{{ project.id }}/share/{{ link.id }}/embed">
+            <label class="abl-label" for="embed-{{ link.id }}">Allow embedding on</label>
             {% set failed = embed_error and embed_link == link.id | string %}
-            {% if failed %}<div class="ads-alert ads-tone-danger" role="alert"><div class="ads-alert__desc">{{ embed_error }}</div></div>{% endif %}
-            <div class="ads-cluster ads-gap-sm aa-inline-form">
-              <input class="ads-input" id="embed-{{ link.id }}" name="sites" value="{{ link.embed_on }}" placeholder="https://intranet.example.com" aria-describedby="embed-help-{{ link.id }}">
-              <button class="ads-btn ads-btn--sm">Save</button>
+            {% if failed %}<div class="abl-alert abl-tone-danger" role="alert"><div class="abl-alert__desc">{{ embed_error }}</div></div>{% endif %}
+            <div class="abl-cluster abl-gap-sm aa-inline-form">
+              <input class="abl-input" id="embed-{{ link.id }}" name="sites" value="{{ link.embed_on }}" placeholder="https://intranet.example.com" aria-describedby="embed-help-{{ link.id }}">
+              <button class="abl-btn abl-btn--sm">Save</button>
             </div>
-            <p class="ads-muted" id="embed-help-{{ link.id }}">The sites whose pages may show this report in a frame, space apart. A frame on a public page publishes the link: anyone can read it in the page's source.</p>
+            <p class="abl-muted" id="embed-help-{{ link.id }}">The sites whose pages may show this report in a frame, space apart. A frame on a public page publishes the link: anyone can read it in the page's source.</p>
           </form>
           {% if link.embed_on %}
           {{ m.copyable('<iframe src="' ~ url ~ '?embed" title="' ~ project.name ~ '" width="100%" height="1600"></iframe>', "Frame for " ~ (link.label or "untitled")) }}
           {% endif %}
         </div>
         {% endfor %}
-        <form class="ads-cluster ads-gap-sm aa-inline-form" method="post" action="/projects/{{ project.id }}/share/">
-          <input class="ads-input" name="label" placeholder="For whom: the client, the board…" aria-label="Who the link is for" maxlength="100">
-          <button class="ads-btn ads-btn--sm">{{ icon("share") }} New link</button>
+        <form class="abl-cluster abl-gap-sm aa-inline-form" method="post" action="/projects/{{ project.id }}/share/">
+          <input class="abl-input" name="label" placeholder="For whom: the client, the board…" aria-label="Who the link is for" maxlength="100">
+          <button class="abl-btn abl-btn--sm">{{ icon("share") }} New link</button>
         </form>
       </div>
     </div>

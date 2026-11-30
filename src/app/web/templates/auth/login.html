@@ -2,24 +2,24 @@
 {% block title %}Sign in · Abilian Analytics{% endblock %}
 {% block body %}
 {% set settings = request.app.state.settings %}
-<div class="ads-card">
-  <div class="ads-card__body ads-stack">
-    <h1 class="ads-card__title">Sign in</h1>
-    {% if error %}<div class="ads-alert ads-tone-danger" role="alert"><div class="ads-alert__desc">{{ error }}</div></div>{% endif %}
+<div class="abl-card">
+  <div class="abl-card__body abl-stack">
+    <h1 class="abl-card__title">Sign in</h1>
+    {% if error %}<div class="abl-alert abl-tone-danger" role="alert"><div class="abl-alert__desc">{{ error }}</div></div>{% endif %}
     {% if settings.oidc_issuer %}
-    <form class="ads-stack" action="/auth/oidc" method="post"><button class="ads-btn ads-btn--primary">{{ icon("login") }} Sign in with {{ settings.oidc_name }}</button></form>
-    <p class="ads-muted">Or with your password:</p>
+    <form class="abl-stack" action="/auth/oidc" method="post"><button class="abl-btn abl-btn--primary">{{ icon("login") }} Sign in with {{ settings.oidc_name }}</button></form>
+    <p class="abl-muted">Or with your password:</p>
     {% endif %}
-    <form class="ads-stack" action="/auth/login" method="post">
-      <div class="ads-field">
-        <label class="ads-label" for="email">Email</label>
-        <input class="ads-input" id="email" name="email" type="email" autocomplete="username" required autofocus>
+    <form class="abl-stack" action="/auth/login" method="post">
+      <div class="abl-field">
+        <label class="abl-label" for="email">Email</label>
+        <input class="abl-input" id="email" name="email" type="email" autocomplete="username" required autofocus>
       </div>
-      <div class="ads-field">
-        <label class="ads-label" for="password">Password</label>
-        <input class="ads-input" id="password" name="password" type="password" autocomplete="current-password" required>
+      <div class="abl-field">
+        <label class="abl-label" for="password">Password</label>
+        <input class="abl-input" id="password" name="password" type="password" autocomplete="current-password" required>
       </div>
-      <button class="ads-btn {{ 'ads-btn--primary' if not settings.oidc_issuer }}">{{ icon("login") }} Sign in</button>
+      <button class="abl-btn {{ 'abl-btn--primary' if not settings.oidc_issuer }}">{{ icon("login") }} Sign in</button>
     </form>
   </div>
 </div>

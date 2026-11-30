@@ -5,38 +5,38 @@
     page they're on. -#}
 {% set rows = breakdown.rows %}
 {% set active = filters.active() %}
-<div class="ads-cluster ads-gap-sm">
+<div class="abl-cluster abl-gap-sm">
   {% if active %}
-  <span class="ads-muted">Filtered by</span>
+  <span class="abl-muted">Filtered by</span>
   {% for name, value in active.items() %}
-  <span class="ads-chip">{{ filter_labels[name] }} is <strong>{{ value_label(name, value) }}</strong> <a class="ads-chip__x" href="{{ url_with(**{name: None}) }}" aria-label="Remove this filter">{{ icon("x") }}</a></span>
+  <span class="abl-chip">{{ filter_labels[name] }} is <strong>{{ value_label(name, value) }}</strong> <a class="abl-chip__x" href="{{ url_with(**{name: None}) }}" aria-label="Remove this filter">{{ icon("x") }}</a></span>
   {% endfor %}
   {% else %}
-  <span class="ads-muted">{{ range.label }}{{ (", compared with " ~ compared_with) if compare != "none" }}.{% if table.key %} Click a row to filter the report by it.{% endif %}</span>
+  <span class="abl-muted">{{ range.label }}{{ (", compared with " ~ compared_with) if compare != "none" }}.{% if table.key %} Click a row to filter the report by it.{% endif %}</span>
   {% endif %}
-  <a class="ads-btn ads-btn--ghost ads-btn--sm ads-push" href="csv{{ url_with(p=None) }}" download>{{ icon("download") }} CSV</a>
+  <a class="abl-btn abl-btn--ghost abl-btn--sm abl-push" href="csv{{ url_with(p=None) }}" download>{{ icon("download") }} CSV</a>
   {% if table.searchable %}
-  <form class="ads-input-icon" method="get" role="search">
+  <form class="abl-input-icon" method="get" role="search">
     {% for name, value in active.items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
     <input type="hidden" name="range" value="{{ range.key }}">
     {% if range.key == "custom" %}<input type="hidden" name="start" value="{{ start }}"><input type="hidden" name="end" value="{{ end }}">{% endif %}
     {% if embed %}<input type="hidden" name="embed" value="1">{% endif %}
-    <span class="ads-input-icon__addon">{{ icon("search") }}</span>
-    <input class="ads-input" type="search" name="q" value="{{ q }}" placeholder="Search" aria-label="Search {{ table.title | lower }}">
+    <span class="abl-input-icon__addon">{{ icon("search") }}</span>
+    <input class="abl-input" type="search" name="q" value="{{ q }}" placeholder="Search" aria-label="Search {{ table.title | lower }}">
   </form>
   {% endif %}
 </div>
 
-<div class="ads-card">
+<div class="abl-card">
   {% if rows and engagement %}
-  <div class="ads-table-scroll">
-    <table class="ads-table ads-table--nowrap ads-table--vcenter">
-      <thead><tr><th>{{ table.column }}</th><th class="ads-end">{{ table.counts }}</th>{{ m.engagement_head() }}</tr></thead>
+  <div class="abl-table-scroll">
+    <table class="abl-table abl-table--nowrap abl-table--vcenter">
+      <thead><tr><th>{{ table.column }}</th><th class="abl-end">{{ table.counts }}</th>{{ m.engagement_head() }}</tr></thead>
       <tbody>
         {% for row in rows %}
         <tr>
-          <td class="ads-truncate" title="{{ row.value }}"><a href="../../{{ url_with(q=None, page=row.value) }}">{{ row.value }}</a> <a class="ads-muted" href="../../flow/{{ url_with(q=None, p=None, page=row.value) }}">flow</a></td>
-          <td class="ads-end"><strong>{{ num(row.count) }}</strong></td>
+          <td class="abl-truncate" title="{{ row.value }}"><a href="../../{{ url_with(q=None, page=row.value) }}">{{ row.value }}</a> <a class="abl-muted" href="../../flow/{{ url_with(q=None, p=None, page=row.value) }}">flow</a></td>
+          <td class="abl-end"><strong>{{ num(row.count) }}</strong></td>
           {{ m.engagement_cells(engagement[row.value]) }}
         </tr>
         {% endfor %}
@@ -44,16 +44,16 @@
     </table>
   </div>
   {% elif rows %}
-  <div class="ads-table-scroll">
-    <table class="ads-table ads-table--nowrap ads-table--vcenter">
+  <div class="abl-table-scroll">
+    <table class="abl-table abl-table--nowrap abl-table--vcenter">
       <thead>
         <tr>
           <th>{{ table.column }}</th>
-          <th class="ads-end">{{ table.counts }}</th>
-          <th class="ads-end">Share</th>
+          <th class="abl-end">{{ table.counts }}</th>
+          <th class="abl-end">Share</th>
           {% if compare != "none" %}
-          <th class="ads-end ads-col--secondary">{{ compared_with | capitalize }}</th>
-          <th class="ads-end">Change</th>
+          <th class="abl-end abl-col--secondary">{{ compared_with | capitalize }}</th>
+          <th class="abl-end">Change</th>
           {% endif %}
         </tr>
       </thead>
@@ -61,15 +61,15 @@
         {% for row in rows %}
         {% set label = value_label(table.key, row.value) if row.value else "Unknown" %}
         <tr>
-          <td class="ads-truncate" title="{{ row.value or 'Unknown' }}">
+          <td class="abl-truncate" title="{{ row.value or 'Unknown' }}">
             {%- if table.key and row.value %}<a href="../../{{ url_with(q=None, **{table.key: row.value}) }}">{{ label }}</a>{% else %}{{ label }}{% endif -%}
-            {%- if table.key == "page" and row.value %} <a class="ads-muted" href="../../flow/{{ url_with(q=None, p=None, page=row.value) }}">flow</a>{% endif -%}
+            {%- if table.key == "page" and row.value %} <a class="abl-muted" href="../../flow/{{ url_with(q=None, p=None, page=row.value) }}">flow</a>{% endif -%}
           </td>
-          <td class="ads-end"><strong>{{ num(row.count) }}</strong></td>
-          <td class="ads-end">{{ "%.1f%%" | format(row.count * 100 / breakdown.total) }}</td>
+          <td class="abl-end"><strong>{{ num(row.count) }}</strong></td>
+          <td class="abl-end">{{ "%.1f%%" | format(row.count * 100 / breakdown.total) }}</td>
           {% if compare != "none" %}
-          <td class="ads-end ads-col--secondary">{{ num(row.previous) if row.previous is not none else "< " ~ min_visits }}</td>
-          <td class="ads-end">{{ change(row.count, row.previous) }}</td>
+          <td class="abl-end abl-col--secondary">{{ num(row.previous) if row.previous is not none else "< " ~ min_visits }}</td>
+          <td class="abl-end">{{ change(row.count, row.previous) }}</td>
           {% endif %}
         </tr>
         {% endfor %}
@@ -77,12 +77,12 @@
     </table>
   </div>
   {% else %}
-  <div class="ads-card__body"><p class="ads-muted">{{ ("Nothing matches “" ~ q ~ "”.") if q else "Nothing in this period." }}</p></div>
+  <div class="abl-card__body"><p class="abl-muted">{{ ("Nothing matches “" ~ q ~ "”.") if q else "Nothing in this period." }}</p></div>
   {% endif %}
   {% if page > 1 or breakdown.more %}
-  <div class="ads-card__foot ads-spread">
-    <span>{% if page > 1 %}<a class="ads-btn ads-btn--ghost ads-btn--sm" href="{{ url_with(p=(page - 1) if page > 2 else None) }}">{{ icon("chevron-left") }} Previous</a>{% endif %}</span>
-    <span>{% if breakdown.more %}<a class="ads-btn ads-btn--ghost ads-btn--sm" href="{{ url_with(p=page + 1) }}">Next {{ icon("chevron-right") }}</a>{% endif %}</span>
+  <div class="abl-card__foot abl-spread">
+    <span>{% if page > 1 %}<a class="abl-btn abl-btn--ghost abl-btn--sm" href="{{ url_with(p=(page - 1) if page > 2 else None) }}">{{ icon("chevron-left") }} Previous</a>{% endif %}</span>
+    <span>{% if breakdown.more %}<a class="abl-btn abl-btn--ghost abl-btn--sm" href="{{ url_with(p=page + 1) }}">Next {{ icon("chevron-right") }}</a>{% endif %}</span>
   </div>
   {% endif %}
 </div>
