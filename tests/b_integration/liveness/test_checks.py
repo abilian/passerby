@@ -164,3 +164,36 @@ async def test_a_certificate_about_to_expire_is_a_problem(world, db_session) -> 
 
     assert problem.kind == "certificate"
     assert problem.title == "www.example.com: certificate expires in 5 days"
+
+
+async def test_a_certificate_read_once_stays_until_read_again(
+    world, db_session
+) -> None:
+    """A check that couldn't read it (the site down a moment) doesn't make
+    the problem vanish, to be sent again when it comes back."""
+    project, site = await watched(world)
+    expires = NOW + timedelta(days=5)
+    db_session.add_all([
+        LivenessCheck(site_id=site.id, checked_at=NOW, ok=True, cert_expires_at=expires),
+        LivenessCheck(site_id=site.id, checked_at=NOW + FIVE_MINUTES, ok=False),
+    ])  # fmt: skip
+    await db_session.flush()
+
+    problems = await site_problems(db_session, [project], NOW + FIVE_MINUTES, "UTC")
+
+    assert [problem.kind for _, problem in problems] == ["certificate"]
+
+
+async def test_a_site_no_longer_watched_is_not_down(world, db_session) -> None:
+    """Its incident stays open, since nothing checks it any more."""
+    project, site = await watched(world)
+    web = Web()
+    web.status["www.example.com"] = 500
+    await check(db_session, web, NOW)
+    await check(db_session, web, NOW + FIVE_MINUTES)
+
+    site.liveness_url = ""
+    await db_session.flush()
+
+    assert await site_problems(db_session, [project], NOW, "UTC") == []
+    assert await db_session.scalar(select(Incident.ended_at)) is None

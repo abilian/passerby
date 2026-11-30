@@ -21,16 +21,16 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
 
-def latest_check(check: type[LivenessCheck]) -> Any:
-    """The moment of the latest check of `check`'s site, for a query that
-    keeps that check alone; over its own alias, so that it correlates with
-    the outer query's check, not with everything."""
+def latest_check(check: type[LivenessCheck], *, with_cert: bool = False) -> Any:
+    """The moment of the latest check of `check`'s site (that read its
+    certificate, `with_cert`), for a query that keeps that check alone; over
+    its own alias, so that it correlates with the outer query's check, not
+    with everything."""
     earlier = aliased(LivenessCheck)
-    return (
-        select(func.max(earlier.checked_at))
-        .where(earlier.site_id == check.site_id)
-        .scalar_subquery()
-    )
+    stmt = select(func.max(earlier.checked_at)).where(earlier.site_id == check.site_id)
+    if with_cert:
+        stmt = stmt.where(earlier.cert_expires_at.is_not(None))
+    return stmt.scalar_subquery()
 
 
 @dataclass(frozen=True)

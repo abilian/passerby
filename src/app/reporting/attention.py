@@ -231,10 +231,16 @@ async def site_problems(
     """The watched sites that are down, or whose certificate expires within
     CERT_WARNING, as their latest check found (app.liveness)."""
     projects = {project.id: project for project in owned}
+    # The sites the worker checks: one no longer watched keeps its incident.
+    watched = (
+        Site.project_id.in_(projects),
+        Site.liveness_url != "",
+        Site.archived_at.is_(None),
+    )
     down = await db.execute(
         select(Site, Incident)
         .join(Incident, Incident.site_id == Site.id)
-        .where(Site.project_id.in_(projects), Incident.ended_at.is_(None))
+        .where(*watched, Incident.ended_at.is_(None))
     )
     found = [
         (
@@ -253,9 +259,10 @@ async def site_problems(
         select(Site, LivenessCheck.cert_expires_at)
         .join(LivenessCheck, LivenessCheck.site_id == Site.id)
         .where(
-            Site.project_id.in_(projects),
-            Site.liveness_url != "",
-            LivenessCheck.checked_at == latest_check(LivenessCheck),
+            *watched,
+            # The latest reading: a check that couldn't read the certificate
+            # (the site down a moment) leaves it as it was.
+            LivenessCheck.checked_at == latest_check(LivenessCheck, with_cert=True),
             LivenessCheck.cert_expires_at < now + CERT_WARNING,
         )
     )
