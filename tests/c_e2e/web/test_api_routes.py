@@ -5,12 +5,14 @@ These tests exercise the full HTTP request/response cycle for the REST API.
 
 from __future__ import annotations
 
+from datetime import timedelta
 from uuid import uuid4
 
 import pytest
 from litestar.testing import AsyncTestClient
 
 from app.accounts.models import User, user_with_email
+from app.db import utcnow
 from app.projects.models import HostPattern, Project
 from app.reporting.models import Funnel, Goal, GoalKind
 from tests.c_e2e.conftest import add_visit
@@ -83,6 +85,24 @@ def api_user_token(db_session) -> str:
     db_session.commit()
     db_session.refresh(user)
     return token
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("why", ["deactivated", "expired"])
+async def test_a_token_stops_working(litestar_app, db_session, api_user_token, why):
+    """With the account deactivated, or past the days it was issued for."""
+    bearer = {"Authorization": f"Bearer {api_user_token}"}
+    async with AsyncTestClient(app=litestar_app) as client:
+        before = await client.get("/api/v1/me", headers=bearer)
+        user = db_session.scalars(user_with_email("api@example.com")).one()
+        if why == "deactivated":
+            user.is_active = False
+        else:
+            user.api_token_expires_at = utcnow() - timedelta(seconds=1)
+        db_session.commit()
+        after = await client.get("/api/v1/me", headers=bearer)
+
+    assert (before.status_code, after.status_code) == (200, 401)
 
 
 @pytest.fixture

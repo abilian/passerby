@@ -18,7 +18,8 @@ from app.db import utcnow
 from app.filtering.models import ExcludedReason, HostingNetwork, SpamReferrer
 from app.projects.models import HostPattern, Project, Site, UnclaimedHost
 from app.reporting import stats
-from app.reporting.models import Funnel, Goal
+from app.reporting.models import Annotation, Funnel, Goal, GoalKind, Segment
+from app.sharing.models import ShareLink
 from app.tracking.models import Event, Visit
 from tests.c_e2e.conftest import (
     E2ETestSettings,
@@ -1476,20 +1477,22 @@ async def test_funnels(litestar_app, db_session, owner, owner_cookies) -> None:
     assert left == []
 
 
-async def test_viewers_cant_add_goals(
-    litestar_app, db_session, owner, owner_cookies
+async def test_strangers_and_viewers_cant_add_goals(
+    litestar_app, db_session, owner, owner_cookies, client_user, client_cookies
 ) -> None:
-    stranger = User.new("s@example.com", "s")
-    db_session.add(stranger)
-    db_session.flush()
+    """A stranger finds no project there; a viewer may not change it."""
+    stranger = add_user(db_session, User.new("s@example.com", "s"))
     theirs = make_project(db_session, stranger, "theirs.example.com")
+    mine = make_project(db_session, owner, "mine.example.com")
+    give_role(db_session, client_user, "viewer", organization_id=mine.organization_id)
+    goal = {"kind": "event", "value": "x"}
 
     async with AsyncTestClient(app=litestar_app, cookies=owner_cookies) as client:
-        response = await client.post(
-            f"/projects/{theirs.id}/goals/", data={"kind": "event", "value": "x"}
-        )
+        by_a_stranger = await client.post(f"/projects/{theirs.id}/goals/", data=goal)
+    async with AsyncTestClient(app=litestar_app, cookies=client_cookies) as client:
+        by_a_viewer = await client.post(f"/projects/{mine.id}/goals/", data=goal)
 
-    assert response.status_code == 404
+    assert (by_a_stranger.status_code, by_a_viewer.status_code) == (404, 403)
     assert db_session.scalars(select(Goal)).all() == []
 
 
@@ -1513,3 +1516,49 @@ async def test_the_countries_map(
     assert re.search(r'world\.svg\?v=\w+#FR" style="--shade: 1\.0"', report.text)
     assert "#DE" in report.text
     assert 'class="aa-map' not in nothing.text
+
+
+async def test_a_projects_pages_reach_none_of_anothers_rows(
+    litestar_app, db_session, owner, owner_cookies
+) -> None:
+    """Each route finds the row by its id within the project in its path,
+    which its permission check is about: another project's ids change
+    nothing."""
+    stranger = add_user(db_session, User.new("s@example.com", "s"))
+    theirs = make_project(db_session, stranger, "theirs.example.com")
+    mine = make_project(db_session, owner, "mine.example.com")
+    rows = {
+        "goals": Goal(project_id=theirs.id, kind=GoalKind.EVENT, value="x"),
+        "funnels": Funnel(project_id=theirs.id, name="f", steps=[["page", "/"]]),
+        "segments": Segment(project_id=theirs.id, name="s", filters={"country": "FR"}),
+        "annotations": Annotation(project_id=theirs.id, at=utcnow(), text="n"),
+        "share": ShareLink(project_id=theirs.id, token="t" * 20, label="l"),
+        "sites": Site(
+            project_id=theirs.id,
+            hostname="theirs.example.com",
+            liveness_url="https://theirs.example.com/",
+        ),
+    }
+    db_session.add_all(rows.values())
+    db_session.commit()
+    attempts = [
+        *(f"{kind}/{rows[kind].id}/delete" for kind in rows if kind != "sites"),
+        f"share/{rows['share'].id}/embed",
+        *(f"sites/{rows['sites'].id}/{action}/" for action in ("archive", "unwatch")),
+        f"sites/{rows['sites'].id}/watch/",
+    ]
+    form = {"sites": "https://evil.example", "url": "https://theirs.example.com/x"}
+
+    async with AsyncTestClient(app=litestar_app, cookies=owner_cookies) as client:
+        for attempt in attempts:
+            await client.post(f"/projects/{mine.id}/{attempt}", data=form)
+
+    db_session.expire_all()
+    for row in rows.values():
+        assert db_session.get(type(row), row.id) is not None
+    site = db_session.get_one(Site, rows["sites"].id)
+    assert (site.archived_at, site.liveness_url) == (
+        None,
+        "https://theirs.example.com/",
+    )
+    assert db_session.get_one(ShareLink, rows["share"].id).embed_on == ""

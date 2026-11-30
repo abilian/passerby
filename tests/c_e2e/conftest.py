@@ -6,7 +6,10 @@ They test the application as a black box through its HTTP interface.
 
 from __future__ import annotations
 
+import atexit
 import os
+import shutil
+import tempfile
 
 # Import these at runtime for Dishka to resolve type hints
 from collections.abc import (  # noqa: TC003 - Dishka needs this at runtime
@@ -45,9 +48,19 @@ if TYPE_CHECKING:
 
     from app.filtering.models import ExcludedReason
 
+# This run's files, outside the checkout: another run, in parallel, has its
+# own. (A killed run leaves them to the system's temporary directory.)
+RUN_DIR = Path(tempfile.mkdtemp(prefix="abilian-analytics-e2e-"))
+
+
+@atexit.register
+def _remove_run_dir() -> None:
+    shutil.rmtree(RUN_DIR, ignore_errors=True)
+
+
 # SQLite file by default; set TEST_DATABASE_URL to a PostgreSQL database
 # (e.g. postgresql:///abilian_analytics_test) to run against it instead.
-TEST_DB_PATH = "test_e2e.db"
+TEST_DB_PATH = RUN_DIR / "test_e2e.db"
 TEST_DB_URI = os.environ.get("TEST_DATABASE_URL", f"sqlite:///{TEST_DB_PATH}")
 TEST_DB_URI_ASYNC = Settings(DATABASE_URL=TEST_DB_URI, DEBUG=True).async_database_url
 
@@ -58,6 +71,8 @@ class E2ETestSettings(Settings):
     model_config = {"env_file": None}
 
     database_url: str = Field(default=TEST_DB_URI_ASYNC, alias="DATABASE_URL")
+    # An empty directory, not the developer's databases in data/geoip.
+    geoip_dir: str = Field(default=str(RUN_DIR / "geoip"), alias="GEOIP_DIR")
     # Development mode: plain-HTTP cookies, which the test client keeps.
     debug: bool = True
     secret_key: str = "e2e-test-secret-key-for-testing-only"
@@ -90,7 +105,7 @@ def db_session() -> Generator[Session, None, None]:
             drop_tables(connection)
         engine.dispose()
         if TEST_DB_URI.startswith("sqlite"):
-            Path(TEST_DB_PATH).unlink(missing_ok=True)
+            TEST_DB_PATH.unlink(missing_ok=True)
 
 
 class TestCoreProvider(CoreProvider):

@@ -14,7 +14,7 @@ import pytest
 from litestar.testing import AsyncTestClient
 
 from app.accounts.models import User
-from tests.c_e2e.conftest import add_user, signed_in
+from tests.c_e2e.conftest import E2ETestSettings, add_user, create_test_app, signed_in
 
 
 def extract_cookie(response, cookie_name: str = "aa_session") -> tuple[str, str]:
@@ -309,3 +309,24 @@ class TestTimezone:
             response = await client.post("/auth/timezone", json={"timezone": "UTC"})
 
         assert response.status_code == 401
+
+
+@pytest.mark.anyio
+async def test_in_production_the_cookie_is_secure_both_ways(test_user) -> None:
+    """Set and cleared over HTTPS only: the attribute that development
+    mode leaves out, which every other test runs in."""
+    # Copied, not validated: the test's key is a placeholder, refused outside
+    # development mode.
+    settings = E2ETestSettings().model_copy(update={"debug": False})
+    app = create_test_app(settings)
+    async with AsyncTestClient(app=app) as client:
+        login = await client.post(
+            "/auth/login",
+            data={"email": "test@example.com", "password": "testpass123"},
+            follow_redirects=False,
+        )
+        client.cookies.set(*extract_cookie(login))
+        logout = await client.post("/auth/logout", follow_redirects=False)
+
+    for response in (login, logout):
+        assert "secure" in response.headers.get("set-cookie", "").lower()

@@ -73,11 +73,15 @@ async def engine(tmp_path: Path) -> AsyncGenerator[AsyncEngine]:
 
 
 @pytest.fixture
-def litestar_app(monkeypatch: pytest.MonkeyPatch) -> Generator[Litestar]:
+def litestar_app(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> Generator[Litestar]:
     """Create Litestar app for testing, on the test database, in debug mode
     (which accepts the placeholder secret key), whatever the environment."""
     monkeypatch.setenv("DATABASE_URL", test_database_url())
     monkeypatch.setenv("DEBUG", "true")
+    # An empty directory, not the developer's databases in data/geoip.
+    monkeypatch.setenv("GEOIP_DIR", str(tmp_path / "geoip"))
     get_settings.cache_clear()
     yield create_app()
     get_settings.cache_clear()

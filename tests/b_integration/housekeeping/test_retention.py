@@ -63,12 +63,13 @@ async def test_project_retention(db_session, world) -> None:
     short = await world.site(await world.project(retention_days=90))
     forever = await world.site(await world.project())
     await world.visit(short, NOW - timedelta(days=91))
-    await world.visit(short, NOW - timedelta(days=89))
-    await world.visit(forever, NOW - timedelta(days=91))
+    recent = await world.visit(short, NOW - timedelta(days=89))
+    kept = await world.visit(forever, NOW - timedelta(days=91))
 
     purged = await purge(db_session, NOW, excluded_days=30)
 
     assert purged.visits == 1
+    assert set(await db_session.scalars(select(Visit.id))) == {recent.id, kept.id}
     assert await remaining(db_session) == (2, 2)
 
 

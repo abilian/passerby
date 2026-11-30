@@ -28,6 +28,7 @@ async def test_choose_email_reports(
 ) -> None:
     lab = make_project(db_session, owner, "lab.example.com", name="Lab")
     shop = make_project(db_session, owner, "shop.example.com", name="Shop")
+    before = utcnow().date()
 
     async with AsyncTestClient(app=mailing_app, cookies=owner_cookies) as client:
         page = await client.get("/account/")
@@ -49,8 +50,9 @@ async def test_choose_email_reports(
         lab.id,
         Frequency.MONTHLY,
     )
-    # Asked for today: the first report goes on the next 1st.
-    assert subscription.last_sent_on == utcnow().date()  # the owner's zone: UTC
+    # Asked for today: the first report goes on the next 1st. (Today, in
+    # the owner's zone, UTC: either side of a midnight the test crossed.)
+    assert subscription.last_sent_on in {before, utcnow().date()}
     assert '<option value="monthly" selected>' in again.text
 
 

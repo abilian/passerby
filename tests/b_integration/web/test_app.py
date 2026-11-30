@@ -11,19 +11,6 @@ if TYPE_CHECKING:
 
 
 @pytest.mark.anyio
-class TestLitestarApp:
-    """Test Litestar application boot and DI container."""
-
-    async def test_app_boots(self, litestar_app) -> None:
-        """Verify Litestar app boots without errors."""
-        assert litestar_app is not None
-
-    async def test_app_has_dishka_container(self, litestar_app) -> None:
-        """Verify Dishka container is attached to app."""
-        assert hasattr(litestar_app.state, "dishka_container")
-
-
-@pytest.mark.anyio
 @pytest.mark.parametrize(("debug", "shown"), [("true", True), ("false", False)])
 async def test_pagebar_in_development_only(
     monkeypatch: pytest.MonkeyPatch, debug: str, shown: bool

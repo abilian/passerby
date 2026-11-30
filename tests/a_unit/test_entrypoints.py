@@ -43,7 +43,13 @@ def test_procfiles_start_the_app() -> None:
 def test_the_layout_checks_out(procfile: str, layout: str, tmp_path: Path) -> None:
     """`myxo check` imports the layout's services (the web app, the jobs) and
     their schedules, and refuses a service no entry point declares."""
-    env = {**os.environ, "DATABASE_URL": f"sqlite:///{tmp_path}/db.sqlite3"}
+    # Nothing from the developer's shell: the layout reads HOST and PORT,
+    # Myxo its own variables.
+    env = {
+        "PATH": os.environ.get("PATH", ""),
+        "HOME": str(tmp_path),
+        "DATABASE_URL": f"sqlite:///{tmp_path}/db.sqlite3",
+    }
     # ken: S603 - the command is built from this repository's own Procfiles
     # and sys.executable, never from user input.
     result = subprocess.run(  # noqa: S603

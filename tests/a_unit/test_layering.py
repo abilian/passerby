@@ -6,6 +6,8 @@ See https://github.com/jwbargsten/pytest-archon
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 from pytest_archon import archrule
 
@@ -23,6 +25,20 @@ LAYERS = [
     ["app.worker"],
     ["app.web", "app.cli"],
 ]
+# Run by Alembic, apart from the app: it imports what the schema needs.
+UNLAYERED = {"app.migrations"}
+
+
+def test_every_package_has_its_layer() -> None:
+    """A new package, or module, gets a rule the day it appears."""
+    root = Path(__file__).resolve().parents[2] / "src" / "app"
+    found = {
+        f"app.{path.stem}"
+        for path in root.iterdir()
+        if (path.is_dir() and (path / "__init__.py").exists())
+        or (path.suffix == ".py" and path.stem != "__init__")
+    }
+    assert found - UNLAYERED == {p for layer in LAYERS for p in layer}
 
 
 def forbidden(package: str) -> list[str]:

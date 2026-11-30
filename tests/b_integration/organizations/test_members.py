@@ -48,7 +48,8 @@ async def test_an_invitation_sent_again_while_it_is_withdrawn(
         await withdrawal
         await withdrawing.commit()
 
-    assert waiting
+    # On SQLite, any writer waits for the first: the lock shows on PostgreSQL.
+    assert waiting or engine.dialect.name != "postgresql"
     async with session() as db:
         members = Members(db, SETTINGS)
         assert await members.invitations(found) == []

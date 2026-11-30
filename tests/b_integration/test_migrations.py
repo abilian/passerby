@@ -3,6 +3,8 @@ what the database holds."""
 
 from __future__ import annotations
 
+import os
+from contextlib import ExitStack, contextmanager
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 from uuid import UUID, uuid4
@@ -10,7 +12,7 @@ from uuid import UUID, uuid4
 import pytest
 from advanced_alchemy.types import GUID, DateTimeUTC
 from alembic import command
-from sqlalchemy import column, create_engine, table, text
+from sqlalchemy import column, create_engine, make_url, table, text
 
 from app.accounts.roles import ROLE_ROWS
 from app.config import get_settings
@@ -26,17 +28,40 @@ if TYPE_CHECKING:
 ANN, BOB, CY, LAB = (UUID(int=n) for n in (1, 2, 3, 4))
 
 
+@contextmanager
+def database_beside(server: str) -> Generator[str]:
+    """A PostgreSQL database beside the test one, for one test: its URL."""
+    admin = create_engine(server, isolation_level="AUTOCOMMIT")
+    name = f"{make_url(server).database}_migrations"
+    with admin.connect() as db:
+        db.execute(text(f'DROP DATABASE IF EXISTS "{name}"'))
+        db.execute(text(f'CREATE DATABASE "{name}"'))
+    try:
+        yield make_url(server).set(database=name).render_as_string(hide_password=False)
+    finally:
+        with admin.connect() as db:
+            db.execute(text(f'DROP DATABASE "{name}"'))
+        admin.dispose()
+
+
 @pytest.fixture
 def engine(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Generator[Engine]:
-    """A database of its own, that Alembic migrates."""
-    url = f"sqlite:///{tmp_path / 'db.sqlite3'}"
-    monkeypatch.setenv("DATABASE_URL", url)
-    monkeypatch.setenv("DEBUG", "true")
-    get_settings.cache_clear()
-    engine = create_engine(url)
-    yield engine
-    engine.dispose()
-    get_settings.cache_clear()
+    """A database of its own, that Alembic migrates: a SQLite file, or with
+    TEST_DATABASE_URL, a PostgreSQL database made for the test beside it."""
+    with ExitStack() as stack:
+        server = os.environ.get("TEST_DATABASE_URL")
+        url = (
+            stack.enter_context(database_beside(server))
+            if server
+            else f"sqlite:///{tmp_path / 'db.sqlite3'}"
+        )
+        monkeypatch.setenv("DATABASE_URL", url)
+        monkeypatch.setenv("DEBUG", "true")
+        get_settings.cache_clear()
+        engine = create_engine(url)
+        yield engine
+        engine.dispose()
+        get_settings.cache_clear()
 
 
 def test_migrations_match_the_models(engine: Engine) -> None:
@@ -56,6 +81,12 @@ STORED: dict[type, TypeEngine[Any]] = {
     UUID: GUID(length=16),
     datetime: DateTimeUTC(timezone=True),
 }
+
+
+def uuid(stored: UUID | bytes) -> UUID:
+    """A UUID as read without its column's type: PostgreSQL's own type, or
+    the 16 bytes SQLite keeps."""
+    return stored if isinstance(stored, UUID) else UUID(bytes=stored)
 
 
 def insert(db: Connection, into: str, **values: object) -> None:
@@ -154,7 +185,10 @@ def test_organizations_take_the_projects_over(engine: Engine) -> None:
     with engine.connect() as db:
         project = db.execute(text("select owner_id from project")).scalar_one()
         viewers = db.execute(text("select project_id, user_id from project_viewer"))
-        assert (project, viewers.all()) == (ANN.bytes, [(LAB.bytes, BOB.bytes)])
+        assert (uuid(project), [tuple(map(uuid, row)) for row in viewers]) == (
+            ANN,
+            [(LAB, BOB)],
+        )
     assert assignments(engine) == {
         ("s-ann", "builtin:superuser", "GLOBAL", None),
         ("s-cy", "analytics:staff", "GLOBAL", None),

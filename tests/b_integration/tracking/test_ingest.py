@@ -14,7 +14,12 @@ from sqlalchemy import func, select
 from app.accounts.models import User
 from app.accounts.users import personal_organization
 from app.config import Settings
-from app.filtering.models import ExcludedReason
+from app.filtering.models import (
+    BlockedCountry,
+    ExcludedReason,
+    HostingNetwork,
+    SpamReferrer,
+)
 from app.projects.models import HostPattern, Project, Site, StatusEnum, UnclaimedHost
 from app.tracking.geoip import GeoInfo, GeoIP
 from app.tracking.ingest import (
@@ -35,14 +40,22 @@ pytestmark = pytest.mark.anyio
 FIREFOX = "Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0"
 
 
-class FakeGeoIP(GeoIP):
-    """Every address is in France, on a residential network."""
+# Where the tests' addresses are; the others are in France, on a
+# residential network.
+PLACES = {
+    "198.51.100.9": GeoInfo(country="CN", asn=3215, asn_org="Orange"),
+    "198.51.100.10": GeoInfo(country="FR", asn=64500, asn_org="A host"),
+    "198.51.100.11": GeoInfo(country="FR", asn=64501, asn_org="Another host"),
+    "198.51.100.12": GeoInfo(country="DE", asn=3215, asn_org="Orange"),
+}
 
+
+class FakeGeoIP(GeoIP):
     def __init__(self) -> None:
         pass
 
     def lookup(self, ip: IPAddress) -> GeoInfo:
-        return GeoInfo(country="FR", asn=3215, asn_org="Orange")
+        return PLACES.get(str(ip), GeoInfo(country="FR", asn=3215, asn_org="Orange"))
 
 
 def hit(url: str = "https://a.lab.example.com/page", **overrides: Any) -> Hit:
@@ -458,6 +471,49 @@ async def test_the_unclaimed_list_is_capped(db_session, ingestor) -> None:
         select(UnclaimedHost.hits).where(UnclaimedHost.hostname == "0.example.net")
     )
     assert listed == 2
+
+
+@pytest.mark.parametrize(
+    ("url", "ip", "referrer", "reason"),
+    [
+        # The instance's lists, which its administrators keep.
+        ("https://a.lab.example.com/", "198.51.100.10", "", ExcludedReason.DATACENTER),
+        ("https://a.lab.example.com/", "198.51.100.9", "", ExcludedReason.COUNTRY),
+        (
+            "https://a.lab.example.com/",
+            "203.0.113.7",
+            "https://spam.example.net/x",
+            ExcludedReason.REFERRER_SPAM,
+        ),
+        # The project's own, and only for it.
+        ("https://a.shop.example.com/", "198.51.100.11", "", ExcludedReason.DATACENTER),
+        ("https://a.shop.example.com/", "198.51.100.12", "", ExcludedReason.COUNTRY),
+        ("https://a.lab.example.com/", "198.51.100.11", "", None),
+        ("https://a.lab.example.com/", "198.51.100.12", "", None),
+    ],
+)
+async def test_the_lists_in_the_database(
+    db_session, ingestor, url: str, ip: str, referrer: str, reason
+) -> None:
+    await make_project(db_session, "*.lab.example.com")
+    await make_project(
+        db_session,
+        "*.shop.example.com",
+        name="Shop",
+        blocked_countries="DE",
+        excluded_asns="64501",
+    )
+    db_session.add_all([
+        HostingNetwork(asn=64500, org="A host"),
+        BlockedCountry(code="CN"),
+        SpamReferrer(domain="spam.example.net"),
+    ])  # fmt: skip
+    await db_session.flush()
+
+    await ingestor.record(hit(url, ip=ip_address(ip), referrer=referrer), NOW)
+
+    visit = (await db_session.scalars(select(Visit))).one()
+    assert visit.excluded_reason is reason
 
 
 async def test_referrer_spam_is_tagged(db_session, ingestor) -> None:
