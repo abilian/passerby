@@ -5,8 +5,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
-from urllib.parse import urlsplit
 
+import httpx
 from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import aliased
 
@@ -46,14 +46,15 @@ class Uptime:
 
 def watchable(url: str, hostname: str) -> bool:
     """Whether a site may be checked at this address: http or https, on the
-    site's own hostname. The worker requests it: any other host would make
-    the server probe addresses of someone's choice."""
+    site's own hostname, and one httpx can request (its parser is stricter
+    than urlsplit's: a port that isn't a number, an IPv4 address past 255).
+    The worker requests it: any other host would make the server probe
+    addresses of someone's choice."""
     try:
-        parts = urlsplit(url)
-        host = parts.hostname
-    except ValueError:  # a bracketed host that isn't an address
+        parsed = httpx.URL(url)
+    except httpx.InvalidURL:
         return False
-    return parts.scheme in {"http", "https"} and host == hostname
+    return parsed.scheme in {"http", "https"} and parsed.host == hostname
 
 
 async def uptimes(db: AsyncSession, project_id: UUID, now: datetime) -> list[Uptime]:

@@ -28,6 +28,7 @@ from app.db import utcnow
 from app.demo.traffic import announcement, tick
 from app.housekeeping.retention import purge
 from app.liveness.checks import TIMEOUT as LIVENESS_TIMEOUT, check_sites
+from app.net import PublicOnly
 from app.reporting.stats import AsyncStatsService
 from app.tracking.geoip import (
     KINDS,
@@ -141,7 +142,9 @@ class Worker(Service):
         now = utcnow()
         async with (
             transaction() as session,
-            httpx.AsyncClient(timeout=WEBHOOK_TIMEOUT) as client,
+            httpx.AsyncClient(
+                timeout=WEBHOOK_TIMEOUT, transport=PublicOnly()
+            ) as client,
         ):
             sender = Sender(client, get_settings(), now)
             await send_alerts(AsyncStatsService(session, now), sender)
@@ -155,8 +158,9 @@ class Worker(Service):
                 timeout=LIVENESS_TIMEOUT,
                 follow_redirects=True,
                 headers={"user-agent": "Abilian Analytics liveness check"},
+                transport=PublicOnly(),
             ) as sites,
-            httpx.AsyncClient(timeout=WEBHOOK_TIMEOUT) as hooks,
+            httpx.AsyncClient(timeout=WEBHOOK_TIMEOUT, transport=PublicOnly()) as hooks,
         ):
             changes = await check_sites(session, sites, now)
             await session.commit()  # the checks stay, should a message fail

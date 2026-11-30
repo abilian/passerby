@@ -7,6 +7,7 @@ from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Annotated, Any
 from urllib.parse import parse_qs, urlencode, urlsplit
 
+import httpx
 import pycountry
 from litestar.datastructures import MutableScopeHeaders
 from litestar.enums import RequestEncodingType
@@ -236,13 +237,12 @@ def parse_webhook(text: str) -> str:
     if not url:
         return ""
     try:
-        parts = urlsplit(url)
-        hostname = parts.hostname
-    except ValueError as e:  # a bracketed host that isn't an address
+        parsed = httpx.URL(url)  # as the worker will request it
+    except httpx.InvalidURL as e:
         raise FormError(msg) from e
     if (
-        parts.scheme not in {"http", "https"}
-        or not hostname
+        parsed.scheme not in {"http", "https"}
+        or not parsed.host
         or len(url) > MAX_WEBHOOK_URL
     ):
         raise FormError(msg)

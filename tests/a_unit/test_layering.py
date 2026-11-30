@@ -12,7 +12,7 @@ from pytest_archon import archrule
 # From the bottom up. A package imports only from the layers below its own:
 # never from above, nor from a neighbour on its layer.
 LAYERS = [
-    ["app.db", "app.config", "app.text"],
+    ["app.db", "app.config", "app.text", "app.net"],
     ["app.mail"],
     ["app.accounts"],
     ["app.projects"],

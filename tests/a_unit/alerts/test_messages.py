@@ -31,6 +31,9 @@ def test_a_site_is_watched_on_its_own_hostname() -> None:
     assert not watchable("https://example.com.evil.net/", "example.com")
     assert not watchable("ftp://example.com/", "example.com")
     assert not watchable("http://[x/", "example.com")
+    # Addresses urlsplit takes and httpx refuses: one would stop every check.
+    assert not watchable("https://example.com:443x/", "example.com")
+    assert not watchable("http://300.1.1.1/", "300.1.1.1")
 
 
 def test_incident_messages() -> None:

@@ -15,9 +15,12 @@ import httpx
 from sqlalchemy import delete, select
 
 from app.liveness.models import MAX_REASON, Incident, LivenessCheck
+from app.net import NotPublic, public_address, resolve
 from app.projects.models import Project, Site, StatusEnum
 
 if TYPE_CHECKING:
+    from collections.abc import Awaitable, Callable
+
     from sqlalchemy import Select
     from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -55,23 +58,27 @@ def failure(error: httpx.HTTPError) -> str:
     return (str(error) or type(error).__name__)[:MAX_REASON]
 
 
-async def cert_expiry(url: str) -> datetime | None:
+async def cert_expiry(
+    url: str, resolver: Callable[[str], Awaitable[list[str]]] = resolve
+) -> datetime | None:
     """When the TLS certificate of an https address expires; None over http,
-    or when it can't be read (the request itself says why)."""
+    or when it can't be read (the request itself says why). From the public
+    address the name resolves to, as the request was sent (app.net)."""
     parts = urlsplit(url)
     if parts.scheme != "https" or not parts.hostname:
         return None
     try:
+        address = await public_address(url, resolver)
         _, writer = await asyncio.wait_for(
             asyncio.open_connection(
-                parts.hostname,
+                address,
                 parts.port or HTTPS_PORT,
                 ssl=ssl.create_default_context(),
                 server_hostname=parts.hostname,
             ),
             TIMEOUT,
         )
-    except OSError:  # ssl.SSLError and TimeoutError are OSErrors
+    except (OSError, NotPublic):  # ssl.SSLError and TimeoutError are OSErrors
         return None
     cert = writer.get_extra_info("peercert")
     writer.close()
@@ -92,7 +99,9 @@ async def probe(client: httpx.AsyncClient, url: str) -> Probe:
         ok=ok,
         status=response.status_code,
         response_ms=round((time.monotonic() - started) * 1000),
-        reason="" if ok else f"HTTP {response.status_code} {response.reason_phrase}",
+        reason=""
+        if ok
+        else f"HTTP {response.status_code} {response.reason_phrase}"[:MAX_REASON],
         cert_expires_at=await cert_expiry(url),
     )
 

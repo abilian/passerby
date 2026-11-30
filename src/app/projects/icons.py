@@ -15,17 +15,17 @@ import asyncio
 import base64
 import binascii
 import io
-import ipaddress
 import logging
-import socket
 from dataclasses import dataclass
 from hashlib import sha256
 from html.parser import HTMLParser
 from typing import TYPE_CHECKING
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import urljoin
 
 import httpx
 from PIL import Image
+
+from app.net import pinned, public_address, resolve
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
@@ -184,61 +184,6 @@ def icon_links(html: str) -> list[str]:
     return [href for _, (_, href) in ranked]
 
 
-async def resolve(hostname: str) -> list[str]:
-    """The addresses a hostname resolves to."""
-    infos = await asyncio.get_running_loop().getaddrinfo(
-        hostname, None, type=socket.SOCK_STREAM
-    )
-    return [str(info[4][0]) for info in infos]
-
-
-async def _check_public(
-    url: str, resolver: Callable[[str], Awaitable[list[str]]]
-) -> str:
-    """The public address to fetch a URL from; IconError for a URL that
-    isn't HTTP(S) on a public address: no fetching our own server, a private
-    network or a cloud metadata service for a project owner who names one as
-    a hostname."""
-    parts = urlsplit(url)
-    if parts.scheme not in {"http", "https"} or not parts.hostname:
-        msg = f"Not a web address: {url}"
-        raise IconError(msg)
-    try:
-        # An address in the URL is checked as it is, without asking anyone.
-        addresses = [str(ipaddress.ip_address(parts.hostname))]
-    except ValueError:
-        addresses = []
-    try:
-        addresses = addresses or await resolver(parts.hostname)
-    except OSError as e:
-        msg = f"Unknown host: {parts.hostname}"
-        raise IconError(msg) from e
-    if not addresses or not all(
-        ipaddress.ip_address(address).is_global for address in addresses
-    ):
-        msg = f"Not a public address: {parts.hostname}"
-        raise IconError(msg)
-    return addresses[0]
-
-
-def _pinned(url: str, address: str) -> tuple[str, dict[str, str], dict[str, str]]:
-    """A request for `url` sent to the address that was checked: the URL
-    with the address for host, the name in the Host header, and for TLS
-    (`sni_hostname`, which the certificate is checked against). Resolving
-    the name again on connecting would let a DNS answer that changes in
-    between (rebinding) send us to an address never checked."""
-    parts = urlsplit(url)
-    host = f"[{address}]" if ":" in address else address
-    if parts.port:
-        host += f":{parts.port}"
-    name = parts.netloc.rpartition("@")[2]
-    return (
-        parts._replace(netloc=host).geturl(),
-        {"host": name},
-        {"sni_hostname": parts.hostname or ""},
-    )
-
-
 async def _get(
     client: httpx.AsyncClient,
     url: str,
@@ -248,9 +193,9 @@ async def _get(
     """A URL's body, up to `limit` bytes, and the URL it ended at. Redirects
     are followed by hand, so each one's target is checked too."""
     for _ in range(MAX_REDIRECTS + 1):
-        pinned, headers, extensions = _pinned(url, await _check_public(url, resolver))
+        target, headers, extensions = pinned(url, await public_address(url, resolver))
         async with client.stream(
-            "GET", pinned, headers=headers, extensions=extensions
+            "GET", target, headers=headers, extensions=extensions
         ) as response:
             if response.is_redirect and "location" in response.headers:
                 url = _join(url, response.headers["location"])
