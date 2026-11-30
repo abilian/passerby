@@ -22,6 +22,7 @@ from app.reporting.models import Funnel, Goal
 from app.tracking.models import Event, Visit
 from tests.c_e2e.conftest import (
     E2ETestSettings,
+    add_user,
     add_visit,
     create_test_app,
     make_project,
@@ -144,6 +145,30 @@ async def test_a_pattern_cannot_be_claimed_twice(
 
     assert response.status_code == 400
     assert "Already claimed" in response.text
+
+
+async def test_a_pattern_cannot_overlap_another_organizations(
+    litestar_app, db_session, owner, owner_cookies
+) -> None:
+    """The most specific pattern takes a hostname's hits: a narrower one would
+    take them from the other organization, and a wider one would be theirs to
+    take. Within an organization, it's how its projects share a domain."""
+    stranger = add_user(db_session, User.new("s@example.com", "s"))
+    make_project(db_session, stranger, "*.b-corp.com", "shop.a-corp.com", name="Theirs")
+    make_project(db_session, owner, "*.example.com", name="All")
+
+    async with AsyncTestClient(app=litestar_app, cookies=owner_cookies) as client:
+
+        async def create(patterns: str) -> int:
+            data = {"name": "Mine", "patterns": patterns}
+            response = await client.post("/projects/create/", data=data)
+            return response.status_code
+
+        refused = [await create(p) for p in ("shop.b-corp.com", "*.a-corp.com")]
+        # `*.b-corp.com` doesn't match the bare domain.
+        allowed = [await create(p) for p in ("b-corp.com", "shop.example.com")]
+
+    assert (refused, allowed) == ([400, 400], [200, 200])
 
 
 async def test_update_settings(litestar_app, db_session, owner, owner_cookies) -> None:

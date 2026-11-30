@@ -46,6 +46,7 @@ from app.projects.models import (
     StatusEnum,
     UnclaimedHost,
     candidate_patterns,
+    patterns_overlap,
 )
 from app.reporting.models import Annotation, Funnel, Goal, Segment
 from app.sharing.models import ShareLink
@@ -148,19 +149,43 @@ async def apply_general(db: AsyncSession, project: Project, form: GeneralForm) -
         msg = "The name is required."
         raise FormError(msg)
     patterns = parse_patterns(form.patterns)
-    taken = await db.scalars(
-        select(HostPattern.pattern)
-        .where(HostPattern.pattern.in_(patterns))
-        .where(HostPattern.project_id != project.id)
-    )
-    if taken_list := list(taken):
-        msg = f"Already claimed by another project: {', '.join(taken_list)}"
-        raise FormError(msg)
+    await refuse_claimed(db, project, patterns)
     project.name = name
     existing = {p.pattern: p for p in project.host_patterns}
     project.host_patterns = [
         existing.get(pattern) or HostPattern(pattern=pattern) for pattern in patterns
     ]
+
+
+async def refuse_claimed(
+    db: AsyncSession, project: Project, patterns: list[str]
+) -> None:
+    """FormError if another project claims one of the patterns, or if one
+    overlaps a pattern of another organization's. The most specific pattern
+    takes a hostname's hits: `shop.example.com` would take them from the
+    organization claiming `*.example.com`, and the other way around."""
+    others = await db.execute(
+        select(HostPattern.pattern, Project.organization_id)
+        .join(Project)
+        .where(HostPattern.project_id != project.id)
+    )
+    taken: list[str] = []
+    overlapping: list[str] = []
+    for theirs, organization_id in others.tuples():
+        for pattern in patterns:
+            if pattern == theirs:
+                taken.append(pattern)
+            elif organization_id != project.organization_id and patterns_overlap(
+                pattern, theirs
+            ):
+                overlapping.append(pattern)
+    if taken:
+        msg = f"Already claimed by another project: {', '.join(taken)}"
+        raise FormError(msg)
+    if overlapping:
+        listed = ", ".join(dict.fromkeys(overlapping))
+        msg = f"Overlaps what another organization claims: {listed}"
+        raise FormError(msg)
 
 
 def chosen_labels(
@@ -538,14 +563,15 @@ class ProjectsController(Controller):
             raise NotFoundException(detail="No such hostname")
         if data.pattern not in suggested_patterns(host.hostname):
             error = f"{data.pattern} doesn't cover {host.hostname}"
-        elif await db.scalar(
-            select(HostPattern).where(HostPattern.pattern == data.pattern)
-        ):
-            error = f"{data.pattern} is already claimed by a project"
         else:
-            project.host_patterns.append(HostPattern(pattern=data.pattern))
-            await db.delete(host)
-            return Redirect(path=settings_url(project))
+            try:
+                await refuse_claimed(db, project, [data.pattern])
+            except FormError as e:
+                error = str(e)
+            else:
+                project.host_patterns.append(HostPattern(pattern=data.pattern))
+                await db.delete(host)
+                return Redirect(path=settings_url(project))
         return await unclaimed_page(user, sidebar, host_repo, error, status_code=400)
 
     @post("/unclaimed/{host_id:uuid}/dismiss/", guards=[staff_guard])

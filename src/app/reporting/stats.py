@@ -716,7 +716,7 @@ class AsyncStatsService:
         rows = await self.session.execute(
             self._events(
                 select(
-                    Site.project_id,
+                    Event.project_id,
                     Site.hostname,
                     func.count(distinct(case((event_now, Event.visit_id)))),
                     func.count(distinct(case((~event_now, Event.visit_id)))),
@@ -726,7 +726,7 @@ class AsyncStatsService:
             )
             .join(Site, Site.id == Event.site_id)
             .where(Event.project_id.in_(ids))
-            .group_by(Site.project_id, Site.hostname)
+            .group_by(Event.project_id, Site.hostname)
         )
         sites: dict[UUID, list[SiteShare]] = {pid: [] for pid in ids}
         for pid, hostname, visits, prev_visits, pageviews in rows.tuples():

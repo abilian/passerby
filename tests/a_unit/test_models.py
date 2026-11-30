@@ -17,6 +17,7 @@ from app.projects.models import (
     normalize_hostname,
     parse_network_list,
     parse_pattern,
+    patterns_overlap,
     referrer_host,
 )
 from app.tracking.models import Visit, campaign_query, without_query
@@ -148,6 +149,24 @@ class TestHostnames:
     def test_invalid_pattern(self, bad: str) -> None:
         with pytest.raises(ValueError, match="Not a hostname"):
             parse_pattern(bad)
+
+
+@pytest.mark.parametrize(
+    ("a", "b", "overlap"),
+    [
+        ("example.com", "example.com", True),
+        ("*.example.com", "shop.example.com", True),
+        ("*.example.com", "a.b.example.com", True),
+        ("*.example.com", "*.lab.example.com", True),
+        ("*.example.com", "example.com", False),  # not the domain itself
+        ("*.example.com", "shop.myexample.com", False),
+        ("shop.example.com", "lab.example.com", False),
+        ("*.a.example.com", "*.b.example.com", False),
+    ],
+)
+def test_patterns_overlap(a: str, b: str, overlap: bool) -> None:
+    assert patterns_overlap(a, b) is overlap
+    assert patterns_overlap(b, a) is overlap
 
 
 class TestBlockedCountries:

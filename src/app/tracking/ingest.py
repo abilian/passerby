@@ -177,17 +177,16 @@ async def find_project(db: AsyncSession, hostname: str) -> Project | None:
 
 
 async def get_site(db: AsyncSession, project: Project, hostname: str) -> Site:
-    """The site for a hostname, created on first use."""
+    """The project's site for a hostname, created on first use."""
     # ponytail: two simultaneous first hits on a new hostname race on the
     # unique constraint and one fails; the next hit succeeds.
-    site = await db.scalar(select(Site).where(Site.hostname == hostname))
+    site = await db.scalar(
+        select(Site).where(Site.project_id == project.id, Site.hostname == hostname)
+    )
     if site is None:
         site = Site(project_id=project.id, hostname=hostname)
         db.add(site)
         await db.flush()
-    elif site.project_id != project.id:
-        # The hostname's pattern moved to another project.
-        site.project_id = project.id
     return site
 
 

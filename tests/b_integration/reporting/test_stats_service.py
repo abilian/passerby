@@ -320,6 +320,22 @@ async def test_overview_splits_a_project_by_site(world, stats) -> None:
     )
 
 
+async def test_a_site_that_moved_keeps_its_history_in_its_project(world, stats) -> None:
+    """Before sites were per project, a hostname's site moved with its
+    pattern, and its events stayed in the first project."""
+    lab, shop = await world.project("Lab"), await world.project("Shop")
+    site = await world.site(lab, "a.example.com")
+    await world.visit(site)
+    site.project_id = shop.id
+    await world.db.flush()
+
+    overview = await stats.get_overview([lab], WEEK, ZoneInfo("UTC"))
+
+    assert overview[lab.id].sites == (
+        SiteShare("a.example.com", visits=1, prev_visits=0, pageviews=1),
+    )
+
+
 async def test_visit_paths(world, stats) -> None:
     project = await world.project()
     site = await world.site(project, "a.example.com")

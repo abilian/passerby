@@ -229,6 +229,26 @@ async def test_ignored_ip(db_session, ingestor) -> None:
     assert await ingestor.record(hit(), NOW) is Outcome.IGNORED_IP
 
 
+async def test_a_hostname_moved_to_another_project_gets_a_site_there(
+    db_session, ingestor
+) -> None:
+    """The first project keeps its site, and the history recorded there."""
+    lab = await make_project(db_session, "*.lab.example.com", name="Lab")
+    await ingestor.record(hit("https://a.lab.example.com/"), NOW)
+    a = await make_project(db_session, "a.lab.example.com", name="A")
+
+    later = NOW + timedelta(hours=1)
+    await ingestor.record(hit("https://a.lab.example.com/", event_id="e2"), later)
+
+    sites = (await db_session.execute(select(Site.project_id, Site.id))).tuples()
+    site_of = dict(sites.all())
+    events = (
+        await db_session.execute(select(Event.project_id, Event.site_id))
+    ).tuples()
+    assert sorted(events.all()) == sorted(site_of.items())
+    assert set(site_of) == {lab.id, a.id}
+
+
 async def test_archived_site(db_session, ingestor) -> None:
     """An archived site records nothing; the project's other sites do."""
     project = await make_project(db_session, "*.lab.example.com")

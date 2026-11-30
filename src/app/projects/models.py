@@ -98,6 +98,16 @@ def parse_pattern(pattern: str) -> str:
     return pattern
 
 
+def patterns_overlap(a: str, b: str) -> bool:
+    """Whether some hostname matches both patterns (parse_pattern's): the
+    same, or one a wildcard over the other's domain."""
+
+    def covers(wildcard: str, other: str) -> bool:
+        return wildcard.startswith("*.") and other.endswith(wildcard[1:])
+
+    return a == b or covers(a, b) or covers(b, a)
+
+
 def parse_network_list(networks: str) -> list[IPv4Network | IPv6Network]:
     """Parse a comma-separated list of CIDR networks."""
     if len(networks.strip()) == 0:
@@ -189,10 +199,14 @@ class HostPattern(UUIDAuditBase):
 
 class Site(UUIDAuditBase):
     """A hostname seen under a project, created on its first hit. Archived,
-    its hits aren't recorded; its history stays in the project's reports."""
+    its hits aren't recorded; its history stays in the project's reports.
+    A hostname whose pattern moves to another project gets a site there: the
+    first keeps its history, its settings and its monitoring."""
+
+    __table_args__ = (UniqueConstraint("project_id", "hostname"),)
 
     project_id: Mapped[UUID] = mapped_column(ForeignKey("project.id"), index=True)
-    hostname: Mapped[str] = mapped_column(String(255), unique=True)
+    hostname: Mapped[str] = mapped_column(String(255))
     archived_at: Mapped[datetime | None] = mapped_column(default=None)
     # The last page seen showing the opt-out switch, and when.
     optout_path: Mapped[str | None] = mapped_column(default=None)

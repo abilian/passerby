@@ -52,10 +52,11 @@ class Filters:
         return {name: value for name in FILTER_NAMES if (value := getattr(self, name))}
 
     def event_conditions(self) -> list[Any]:
-        conditions = []
+        conditions: list[ColumnElement[bool]] = []
         if self.site:
-            site_id = select(Site.id).where(Site.hostname == self.site)
-            conditions.append(Event.site_id == site_id.scalar_subquery())
+            # One site per project with that hostname: the query's project's.
+            sites = select(Site.id).where(Site.hostname == self.site)
+            conditions.append(Event.site_id.in_(sites))
         if self.page:
             conditions.append(page_matches(self.page))
         if self.referrer:
