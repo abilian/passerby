@@ -208,12 +208,19 @@ async def set_labels(db: AsyncSession, project: Project, labels: list[str]) -> N
     db.add_all(ProjectLabel(project_id=project.id, name=name) for name in labels)
 
 
-def apply_privacy(project: Project, form: PrivacyForm) -> None:
-    """Validate the privacy settings, then copy them onto the project."""
+def apply_privacy(project: Project, form: PrivacyForm, *, may_delete: bool) -> None:
+    """Validate the privacy settings, then copy them onto the project. Only
+    those who may delete the project may shorten its retention: the next
+    purge deletes the visits past it."""
     ignored_ips = parse_networks(form.ignored_ips)
     blocked_countries = parse_countries(form.blocked_countries)
     excluded_asns = parse_asns(form.excluded_asns)
     retention_days = parse_retention(form.retention_days)
+    kept = project.retention_days
+    shorter = retention_days is not None and (kept is None or retention_days < kept)
+    if shorter and not may_delete:
+        msg = "Only an owner can keep visits for less time: it deletes the older ones."
+        raise FormError(msg)
     project.respect_dnt = bool(form.respect_dnt)
     project.consent_exempt = bool(form.consent_exempt)
     project.ignored_ips = ignored_ips
@@ -521,7 +528,7 @@ class ProjectsController(Controller):
         project = Project(name="", organization_id=chosen[0], host_patterns=[])
         try:
             labels = chosen_labels(sidebar, data)
-            apply_privacy(project, data)
+            apply_privacy(project, data, may_delete=True)  # nothing to delete yet
             await apply_general(db, project, data)
         except FormError as e:
             context = {
@@ -660,10 +667,12 @@ class ProjectsController(Controller):
         user: FromDishka[User],
         project: FromDishka[Project],
         db: FromDishka[AsyncSession],
+        access: FromDishka[Access],
         data: Annotated[PrivacyForm, FormBody],
     ) -> Redirect | Template:
+        may_delete = await access.may(user, Permission.DELETE, project)
         try:
-            apply_privacy(project, data)
+            apply_privacy(project, data, may_delete=may_delete)
         except FormError as e:
             return await settings_page(
                 db, user, sidebar, project, "privacy", data,

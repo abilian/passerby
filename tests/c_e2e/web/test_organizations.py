@@ -148,6 +148,31 @@ async def test_an_editor_sets_projects_up_and_leaves_the_members_alone(
     assert base + "delete/" not in settings.text  # not offered either
 
 
+async def test_only_an_owner_keeps_visits_for_less_time(
+    client, db_session, agency
+) -> None:
+    """The next purge deletes the visits past the new period: as deleting
+    the project would, which an editor can't."""
+    editor = agency.person("ed", "editor")
+    privacy = f"/projects/{agency.project.id}/settings/privacy/"
+
+    async def keep(days: str, who: User) -> int:
+        as_device(client, agency.cookies(who))
+        response = await client.post(privacy, data={"retention_days": days})
+        return response.status_code
+
+    statuses = [
+        await keep("30", editor),  # from keeping everything
+        await keep("30", agency.owner),
+        await keep("60", editor),  # longer
+        await keep("", editor),  # for good
+    ]
+
+    assert statuses == [400, 200, 200, 200]
+    db_session.expire_all()
+    assert db_session.get_one(Project, agency.project.id).retention_days is None
+
+
 async def test_an_editor_creates_projects_in_the_organization(
     client, db_session, agency
 ) -> None:
