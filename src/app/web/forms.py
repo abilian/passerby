@@ -16,6 +16,7 @@ from litestar.params import Body, CookieParameter, QueryParameter
 
 from app.projects.models import (
     MAX_LABEL,
+    Project,
     host_of,
     is_trackable_hostname,
     normalize_hostname,
@@ -30,7 +31,7 @@ from app.reporting.periods import (
     Compare,
     RangeChoice,
 )
-from app.web.security import client_key
+from app.web.security import account_key, client_key
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -91,10 +92,18 @@ async def remember_range(message: Message, scope: Scope) -> None:
 PASSWORD_ATTEMPTS = RateLimitConfig(
     rate_limit=("minute", 10), identifier_for_request=client_key, store="passwords"
 )
-# Invitations to an organization: each may send a mail.
+# Invitations to an organization: each may send a mail. Per account, which
+# changes addresses more slowly than a client may.
 INVITATIONS = RateLimitConfig(
-    rate_limit=("hour", 30), identifier_for_request=client_key, store="invitations"
+    rate_limit=("hour", 30), identifier_for_request=account_key, store="invitations"
 )
+
+
+def project_page(project: Project, next_page: str) -> str:
+    """The page of the project a form came from (its `next` field), or the
+    project's report: a form's target is no open redirect."""
+    report = f"/projects/{project.id}/"
+    return next_page if next_page.startswith(report) else report
 
 
 class FormError(ValueError):

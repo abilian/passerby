@@ -21,7 +21,7 @@ from app.projects.models import Project  # noqa: TC001 - Dishka
 from app.reporting.models import MAX_NOTE, Annotation
 from app.reporting.periods import EARLIEST_DAY
 from app.web.auth.guards import auth_guard
-from app.web.forms import FormBody
+from app.web.forms import FormBody, project_page
 
 
 @dataclass
@@ -51,11 +51,8 @@ def parse_note(data: NoteForm, tz: ZoneInfo) -> tuple[datetime, str]:
 
 
 def back_to(project: Project, next_page: str) -> str:
-    """The report the form came from, or the project's: a form's target is
-    no open redirect."""
-    report = f"/projects/{project.id}/"
-    page = next_page if next_page.startswith(report) else report
-    return page + "#notes"
+    """The report the form came from, at its notes."""
+    return project_page(project, next_page) + "#notes"
 
 
 class AnnotationsController(Controller):

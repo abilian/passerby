@@ -1,6 +1,7 @@
-"""Litestar's key-value store, on the app's database: the rate limits count
-there, so that every worker sees the same counts. In memory, each worker
-would count on its own."""
+"""Litestar's key-value stores: on the app's database, where the password
+and invitation limits count, so that every worker sees the same counts; and
+in memory, for the tracker's limit and the bell's count, which every hit
+or page reads: one process counts on its own (`layout.toml` runs one)."""
 
 from __future__ import annotations
 
@@ -8,6 +9,7 @@ from datetime import timedelta
 from typing import TYPE_CHECKING
 
 from litestar.stores.base import Store
+from litestar.stores.memory import MemoryStore
 from sqlalchemy import delete, select
 from sqlalchemy.dialects import postgresql, sqlite
 
@@ -89,3 +91,25 @@ class DatabaseStore(Store):
         if expires_at is None:
             return None
         return max(0, int((expires_at - utcnow()).total_seconds()))
+
+
+# The memory store deletes an expired entry when it's read, and keeps the
+# others: one per address that ever sent a hit. Swept this often.
+SWEEP_EVERY = 10_000  # entries set
+
+
+class SweptMemoryStore(MemoryStore):
+    """A memory store that deletes its expired entries every SWEEP_EVERY
+    entries set."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._set = 0
+
+    async def set(
+        self, key: str, value: str | bytes, expires_in: int | timedelta | None = None
+    ) -> None:
+        await super().set(key, value, expires_in)
+        self._set += 1
+        if self._set % SWEEP_EVERY == 0:
+            await self.delete_expired()

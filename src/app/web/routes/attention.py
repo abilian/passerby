@@ -89,10 +89,8 @@ class AttentionController(Controller):
         """Hide the problems listed for a while (DISMISS_FOR), and count
         again."""
         keys = {key[:300] for key in data.keys.split()[:MAX_DISMISSED]}
-        # First: the store has a transaction of its own, which SQLite would
-        # keep waiting behind this request's writes.
-        # ponytail: a page counted meanwhile caches the old count, for
-        # COUNT_FOR at most.
+        # ponytail: a page counted before this commits caches the old count,
+        # for COUNT_FOR at most.
         await request.app.stores.get(COUNT_STORE).delete(str(user.id))
         await db.execute(
             delete(Dismissal).where(

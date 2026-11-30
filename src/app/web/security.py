@@ -3,6 +3,7 @@ response carries."""
 
 from __future__ import annotations
 
+import ipaddress
 from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
@@ -19,21 +20,35 @@ if TYPE_CHECKING:
 
 # Trust only the address our reverse proxy appends to X-Forwarded-For (the
 # right-most): anything before it was written by the client, so a bot could
-# claim a residential address and slip past the datacenter rule.
-# ponytail: assumes exactly one proxy (Hop3's nginx); behind a CDN as well,
-# the right-most entry is the CDN's, and this needs a setting.
+# claim a residential address and slip past the datacenter rule. And only
+# from a proxy: a client on the Internet, reaching the app without one,
+# wrote the whole header.
+# ponytail: assumes exactly one proxy (Hop3's nginx), on this host or this
+# network; behind a CDN as well, the right-most entry is the CDN's, and
+# this needs a setting.
 # Only X-Forwarded-For, then the connection's own address: ipware's default
 # list goes on to headers the client writes (X-Real-IP, CF-Connecting-IP…)
 # when the forwarded address isn't a public one.
 IPWARE = IpWare(precedence=("X_FORWARDED_FOR", "REMOTE_ADDR"), proxy_count=0)
 
 
+def from_proxy(peer: str) -> bool:
+    """Whether a connection comes from our proxy: from anything but a public
+    address (loopback, the private network, a Unix socket, the tests)."""
+    try:
+        return not ipaddress.ip_address(peer).is_global
+    except ValueError:
+        return True
+
+
 def get_client_ip(request: Request) -> IPAddress | None:
-    """Best guess at the client IP, honouring proxy headers."""
+    """Best guess at the client IP, honouring our proxy's header."""
     # ipware wants a WSGI-style META dict: uppercase str keys, REMOTE_ADDR.
     meta = {name.upper(): value for name, value in request.headers.items()}
     if request.client:
         meta["REMOTE_ADDR"] = request.client.host
+        if not from_proxy(request.client.host):
+            meta.pop("X-FORWARDED-FOR", None)
     ip, _ = IPWARE.get_client_ip(meta=meta)
     return ip
 
@@ -41,6 +56,12 @@ def get_client_ip(request: Request) -> IPAddress | None:
 def client_key(request: Request) -> str:
     """Whom a rate limit counts: the client's address."""
     return str(get_client_ip(request) or "unknown")
+
+
+def account_key(request: Request) -> str:
+    """Whom a signed-in rate limit counts: the account, from any address."""
+    user = request.scope.get("user")
+    return f"user:{user.id}" if user is not None else client_key(request)
 
 
 UNSAFE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})

@@ -311,6 +311,11 @@ class TestGetClientIp:
         )
         assert get_client_ip(request) != ip_address("8.8.8.8")
 
+    def test_a_client_on_the_internet_writes_its_own_header(self):
+        """Reaching the app without a proxy, it would choose its address."""
+        request = _request([(b"x-forwarded-for", b"8.8.8.8")], ("1.1.1.1", 1))
+        assert get_client_ip(request) == ip_address("1.1.1.1")
+
     def test_falls_back_to_peer_address(self):
         assert get_client_ip(_request([], ("1.1.1.1", 1))) == ip_address("1.1.1.1")
 
@@ -332,7 +337,8 @@ def test_a_server_error_is_logged_with_its_traceback(caplog) -> None:
     error = raised.value
     request = SimpleNamespace(
         method="GET",
-        url="http://testserver/projects/",
+        url="http://testserver/share/a-secret-token/",
+        scope={"path_template": "/share/{token:str}/"},
         headers={"accept": "application/json"},
         app=SimpleNamespace(
             state=SimpleNamespace(settings=SimpleNamespace(debug=False))
@@ -342,9 +348,8 @@ def test_a_server_error_is_logged_with_its_traceback(caplog) -> None:
     response = server_error_handler(cast("Request", request), error)
 
     [record] = caplog.records
-    assert (
-        record.getMessage() == "Unhandled exception on GET http://testserver/projects/"
-    )
+    # The route: some addresses carry a secret.
+    assert record.getMessage() == "Unhandled exception on GET /share/{token:str}/"
     assert record.exc_info  # neither None nor False
     assert record.exc_info[1] is error
     assert response.status_code == 500

@@ -67,6 +67,7 @@ from app.web.forms import (
     parse_patterns,
     parse_retention,
     parse_webhook,
+    project_page,
 )
 from app.web.pages import segments_of
 from app.web.repositories import (
@@ -610,9 +611,7 @@ class ProjectsController(Controller):
             db.add(ProjectStar(user_id=user.id, project_id=project.id))
         else:
             await db.delete(star)
-        # Only back to the project's page: a form's target is no open redirect.
-        page = f"/projects/{project.id}/"
-        return Redirect(path=data.next if data.next.startswith(page) else page)
+        return Redirect(path=project_page(project, data.next))
 
     # Static paths: a page with a form shares its path with the form's POST.
     @get([f"/{{project_id:uuid}}/settings/{s}{'/' if s else ''}" for s in SETTINGS])

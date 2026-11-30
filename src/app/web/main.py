@@ -39,7 +39,7 @@ from .routes import ROUTE_HANDLERS
 from .routes.attention import COUNT_STORE
 from .routes.tracker import HIT_RATE_LIMIT
 from .security import CrossSiteMiddleware, add_security_headers
-from .stores import DatabaseStore
+from .stores import DatabaseStore, SweptMemoryStore
 from .transactions import RequestScopeMiddleware, commit_on_success
 from .ui import GLOBALS as UI_GLOBALS, STATIC_DIR, STATIC_URL
 
@@ -144,7 +144,10 @@ def server_error_handler(request: Request, exc: Exception) -> Response:
 
     These are unexpected errors and should be logged with full tracebacks.
     """
-    log.error("Unhandled exception on %s %s", request.method, request.url, exc_info=exc)
+    # The route, not the address: some carry a secret (a share link's
+    # token, an invitation's, the identity provider's code).
+    route = request.scope.get("path_template", "?")
+    log.error("Unhandled exception on %s %s", request.method, route, exc_info=exc)
 
     debug = request.app.state.settings.debug
     details = "".join(traceback.format_exception(exc)) if debug else ""
@@ -305,19 +308,19 @@ def create_app(
         *(providers or get_providers()), context={Settings: settings}
     )
     setup_dishka(container, app)
-    # The rate limits count in the database, for every worker to see.
-    # So does the bell's count, cached for every worker.
-    for name in (
-        HIT_RATE_LIMIT.store,
-        PASSWORD_ATTEMPTS.store,
-        INVITATIONS.store,
-        COUNT_STORE,
-    ):
+    # The password and invitation limits count in the database, for every
+    # worker to see. The tracker's limit and the bell's count, read by each
+    # hit and each page, in memory: the database store would take a
+    # connection of its own each time, and Litestar's limiter holds a lock
+    # around its two transactions, which would queue every hit behind them.
+    for name in (PASSWORD_ATTEMPTS.store, INVITATIONS.store):
         app.stores.register(
             name,
             DatabaseStore(
                 lambda: container.get(async_sessionmaker[AsyncSession]), name
             ),
         )
+    for name in (HIT_RATE_LIMIT.store, COUNT_STORE):
+        app.stores.register(name, SweptMemoryStore())
 
     return app
