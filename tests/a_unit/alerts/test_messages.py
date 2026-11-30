@@ -6,9 +6,11 @@ from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 from app.alerts.send import incident_alert
+from app.config import Settings
 from app.liveness.checks import Change
 from app.liveness.models import Incident
 from app.liveness.status import watchable
+from app.mail import message
 from app.projects.models import Site
 from app.text import lasted, when
 
@@ -45,3 +47,13 @@ def test_incident_messages() -> None:
     assert down.text == f"example.com is down since {since}: HTTP 502 Bad Gateway."
     assert back.subject == "example.com is back up"
     assert back.text == f"example.com is back up, after 12 min.{link}"
+
+
+def test_a_subject_is_one_line() -> None:
+    """Names come from forms and dumps; a line break in a header raises."""
+    settings = Settings(DATABASE_URL="sqlite://", DEBUG=True, SMTP_FROM="a@b.example")
+
+    mail = message(settings, "x@example.com", "Shop\nBcc: y@example.com: down", "t")
+
+    assert mail["Subject"] == "Shop Bcc: y@example.com: down"
+    assert mail["Bcc"] is None

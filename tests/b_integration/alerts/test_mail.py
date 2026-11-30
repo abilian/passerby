@@ -151,6 +151,31 @@ async def test_alerts_by_email_go_once_each(world, db_session, relay) -> None:
     assert list(channels) == [Channel.EMAIL]
 
 
+async def test_alerts_sent_before_a_failure_stay_sent(
+    world, db_session, relay, monkeypatch
+) -> None:
+    """Recorded project by project: the next run sends the others' again
+    no more than if all had gone well."""
+    for name in ("A", "B"):
+        project = await world.project(name, email_alerts=True)
+        await world.visit(await world.site(project), NOW - timedelta(days=3))
+
+    async def failing(settings: Settings, mail: EmailMessage) -> None:
+        if mail["Subject"].startswith("B:"):
+            msg = "a bug"
+            raise RuntimeError(msg)
+        await relay.send(settings, mail)
+
+    monkeypatch.setattr(send, "send_mail", failing)
+    with pytest.raises(RuntimeError):
+        await run(db_session, send_alerts)
+    await db_session.rollback()
+    monkeypatch.setattr(send, "send_mail", relay.send)
+    await run(db_session, send_alerts)
+
+    assert [mail["Subject"][0] for mail in relay.received] == ["A", "B"]
+
+
 async def test_alerts_by_email_go_to_owners_and_editors(
     world, db_session, relay
 ) -> None:

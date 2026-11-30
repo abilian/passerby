@@ -120,7 +120,8 @@ def report_text(
 async def send_reports(stats: AsyncStatsService, sender: Sender) -> None:
     """Send each report that is due, in its user's timezone. A user who may
     no longer read the project loses the subscription; a mail that fails
-    goes again at the next turn."""
+    goes again at the next turn. Each report sent is committed at once, so
+    that a later failure doesn't send it again."""
     db, now = stats.session, stats.now
     access = Access(db)
     rows = await db.execute(
@@ -176,3 +177,4 @@ async def send_reports(stats: AsyncStatsService, sender: Sender) -> None:
             continue
         log.info("report sent to %s: %s", user.email, subject)
         subscription.last_sent_on = day
+        await db.commit()

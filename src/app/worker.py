@@ -96,10 +96,10 @@ async def update_geoip(max_age: timedelta | None) -> list[tuple[Kind, str]]:
 @asynccontextmanager
 async def transaction() -> AsyncGenerator[AsyncSession]:
     """A session for one run of a job, committed if the run succeeds; the
-    job may commit on the way."""
+    job may commit on the way, and keeps reading what it loaded."""
     engine = create_async_engine(get_settings().async_database_url)
     try:
-        async with AsyncSession(engine) as session:
+        async with AsyncSession(engine, expire_on_commit=False) as session:
             yield session
             await session.commit()
     finally:
@@ -159,6 +159,7 @@ class Worker(Service):
             httpx.AsyncClient(timeout=WEBHOOK_TIMEOUT) as hooks,
         ):
             changes = await check_sites(session, sites, now)
+            await session.commit()  # the checks stay, should a message fail
             for change in changes:
                 text = incident_alert(change, "UTC", "").text
                 log.log(logging.WARNING if change.opened else logging.INFO, text)

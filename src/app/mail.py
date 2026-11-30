@@ -16,11 +16,13 @@ SMTP_TIMEOUT = 30
 
 
 def message(settings: Settings, to: str, subject: str, text: str) -> EmailMessage:
-    """A plain-text message, from the instance's address."""
+    """A plain-text message, from the instance's address. The subject on one
+    line: it names projects and organizations, whose names come from forms
+    and dumps, and a line break in a header raises."""
     mail = EmailMessage()
     mail["From"] = settings.smtp_from
     mail["To"] = to
-    mail["Subject"] = subject
+    mail["Subject"] = " ".join(subject.split())
     mail.set_content(text)
     return mail
 

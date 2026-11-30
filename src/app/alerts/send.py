@@ -134,15 +134,19 @@ async def post(client: httpx.AsyncClient, url: str, text: str) -> None:
 async def send_alerts(stats: AsyncStatsService, sender: Sender) -> None:
     """Send each active project's new problems on its channels, judged over
     the last WATCHED as the bell judges them, and forget those gone. What a
-    channel failed to send is tried again next time."""
+    channel failed to send is tried again next time. What was sent is
+    committed project by project: should one fail, the others' alerts don't
+    go again at the next run."""
     db, now = stats.session, stats.now
     projects = [
         project
         for project in await db.scalars(
-            select(Project).where(
+            select(Project)
+            .where(
                 Project.status == StatusEnum.ACTIVE,
                 or_(Project.webhook_url != "", Project.email_alerts),
             )
+            .order_by(Project.name, Project.id)
         )
         if sender.channels(project)
     ]
@@ -182,6 +186,7 @@ async def send_alerts(stats: AsyncStatsService, sender: Sender) -> None:
                             project_id=project.id, kind=problem.kind, channel=channel
                         )
                     )
+        await db.commit()
 
 
 async def send_incidents(
