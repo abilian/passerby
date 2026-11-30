@@ -1,6 +1,6 @@
 # Projects and hostnames
 
-You group the sites you track into **projects**. Each project claims hostnames with patterns:
+A **project** gathers the sites you report on together: a client's, a lab's, a product's. It claims their hostnames with patterns, so that one snippet serves every site:
 
 - `example.com` claims `example.com` and `www.example.com`.
 - `*.lab.example.com` claims every subdomain of `lab.example.com`, but not `lab.example.com` itself: add it too if needed.

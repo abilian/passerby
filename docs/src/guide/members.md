@@ -1,5 +1,7 @@
 # Members
 
+Your team works on all your organization's projects, each with the role they need: viewers read the reports, editors set the projects up, owners also manage the members.
+
 Your projects belong to your **organization**: one is made with your account. The pages leave it unnamed while it is the only one you belong to. **Members**, in the menu, lists who belongs to it. Invite a colleague there to work on all its projects with you. To show a client one project alone, see [giving someone access](sharing.md#giving-someone-access).
 
 ![Who sees what: the organization's owners, editors and viewers reach all its projects; someone given access to one project, and anyone with a share link, see that project's report and nothing else](../images/diagrams/who-sees-what.svg)

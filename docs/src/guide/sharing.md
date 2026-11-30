@@ -1,5 +1,7 @@
 # Sharing
 
+Show a client their project's report alone: give their account access to the project, or send them a share link, which needs no account and can embed the report in a page of theirs.
+
 ## Giving someone access
 
 A client with an account on the instance can read one project's report. On the **Sharing** page of the project's settings, under **People with access**, add the email of their account; administrators create accounts under **Administration → Users**. A colleague who works on all your projects is better [invited as a member](members.md).

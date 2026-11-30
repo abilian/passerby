@@ -1,6 +1,8 @@
 # Importing from Umami and Matomo
 
-Bring your history over from a dump of the tool's database: Umami's PostgreSQL database as plain SQL, Matomo's MySQL or MariaDB database with `--hex-blob`. Either can be gzipped. Import Umami before Matomo.
+Moving from Umami or Matomo, you keep your history: years of page views come into your projects, and where both tools tracked a site, each period is counted once.
+
+The import reads a dump of the tool's database: Umami's PostgreSQL database as plain SQL, Matomo's MySQL or MariaDB database with `--hex-blob`. Either can be gzipped. Import Umami before Matomo.
 
 ```bash
 pg_dump <umami_db> > umami.sql                          # on the Umami server

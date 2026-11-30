@@ -1,6 +1,6 @@
 # The tracking snippet
 
-Add this to every page, typically in the shared layout, with your instance's hostname:
+One line on every page of every site measures the visits: pages, sources, time on page, scroll depth and speed. Add it to every page, typically in the shared layout, with your instance's hostname:
 
 ```html
 <script defer src="https://analytics.example.com/t.js"></script>

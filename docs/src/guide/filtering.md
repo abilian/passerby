@@ -1,6 +1,6 @@
 # Filtering bad traffic
 
-Some visits are recorded but left out of the reports, with a reason:
+Your figures count people, not crawlers. Visits from bots, automated browsers, hosting networks, referrer spam and the countries you block are recorded, then left out of the reports, each with its reason:
 
 | Reason | Rule |
 |---|---|

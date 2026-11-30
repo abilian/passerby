@@ -1,5 +1,7 @@
 # Reports
 
+The overview shows all your projects at a glance. A project's report says how many people came, from where, what they read, and how fast the pages were. The bell lists what needs a look, and reports can come by email, weekly or monthly.
+
 ## The overview
 
 The overview lists your projects and those shared with you, with their visits, the change from the period before, the visits per day over the last 30 days, pages per visit, bounce rate, visit duration, and alerts.

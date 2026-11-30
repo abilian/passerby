@@ -1,5 +1,7 @@
 # Privacy and retention
 
+The app measures visits, not people. It sets no cookie, stores no IP address, and deletes after two days what could tie a visit to someone. This page lists what is recorded, what is not, and how long it is kept.
+
 To measure without a consent banner, under the CNIL's exemption, see [No consent banner](no-consent-banner.md).
 
 ## What is recorded
