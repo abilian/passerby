@@ -20,10 +20,10 @@ from app.filtering.rules import (
     instance_rules,
 )
 from app.housekeeping.retention import UNCLAIMED_HOST_RETENTION
-from app.liveness.checks import monitored_sites
+from app.liveness.checks import CHECK_EVERY, monitored_sites
 from app.liveness.models import LivenessCheck
 from app.projects.models import Project, Site, StatusEnum, UnclaimedHost
-from app.text import num, when
+from app.text import lasted, num, when
 from app.tracking.models import DailySalt, Event, Visit
 
 if TYPE_CHECKING:
@@ -42,9 +42,8 @@ GEOIP_STALE = timedelta(days=45)
 QUIET = timedelta(days=1)
 # Housekeeping runs daily; this much slack before worrying.
 HOUSEKEEPING_SLACK = timedelta(days=2)
-# The jobs check monitored sites every 5 minutes; three turns missed and
-# they have stopped.
-CHECKS_STOPPED = timedelta(minutes=15)
+# Three turns of the monitored sites' checks missed: they have stopped.
+CHECKS_STOPPED = 3 * CHECK_EVERY
 # The CNIL's 25 months, in days: the longest a consent-exempt project keeps
 # its visits.
 EXEMPT_RETENTION_DAYS = 760
@@ -95,17 +94,17 @@ def monitoring_check(monitored: int, last: datetime | None, now: datetime) -> Ch
             name,
             "warning",
             f"{sites}, none checked yet",
-            "They are checked within 5 minutes. If this stays, the app runs "
-            "without its jobs: start it with myxo serve layout.toml.",
+            f"They are checked within {lasted(CHECK_EVERY)}. If this stays, the "
+            "app runs without its jobs: start it with myxo serve layout.toml.",
         )
     if now - last > CHECKS_STOPPED:
         return Check(
             name,
             "danger",
             f"{sites}, last check {when(last, 'UTC')} (UTC)",
-            "Checks have stopped, and so have alerts and email reports: the "
-            "app's logs say why, or it runs without its jobs (start it with "
-            "myxo serve layout.toml).",
+            "Checks have stopped: the app's logs say why. If the app runs "
+            "without its jobs, alerts and email reports have stopped too: "
+            "start it with myxo serve layout.toml.",
         )
     return Check(name, "success", f"{sites}, last check {when(last, 'UTC')} (UTC)")
 

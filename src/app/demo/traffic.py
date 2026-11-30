@@ -41,6 +41,8 @@ from app.demo.sites import (
     VISITORS,
     DemoProject,
 )
+from app.housekeeping.health import EXEMPT_RETENTION_DAYS
+from app.liveness.checks import CHECK_EVERY, CHECKS_KEPT
 from app.liveness.models import Incident, LivenessCheck
 from app.organizations.access import Access
 from app.projects.models import HostPattern, Project, ProjectLabel, Site
@@ -68,8 +70,6 @@ DAYS = 90
 SHARE_TOKEN = "northwind-coffee"  # noqa: S105 - public: the demo's page
 # Who owns the projects that a demo instance makes (`tick`).
 OWNER_EMAIL = "demo@example.com"
-# The CNIL's 25 months, for the projects in consent-exempt mode.
-RETENTION_DAYS = 760
 # Of a day's visits, the share that starts in each hour, local time.
 HOURS: tuple[float, ...] = (1, 0.6, 0.4, 0.3, 0.3, 0.5, 1, 2, 3.5, 4.5, 5, 5)
 HOURS += (4.5, 4.5, 5, 5, 4.8, 4.5, 4.2, 4.5, 4.8, 4, 3, 2)
@@ -88,8 +88,6 @@ NEWSLETTER_BOOST = 0.5
 # timing out after 5 seconds.
 CHUNK = 250
 PAUSE = 0.15  # seconds
-LIVENESS_EVERY = timedelta(minutes=5)
-LIVENESS_KEPT = timedelta(days=30)
 
 PREFIX = 0xFD00
 
@@ -435,7 +433,7 @@ async def _create(
         organization_id=own.id,
         host_patterns=[HostPattern(pattern=pattern) for pattern in demo.patterns],
         consent_exempt=demo.consent_exempt,
-        retention_days=RETENTION_DAYS if demo.consent_exempt else None,
+        retention_days=EXEMPT_RETENTION_DAYS if demo.consent_exempt else None,
     )
     db.add(project)
     await db.flush()
@@ -534,7 +532,7 @@ async def _monitor(
     rng: random.Random,
 ) -> None:
     """Watch the site, through the demo's own health page (the made-up site
-    can't answer), with LIVENESS_KEPT of checks before, and one incident."""
+    can't answer), with CHECKS_KEPT of checks before, and one incident."""
     site = Site(
         project_id=project.id,
         hostname=hostname,
@@ -545,7 +543,7 @@ async def _monitor(
     down_from = now - timedelta(days=9, hours=3)
     down_until = down_from + timedelta(minutes=14)
     expires = now + timedelta(days=47)
-    at = now - LIVENESS_KEPT
+    at = now - CHECKS_KEPT
     while at < now:
         down = down_from <= at < down_until
         db.add(
@@ -559,7 +557,7 @@ async def _monitor(
                 cert_expires_at=expires,
             )
         )
-        at += LIVENESS_EVERY
+        at += CHECK_EVERY
     db.add(
         Incident(
             site_id=site.id, started_at=down_from, ended_at=down_until, reason="503"

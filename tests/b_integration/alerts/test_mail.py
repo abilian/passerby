@@ -13,7 +13,7 @@ from neozen.storage.sqlalchemy.factories import role_service
 from sqlalchemy import delete, select
 
 from app.accounts.models import User
-from app.alerts import reports, send
+from app.alerts import send
 from app.alerts.models import Channel, Frequency, PostedAlert, ReportSubscription
 from app.alerts.reports import send_reports
 from app.alerts.send import Sender, send_alerts
@@ -45,8 +45,7 @@ class Relay:
         self.received: list[EmailMessage] = []
         self.down = False
         self.refused: set[str] = set()
-        for module in (reports, send):
-            monkeypatch.setattr(module, "send_mail", self.send)
+        monkeypatch.setattr(send, "send_mail", self.send)
 
     async def send(self, settings: Settings, mail: EmailMessage) -> None:
         if self.down or mail["To"] in self.refused:
@@ -64,6 +63,11 @@ def text(mail: EmailMessage) -> str:
     """The mail's text. Typeshed declares no return type for get_content,
     which zuban reads as None."""
     return cast("str", mail.get_content())
+
+
+async def report(db_session, now=NOW) -> None:
+    await send_reports(AsyncStatsService(db_session, now), SETTINGS)
+    await db_session.flush()
 
 
 async def run(db_session, job, now=NOW) -> None:
@@ -91,10 +95,10 @@ async def test_a_weekly_report_goes_once(world, db_session, relay) -> None:
     await world.visit(await world.site(project), NOW - timedelta(days=3), "/", "/docs")
     await subscribe(world, db_session, project, world.user)
 
-    await run(db_session, send_reports, NOW.replace(hour=6))  # 06:00 UTC: too early
+    await report(db_session, NOW.replace(hour=6))  # 06:00 UTC: too early
     assert relay.received == []
-    await run(db_session, send_reports)
-    await run(db_session, send_reports, NOW + timedelta(hours=2))
+    await report(db_session)
+    await report(db_session, NOW + timedelta(hours=2))
 
     [mail] = relay.received
     assert mail["To"] == "u@example.com"
@@ -112,9 +116,9 @@ async def test_a_refused_report_goes_at_the_next_turn(world, db_session, relay) 
     await subscribe(world, db_session, project, world.user)
     relay.down = True
 
-    await run(db_session, send_reports)
+    await report(db_session)
     relay.down = False
-    await run(db_session, send_reports, NOW + timedelta(minutes=15))
+    await report(db_session, NOW + timedelta(minutes=15))
 
     assert len(relay.received) == 1
 
@@ -127,12 +131,12 @@ async def test_a_former_viewer_loses_the_report(world, db_session, relay) -> Non
     members = Members(db_session, SETTINGS)
     await members.add_guest(project, viewer, by=world.user)
     await subscribe(world, db_session, project, viewer)
-    await run(db_session, send_reports)
+    await report(db_session)
     assert [m["To"] for m in relay.received] == ["v@example.com"]
 
     await members.remove_guest(project, viewer, by=world.user)
     await subscribe(world, db_session, project, world.user)  # the owner's stays
-    await run(db_session, send_reports, NOW + timedelta(days=7))
+    await report(db_session, NOW + timedelta(days=7))
 
     owners = await db_session.scalars(select(ReportSubscription.user_id))
     assert list(owners) == [world.user.id]
@@ -223,7 +227,7 @@ async def test_a_readers_report_leaves_out_what_needs_a_look(
     for user in (world.user, viewer):
         await subscribe(world, db_session, project, user)
 
-    await run(db_session, send_reports)
+    await report(db_session)
 
     told = {m["To"]: "Needs a look" in text(m) for m in relay.received}
     assert told == {"u@example.com": True, "v@example.com": False}

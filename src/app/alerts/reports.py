@@ -13,7 +13,7 @@ from sqlalchemy import delete, select
 from app.accounts.models import Subject, User
 from app.accounts.roles import Permission
 from app.alerts.models import Frequency, ReportSubscription
-from app.mail import message as mail_message, send as send_mail
+from app.alerts.send import mail_to, project_link
 from app.organizations.access import Access
 from app.projects.models import Project, StatusEnum
 from app.reporting.attention import find_attention
@@ -21,7 +21,7 @@ from app.reporting.periods import Period, local_midnight
 from app.text import DASH, duration, num
 
 if TYPE_CHECKING:
-    from app.alerts.send import Sender
+    from app.config import Settings
     from app.reporting.attention import Problem
     from app.reporting.stats import AsyncStatsService, Report
 
@@ -117,7 +117,7 @@ def report_text(
     return f"{project.name}: your {unit}, {span}", "\n".join(lines) + "\n"
 
 
-async def send_reports(stats: AsyncStatsService, sender: Sender) -> None:
+async def send_reports(stats: AsyncStatsService, settings: Settings) -> None:
     """Send each report that is due, in its user's timezone. A user who may
     no longer read the project loses the subscription; a mail that fails
     goes again at the next turn. Each report sent is committed at once, so
@@ -165,15 +165,9 @@ async def send_reports(stats: AsyncStatsService, sender: Sender) -> None:
             (first, last),
             report,
             problems,
-            sender.link(project).strip(),
+            project_link(settings, project),
         )
-        try:
-            await send_mail(
-                sender.settings,
-                mail_message(sender.settings, user.email, subject, text),
-            )
-        except OSError as e:  # smtplib's errors, and the relay unreachable
-            log.warning("report to %s failed: %s", user.email, e)
+        if not await mail_to(settings, user.email, subject, text):
             continue
         log.info("report sent to %s: %s", user.email, subject)
         subscription.last_sent_on = day

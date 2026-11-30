@@ -24,6 +24,8 @@ if TYPE_CHECKING:
     from sqlalchemy import Select
     from sqlalchemy.ext.asyncio import AsyncSession
 
+# Each watched site is checked this often (app.worker's schedule).
+CHECK_EVERY = timedelta(minutes=5)
 # Checks are deleted after this long: enough for 30 days' availability.
 CHECKS_KEPT = timedelta(days=30)
 # What a site gets to answer, in seconds.

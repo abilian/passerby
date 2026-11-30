@@ -44,6 +44,22 @@ class Alert:
     text: str
 
 
+def project_link(settings: Settings, project: Project) -> str:
+    """The address of the project's report, when the app knows its own."""
+    url = settings.public_url
+    return f"{url.rstrip('/')}/projects/{project.id}/" if url else ""
+
+
+async def mail_to(settings: Settings, email: str, subject: str, text: str) -> bool:
+    """Send a mail; whether it went. A failure is logged."""
+    try:
+        await send_mail(settings, mail_message(settings, email, subject, text))
+    except OSError as e:  # smtplib's errors, and the relay unreachable
+        log.warning("mail to %s failed: %s", email, e)
+        return False
+    return True
+
+
 @dataclass(frozen=True)
 class Sender:
     """Where alerts go: the webhooks over `client`, the mail as `settings`
@@ -54,8 +70,9 @@ class Sender:
     now: datetime
 
     def link(self, project: Project) -> str:
-        url = self.settings.public_url
-        return f" {url.rstrip('/')}/projects/{project.id}/" if url else ""
+        """The report's address, to end a message with; empty without one."""
+        link = project_link(self.settings, project)
+        return f" {link}" if link else ""
 
     def channels(self, project: Project) -> list[Channel]:
         found = [Channel.WEBHOOK] if project.webhook_url else []
@@ -72,7 +89,11 @@ class Sender:
         if channel is Channel.WEBHOOK:
             sent = [await self._post(project, alert)]
         else:
-            sent = [await self._mail(p, alert) for p in people if p.is_active]
+            sent = [
+                await mail_to(self.settings, p.email, alert.subject, alert.text)
+                for p in people
+                if p.is_active
+            ]
         if not any(sent):
             return False
         log.info("alert by %s: %s", channel.value, alert.subject)
@@ -88,15 +109,6 @@ class Sender:
             project.webhook_failed_at = self.now
             return False
         project.webhook_error = ""
-        return True
-
-    async def _mail(self, person: User, alert: Alert) -> bool:
-        mail = mail_message(self.settings, person.email, alert.subject, alert.text)
-        try:
-            await send_mail(self.settings, mail)
-        except OSError as e:  # smtplib's errors, and the relay unreachable
-            log.warning("mail to %s failed: %s", person.email, e)
-            return False
         return True
 
 

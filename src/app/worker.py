@@ -27,7 +27,7 @@ from app.config import get_settings
 from app.db import utcnow
 from app.demo.traffic import announcement, tick
 from app.housekeeping.retention import purge
-from app.liveness.checks import TIMEOUT as LIVENESS_TIMEOUT, check_sites
+from app.liveness.checks import CHECK_EVERY, TIMEOUT as LIVENESS_TIMEOUT, check_sites
 from app.net import PublicOnly
 from app.reporting.stats import AsyncStatsService
 from app.tracking.geoip import (
@@ -61,8 +61,6 @@ GEOIP_EVERY = timedelta(days=1)
 GEOIP_MAX_AGE = timedelta(days=7)
 # The bell's rules are checked this often; a problem is posted when it appears.
 ALERTS_EVERY = timedelta(minutes=5)
-# Each monitored site is checked this often (app.liveness).
-LIVENESS_EVERY = timedelta(minutes=5)
 # Reports due are looked for this often; they go out from 7:00, local time.
 REPORTS_EVERY = timedelta(minutes=15)
 # A demo instance gets its made-up visits this often (DEMO); the first
@@ -149,7 +147,7 @@ class Worker(Service):
             sender = Sender(client, get_settings(), now)
             await send_alerts(AsyncStatsService(session, now), sender)
 
-    @scheduled(every=LIVENESS_EVERY)
+    @scheduled(every=CHECK_EVERY)
     async def liveness(self) -> None:
         now = utcnow()
         async with (
@@ -175,10 +173,8 @@ class Worker(Service):
         if not settings.sends_mail:
             return
         now = utcnow()
-        async with transaction() as session, httpx.AsyncClient() as client:
-            await send_reports(
-                AsyncStatsService(session, now), Sender(client, settings, now)
-            )
+        async with transaction() as session:
+            await send_reports(AsyncStatsService(session, now), settings)
 
     @scheduled(every=DEMO_EVERY)
     async def demo(self) -> None:
