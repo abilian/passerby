@@ -14,11 +14,14 @@ from app.projects.icons import (
     ICON_PIXELS,
     MAX_ICON_BYTES,
     IconError,
+    IconFetcher,
+    UnreachableError,
     as_icon,
     fetch_icon,
     icon_client,
     icon_hostname,
     icon_links,
+    set_icon,
     sniff,
 )
 from app.projects.models import HostPattern, Project
@@ -213,7 +216,23 @@ async def test_a_site_that_is_down() -> None:
         raise httpx.ConnectError(msg, request=request)
 
     async with icon_client(transport=httpx.MockTransport(refuse)) as client:
-        assert await fetch_icon("example.com", client, public) is None
+        with pytest.raises(UnreachableError):
+            await fetch_icon("example.com", client, public)
+
+
+async def test_a_site_that_is_down_keeps_its_icon() -> None:
+    """Whether it has one is unknown: refreshed then, it would lose it."""
+
+    def refuse(request: httpx.Request) -> httpx.Response:
+        msg = "refused"
+        raise httpx.ConnectError(msg, request=request)
+
+    project = Project(name="p", host_patterns=[HostPattern(pattern="example.com")])
+    set_icon(project, as_icon(ICO), uploaded=False)
+    async with icon_client(transport=httpx.MockTransport(refuse)) as client:
+        await IconFetcher(client, public).refresh(project)
+
+    assert project.icon_type == "image/x-icon"
 
 
 async def test_never_fetches_a_private_address() -> None:
@@ -222,9 +241,9 @@ async def test_never_fetches_a_private_address() -> None:
 
     asked, client = web({"https://intranet.example.com/": page("")})
     async with client:
-        icon = await fetch_icon("intranet.example.com", client, internal)
+        with pytest.raises(UnreachableError):
+            await fetch_icon("intranet.example.com", client, internal)
 
-    assert icon is None
     assert asked == []
 
 

@@ -63,6 +63,11 @@ class IconError(ValueError):
     """Not an image we accept; the message says why, for the owner."""
 
 
+class UnreachableError(Exception):
+    """The site didn't answer (down, too slow, not a public address): whether
+    it has a favicon is unknown, and the project keeps the one it has."""
+
+
 @dataclass(frozen=True)
 class Icon:
     content: bytes
@@ -250,17 +255,20 @@ async def fetch_icon(
     client: httpx.AsyncClient,
     resolver: Callable[[str], Awaitable[list[str]]] = resolve,
 ) -> Icon | None:
-    """The favicon of a site, or None if it has none we can use.
+    """The favicon of a site, or None if it has none we can use; UnreachableError
+    if its home page didn't answer at all.
 
     Reads the home page's icon links (the best first), then falls back to
-    /favicon.ico. A site that is down or refuses is not an error: the project
-    keeps its initial.
+    /favicon.ico.
     """
     home = f"https://{hostname}/"
     try:
         page, home = await _get(client, home, MAX_PAGE_BYTES, resolver)
         hrefs = icon_links(page.decode("utf-8", errors="replace"))
-    except (httpx.HTTPError, IconError) as e:
+    except httpx.TransportError as e:  # no answer: no connection, no response
+        msg = f"{hostname}: {e}"
+        raise UnreachableError(msg) from e
+    except (httpx.HTTPError, IconError) as e:  # an answer, but no page to read
         log.info("No home page for %s's favicon: %s", hostname, e)
         hrefs = []
 
@@ -312,17 +320,24 @@ class IconFetcher:
         self.resolver = resolver
 
     async def fetch(self, hostname: str) -> Icon | None:
-        """A site's favicon, giving up after TOTAL_TIMEOUT seconds."""
+        """A site's favicon, giving up after TOTAL_TIMEOUT seconds; see
+        fetch_icon."""
         try:
             return await asyncio.wait_for(
                 fetch_icon(hostname, self.client, self.resolver), TOTAL_TIMEOUT
             )
-        except TimeoutError:
-            log.info("Gave up on %s's favicon after %ss", hostname, TOTAL_TIMEOUT)
-            return None
+        except TimeoutError as e:
+            msg = f"{hostname}: no favicon after {TOTAL_TIMEOUT} s"
+            raise UnreachableError(msg) from e
 
     async def refresh(self, project: Project) -> None:
-        """Fetch the project's favicon again, unless its owner uploaded one."""
+        """Fetch the project's favicon again, unless its owner uploaded one.
+        A site that doesn't answer keeps the icon it has."""
         if project.icon_uploaded or not (hostname := icon_hostname(project)):
             return
-        set_icon(project, await self.fetch(hostname), uploaded=False)
+        try:
+            icon = await self.fetch(hostname)
+        except UnreachableError as e:
+            log.info("Favicon kept: %s", e)
+            return
+        set_icon(project, icon, uploaded=False)
