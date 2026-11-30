@@ -3,7 +3,7 @@
     step leads to that page's flow; links stay relative, so they keep to the page they're
     on. -#}
 <div class="ads-cluster ads-gap-sm">
-  <span class="ads-muted">{{ range.label }}: {{ num(flow.views) }} view{{ "s" if flow.views != 1 }} of <strong>{{ filters.page }}</strong>{% for name, value in filters.active().items() if name != "page" %}, {{ filter_labels[name] | lower }} {{ value_label(name, value) }}{% endfor %}. <a href="../{{ url_with() }}">Back to the report</a>.</span>
+  <span class="ads-muted">{{ range.label }}: {% if flow.views is none %}fewer than {{ min_visits }} visits viewed{% else %}{{ num(flow.views) }} view{{ "s" if flow.views != 1 }} of{% endif %} <strong>{{ filters.page }}</strong>{% for name, value in filters.active().items() if name != "page" %}, {{ filter_labels[name] | lower }} {{ value_label(name, value) }}{% endfor %}. <a href="../{{ url_with() }}">Back to the report</a>.</span>
   <a class="ads-btn ads-btn--ghost ads-btn--sm ads-push" href="csv{{ url_with() }}" download>{{ icon("download") }} CSV</a>
 </div>
 

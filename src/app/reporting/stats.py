@@ -110,11 +110,12 @@ VITALS = {"lcp_ms": (2500, 4000), "inp_ms": (200, 500), "cls": (0.1, 0.25)}
 @dataclass(frozen=True)
 class Breakdown:
     """A page of one of the report's tables, in full: rows of {value,
-    count, previous}, the total of all the table's rows, and whether more
-    rows follow."""
+    count, previous}, the total of all the table's rows (None when a
+    consent-exempt project holds it back: filtered, fewer than MIN_VISITS
+    visits), and whether more rows follow."""
 
     rows: list[dict[str, Any]]
-    total: int
+    total: int | None
     more: bool
 
 
@@ -167,7 +168,8 @@ class Report(Headline):
     # the period or the one before: nothing else is filled in. Its other
     # filtered reports have no chart.
     held_back: bool = False
-    currently_online: int = 0
+    # None when a consent-exempt project holds it back (see Live).
+    currently_online: int | None = 0
     excluded: int = 0
     pages: Table = field(default_factory=list)
     # How the views of `pages` went, by page.
@@ -262,9 +264,10 @@ class Step:
 @dataclass(frozen=True)
 class Flow:
     """Where a page's views came from and went to (get_flow): the
-    RESULTS_LIMIT most frequent of each, out of `views`."""
+    RESULTS_LIMIT most frequent of each, out of `views`; None when a
+    consent-exempt project holds them back (fewer than MIN_VISITS visits)."""
 
-    views: int
+    views: int | None
     came_from: list[Step]
     went_to: list[Step]
 
@@ -289,11 +292,13 @@ class Live:
 @dataclass(frozen=True)
 class SiteShare:
     """A site's part of its project's traffic: the visits with a page view
-    on it, in the period and the one before, and its page views."""
+    on it, in the period and the one before, and its page views. A
+    consent-exempt project lists no site of fewer than MIN_VISITS visits,
+    and holds back such a period before (None)."""
 
     hostname: str
     visits: int
-    prev_visits: int
+    prev_visits: int | None
     pageviews: int
 
 
@@ -308,7 +313,7 @@ class Overview(Summary):
     previous: Summary = Summary()
     excluded: int = 0
     prev_excluded: int = 0
-    online: int = 0
+    online: int | None = 0  # None: held back, as Live's
     last_seen: datetime | None = None
     top_excluded_network: tuple[int, str, int] | None = None
     # The addresses marked not found most viewed in the period, with their
@@ -418,7 +423,7 @@ class AsyncStatsService:
         return Report(
             **vars(current),
             compare=previous,
-            currently_online=online,
+            currently_online=self._shown(project, online),
             excluded=excluded,
             pages=pages,
             engagement=await self.get_engagement(
@@ -625,6 +630,7 @@ class AsyncStatsService:
         if not projects:
             return {}
         ids = [project.id for project in projects]
+        by_id = {project.id: project for project in projects}
         current = await self.get_summaries(projects, period)
         previous = await self.get_summaries(projects, period.previous)
         excluded = await self._excluded(ids, period)
@@ -640,15 +646,27 @@ class AsyncStatsService:
                 previous=previous[pid],
                 excluded=excluded.get(pid, (0, 0))[0],
                 prev_excluded=excluded.get(pid, (0, 0))[1],
-                online=online.get(pid, 0),
+                online=self._shown(by_id[pid], online.get(pid, 0)),
                 last_seen=last_seen.get(pid),
                 top_excluded_network=top_network.get(pid),
                 not_found=tuple(not_found[pid][:RESULTS_LIMIT]),
                 spark=spark[pid],
-                sites=sites[pid],
+                sites=self._shown_sites(by_id[pid], sites[pid]),
             )
             for pid in ids
         }
+
+    def _shown_sites(
+        self, project: Project, sites: tuple[SiteShare, ...]
+    ) -> tuple[SiteShare, ...]:
+        """A project's sites as a consent-exempt project shows them."""
+        if not project.consent_exempt:
+            return sites
+        return tuple(
+            replace(site, prev_visits=self._shown(project, site.prev_visits or 0))
+            for site in sites
+            if self._shown(project, site.visits) is not None
+        )
 
     async def _excluded(
         self, ids: list[UUID], period: Period
@@ -995,10 +1013,17 @@ class AsyncStatsService:
             )
 
         every = self._counts(table, project, period, filters, held_back=False)
-        total = await self._scalar(
+        total: int | None = await self._scalar(
             # A sum of counts (bigint) is a decimal on PostgreSQL: a count.
             select(cast(func.coalesce(func.sum(every.subquery().c.count), 0), Integer))
         )
+        if project.consent_exempt and filters.active():
+            # Its rows are held back one by one; their total, as the report.
+            visits = await self._scalar(
+                self._visits(select(func.count(Visit.id)), period, project, filters)
+            )
+            if self._shown(project, visits) is None:
+                total = None
         grouped = self._counts(table, project, period, filters).subquery()
         stmt = select(grouped.c.value, grouped.c.count)
         if search:
@@ -1280,6 +1305,12 @@ class AsyncStatsService:
                 :RESULTS_LIMIT
             ]
 
+        if project.consent_exempt:
+            chosen_visits = select(func.count(distinct(views.c.visit_id))).where(
+                views.c.id.in_(chosen)
+            )
+            if self._shown(project, await self._scalar(chosen_visits)) is None:
+                return Flow(None, [], [])
         return Flow(sum(n for _, n, _ in went), top(came_from), top(went_to))
 
     async def _not_found_counts(

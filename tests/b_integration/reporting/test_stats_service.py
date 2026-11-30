@@ -694,6 +694,37 @@ async def test_a_consent_exempt_report_holds_back_small_figures(
     assert pages.rows == [{"value": "/", "count": MIN_VISITS, "previous": None}]
 
 
+async def test_a_consent_exempt_project_holds_back_small_totals(
+    world, stats, db_session
+) -> None:
+    """A filtered table's total, a rare page's flow, a site's visits and
+    who is online: about fewer than MIN_VISITS visits, held back too."""
+    project = await world.project(consent_exempt=True)
+    site = await world.site(project, "a.example.com")
+    shop = await world.site(project, "shop.example.com")
+    day = NOW - timedelta(days=1)
+    for _ in range(MIN_VISITS):
+        await world.visit(site, day, "/")
+    await world.visit(shop, day, "/rare", "/x", country="LU")
+    await world.visit(site, NOW - timedelta(minutes=1), "/")  # online now
+    await db_session.flush()
+
+    luxembourg = await stats.get_breakdown(
+        project, WEEK, Filters(country="LU"), "pages"
+    )
+    rare = await stats.get_flow(project, WEEK, Filters(page="/rare"))
+    home = await stats.get_flow(project, WEEK, Filters(page="/"))
+    overview = (await stats.get_overview([project], WEEK, ZoneInfo("UTC")))[project.id]
+    report = await stats.get_stats(project, WEEK)
+
+    assert (luxembourg.total, luxembourg.rows) == (None, [])
+    assert (rare.views, rare.came_from, rare.went_to) == (None, [], [])
+    assert home.views == MIN_VISITS + 1
+    assert [s.hostname for s in overview.sites] == ["a.example.com"]
+    assert overview.sites[0].prev_visits == 0  # nobody: nothing to hold back
+    assert (overview.online, report.currently_online) == (None, None)
+
+
 async def measured(world, db_session, site, seconds: float, **values) -> None:
     """A visit of one page view of "/" that lasted `seconds` and measured
     `values` (Event's columns)."""

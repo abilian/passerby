@@ -124,7 +124,7 @@ def totals(overview: Sequence[Overview]) -> Overview:
         ),
         excluded=sum(f.excluded for f in overview),
         prev_excluded=sum(f.prev_excluded for f in overview),
-        online=sum(f.online for f in overview),
+        online=sum(f.online or 0 for f in overview),  # those held back left out
         spark=tuple(sum(day) for day in zip(*(f.spark for f in overview), strict=True)),
     )
 
