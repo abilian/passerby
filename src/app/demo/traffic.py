@@ -41,7 +41,6 @@ from app.demo.sites import (
     VISITORS,
     DemoProject,
 )
-from app.housekeeping.retention import record
 from app.liveness.models import Incident, LivenessCheck
 from app.organizations.access import Access
 from app.projects.models import HostPattern, Project, ProjectLabel, Site
@@ -333,7 +332,7 @@ async def _record(
     """Hits, in the order of their times."""
     ingestor = Ingestor(db, settings, Places())
     for at, hit in hits:
-        await record(ingestor, hit, at)
+        await ingestor.record(hit, at)
 
 
 async def tick(

@@ -1,7 +1,7 @@
 """Deleting data past its retention period.
 
-Runs once a day, with the first hit that needs a new daily salt (see
-ingest.py), or on demand with `abilian-analytics purge`.
+Runs once a day as a background job (app.worker), or on demand with
+`abilian-analytics purge`.
 """
 
 from __future__ import annotations
@@ -23,8 +23,6 @@ if TYPE_CHECKING:
 
     from sqlalchemy import CursorResult, Delete
     from sqlalchemy.ext.asyncio import AsyncSession
-
-    from app.tracking.ingest import Hit, Ingestor, Outcome
 
 # Hostnames that stopped sending hits are forgotten after this long.
 UNCLAIMED_HOST_RETENTION = timedelta(days=30)
@@ -90,12 +88,3 @@ async def purge(db: AsyncSession, now: datetime, excluded_days: int) -> Purged:
     )
     await db.execute(delete(Invitation).where(Invitation.expires_at < now))
     return Purged(visits, events, hosts)
-
-
-async def record(ingestor: Ingestor, hit: Hit, now: datetime) -> Outcome:
-    """Record a hit. The day's first also runs the daily housekeeping, which
-    tracking leaves to its callers."""
-    outcome = await ingestor.record(hit, now)
-    if ingestor.new_day:
-        await purge(ingestor.db, now, ingestor.settings.excluded_retention_days)
-    return outcome

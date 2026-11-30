@@ -13,7 +13,7 @@ To measure without a consent banner, under the CNIL's exemption, see [No consent
 
 ## How long data is kept
 
-Once a day, with the first hit of the day, the server deletes:
+Once a day, the background jobs delete:
 
 - visits left out of the reports, after `EXCLUDED_RETENTION_DAYS` (30 days by default);
 - a project's visits older than its **Keep visits for** setting, when one is set (by default, everything is kept);

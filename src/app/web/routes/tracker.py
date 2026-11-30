@@ -17,7 +17,6 @@ from sqlalchemy.ext.asyncio import AsyncSession  # noqa: TC002 - Dishka
 
 from app.config import Settings  # noqa: TC001 - Dishka
 from app.db import utcnow
-from app.housekeeping.retention import record
 from app.tracking.geoip import GeoIP  # noqa: TC001 - Dishka
 from app.tracking.ingest import (
     SCREEN_CLASSES,
@@ -195,7 +194,7 @@ class TrackerController(Controller):
         if body is None:
             return
         hit = build_hit(request, body, request.headers.get("origin", ""))
-        outcome = await record(Ingestor(db, settings, geoip), hit, utcnow())
+        outcome = await Ingestor(db, settings, geoip).record(hit, utcnow())
         log.debug("Hit %s", outcome.value)
 
     @get("/t.gif", middleware=[HIT_RATE_LIMIT.middleware])
@@ -212,7 +211,7 @@ class TrackerController(Controller):
         referer = request.headers.get("referer", "")
         if referer:
             hit = build_hit(request, {"url": referer}, origin=None)
-            await record(Ingestor(db, settings, geoip), hit, utcnow())
+            await Ingestor(db, settings, geoip).record(hit, utcnow())
         return Response(
             PIXEL_GIF, media_type="image/gif", headers={"cache-control": "no-store"}
         )

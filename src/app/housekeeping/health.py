@@ -40,7 +40,7 @@ Tone = Literal["success", "warning", "danger", "neutral"]
 GEOIP_STALE = timedelta(days=45)
 # No hit for this long, on an instance that has projects: collection stopped.
 QUIET = timedelta(days=1)
-# Housekeeping runs with the day's first hit; this much slack before worrying.
+# Housekeeping runs daily; this much slack before worrying.
 HOUSEKEEPING_SLACK = timedelta(days=2)
 # The jobs check monitored sites every 5 minutes; three turns missed and
 # they have stopped.
@@ -129,8 +129,8 @@ def salt_check(oldest_salt_day: date | None, today: date) -> Check:
         name,
         "danger",
         f"One is {days} days old",
-        "The daily housekeeping isn't running: old salts make visitor hashes "
-        "recomputable. It runs with the day's first hit.",
+        "Old salts make visitor hashes recomputable. The day's first hit "
+        "deletes them: has collection stopped?",
     )
 
 
@@ -157,8 +157,8 @@ def retention_check(
             name,
             "warning",
             "Expired data is still here",
-            "Not purged: " + "; ".join(late) + ". The purge runs with the day's "
-            "first hit, or with the command abilian-analytics purge.",
+            "Not purged: " + "; ".join(late) + ". The background jobs purge "
+            "daily, as does the command abilian-analytics purge.",
         )
     return Check(
         name,

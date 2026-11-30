@@ -26,6 +26,7 @@ from app.alerts.send import Sender, incident_alert, send_alerts, send_incidents
 from app.config import get_settings
 from app.db import utcnow
 from app.demo.traffic import announcement, tick
+from app.housekeeping.retention import purge
 from app.liveness.checks import TIMEOUT as LIVENESS_TIMEOUT, check_sites
 from app.reporting.stats import AsyncStatsService
 from app.tracking.geoip import (
@@ -50,6 +51,8 @@ def quiet_libraries() -> None:
     logging.getLogger("alembic").setLevel(logging.WARNING)
 
 
+# Data past its retention period, and what expired, deleted daily.
+HOUSEKEEPING_EVERY = timedelta(days=1)
 # GeoIP: checked daily, and a file downloaded again after a week, so that a
 # new monthly release from DB-IP arrives within a week. A failed download
 # leaves the databases in place, and is tried again the next day.
@@ -114,6 +117,18 @@ class Worker(Service):
     async def run(self, ready: Callable[[], None]) -> None:
         quiet_libraries()
         await super().run(ready)
+
+    @scheduled(every=HOUSEKEEPING_EVERY)
+    async def housekeeping(self) -> None:
+        now = utcnow()
+        async with transaction() as session:
+            purged = await purge(session, now, get_settings().excluded_retention_days)
+        log.info(
+            "purged %d visits, %d events, %d unclaimed hostnames",
+            purged.visits,
+            purged.events,
+            purged.unclaimed_hosts,
+        )
 
     @scheduled(every=GEOIP_EVERY)
     async def geoip(self) -> None:

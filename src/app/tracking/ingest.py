@@ -210,10 +210,8 @@ class Ingestor:
         self.db = db
         self.settings = settings
         self.geoip = geoip
-        self.new_day = False  # this request's hit was the day's first
 
     async def record(self, hit: Hit, now: datetime) -> Outcome:
-        self.new_day = False
         try:
             url = urlsplit(hit.url[:MAX_URL_LENGTH])
         except ValueError:
@@ -327,9 +325,7 @@ class Ingestor:
         await self.db.flush()
 
     async def _get_salt(self, now: datetime) -> str:
-        """Today's salt, created on first use, when older salts are deleted.
-        The first hit of a day says so (`new_day`): its caller then runs the
-        daily housekeeping."""
+        """Today's salt, created on first use, when older salts are deleted."""
         today = now.date()
         salt = await self.db.scalar(
             select(DailySalt.value).where(DailySalt.day == today)
@@ -339,7 +335,6 @@ class Ingestor:
             await self.db.execute(
                 delete(DailySalt).where(DailySalt.day < today - timedelta(days=1))
             )
-            self.new_day = True
             salt = secrets.token_hex(32)
             self.db.add(DailySalt(day=today, value=salt))
             await self.db.flush()

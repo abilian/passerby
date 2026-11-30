@@ -15,7 +15,6 @@ from app.accounts.models import User
 from app.accounts.users import personal_organization
 from app.config import Settings
 from app.filtering.models import ExcludedReason
-from app.housekeeping.retention import record
 from app.projects.models import HostPattern, Project, Site, StatusEnum, UnclaimedHost
 from app.tracking.geoip import GeoInfo, GeoIP
 from app.tracking.ingest import (
@@ -397,24 +396,6 @@ async def test_bots_are_recorded_but_tagged(db_session, ingestor) -> None:
     visit = (await db_session.scalars(select(Visit))).one()
     assert visit.excluded_reason is ExcludedReason.BOT_UA
     assert (await db_session.scalars(select(Event))).one().excluded
-
-
-async def test_the_first_hit_of_a_day_purges_expired_data(db_session, ingestor) -> None:
-    await make_project(db_session, "*.lab.example.com")
-    await record(ingestor, hit(user_agent="Googlebot/2.1"), NOW)
-    first = ingestor.new_day
-
-    # Same day: nothing to purge yet.
-    await record(ingestor, hit(event_id="e2"), NOW + timedelta(hours=1))
-    assert (first, ingestor.new_day) == (True, False)
-    assert await count(db_session, Visit) == 2
-
-    # 31 days later, the first hit triggers the daily purge.
-    await record(ingestor, hit(event_id="e3"), NOW + timedelta(days=31))
-
-    reasons = list(await db_session.scalars(select(Visit.excluded_reason)))
-    assert reasons.count(ExcludedReason.BOT_UA) == 0
-    assert len(reasons) == 2
 
 
 async def test_the_unclaimed_list_is_capped(db_session, ingestor) -> None:
