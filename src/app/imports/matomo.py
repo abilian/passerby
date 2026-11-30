@@ -13,7 +13,8 @@ INSERT statements of the `site`, `log_visit`, `log_link_visit_action` and
   counts, is left out.
 
 A dump that isn't one (no `log_visit` table, a row with the wrong number of
-fields, a time that isn't one) stops the import with DumpError.
+fields, a time that isn't one, rows written otherwise than `INSERT INTO
+`t` VALUES`) stops the import with DumpError.
 """
 
 from __future__ import annotations
@@ -42,6 +43,8 @@ _ESCAPE = re.compile(r"\\(.)")
 _ESCAPES = {"0": "\0", "b": "\b", "n": "\n", "r": "\r", "t": "\t", "Z": "\x1a"}
 _CREATE = re.compile(r"CREATE TABLE `(\w+)` \($")
 _INSERT = re.compile(r"INSERT INTO `(\w+)` VALUES ")
+# Any other way of writing rows: with the columns' names, IGNORE, REPLACE.
+_OTHER_INSERT = re.compile(r"(?:INSERT|REPLACE)\b[^`]*`(\w+)`")
 
 # The page URLs, among Matomo's actions (titles, downloads, searches…).
 PAGE_URL = "1"
@@ -118,6 +121,13 @@ def read_inserts(path: Path, table: str) -> Iterator[Row]:
                     msg = f"Rows before the columns of {table}"
                     raise DumpError(msg)
                 yield from _tuples(line, insert.end(), table, columns)
+            elif (other := _OTHER_INSERT.match(line)) and other.group(1) == table:
+                msg = (
+                    f"Rows of {table} written as {line[:40]!r}…, which this "
+                    "import can't read: dump with mysqldump --hex-blob, without "
+                    "--complete-insert or --insert-ignore"
+                )
+                raise DumpError(msg)
 
 
 def _tuples(line: str, start: int, table: str, columns: list[str]) -> Iterator[Row]:

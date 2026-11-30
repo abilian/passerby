@@ -26,7 +26,7 @@ A dry run changes nothing: it reports the projects it would create and the visit
 
 On each site, an import stops at the first visit of a source that comes before it: our tracker, then Umami, then Matomo. A period that two tools tracked is counted once.
 
-Importing again replaces the previous import from that tool, and leaves the others as they are.
+Importing again replaces what the previous import from that tool brought to the projects it fills. The rest stays as it is: the other tools' imports, and the same tool's imports into other projects, such as another organization's.
 
 ## What is kept
 

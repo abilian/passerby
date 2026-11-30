@@ -9,7 +9,10 @@ from uuid import UUID, uuid4
 import pytest
 from sqlalchemy import func, select
 
+from app.accounts.models import User
+from app.accounts.users import personal_organization
 from app.filtering.models import ExcludedReason
+from app.imports.base import DumpError, in_project
 from app.imports.umami import UmamiImporter
 from app.projects.models import HostPattern, Project
 from app.tracking.models import Event, Source, Visit
@@ -135,11 +138,13 @@ async def test_import(db_session, project, owner, dump) -> None:
         await db_session.scalars(select(Project).where(Project.name == "News"))
     ).one()
     assert news.organization_id == project.organization_id
-    assert (await db_session.get_one(Visit, UUID(VISIT_E))).project_id == news.id
+    assert (
+        await db_session.get_one(Visit, in_project(news, UUID(VISIT_E)))
+    ).project_id == news.id
     assert report.unclaimed == {"other.example.org": 1}
     assert report.after_cutoff == {"lab.example.com": 1}
 
-    a = await db_session.get_one(Visit, UUID(VISIT_A))
+    a = await db_session.get_one(Visit, in_project(project, UUID(VISIT_A)))
     assert (a.browser, a.os, a.device_type, a.country) == (
         "Chrome", "Windows", "DESKTOP", "FR",
     )  # fmt: skip
@@ -148,7 +153,7 @@ async def test_import(db_session, project, owner, dump) -> None:
     assert (a.entry_path, a.entry_query, a.exit_path) == ("/", "utm_source=news", "/b")
     assert (a.last_seen_at - a.started_at).total_seconds() == 59.5
 
-    b = await db_session.get_one(Visit, UUID(VISIT_B))
+    b = await db_session.get_one(Visit, in_project(project, UUID(VISIT_B)))
     assert b.is_bounce
     assert b.excluded_reason is ExcludedReason.COUNTRY
     b_events = await db_session.scalars(
@@ -159,7 +164,7 @@ async def test_import(db_session, project, owner, dump) -> None:
     events = list(
         await db_session.scalars(
             select(Event)
-            .where(Event.visit_id == UUID(VISIT_A))
+            .where(Event.visit_id == in_project(project, UUID(VISIT_A)))
             .order_by(Event.occurred_at)
         )
     )
@@ -188,6 +193,54 @@ async def test_importing_again_replaces(db_session, project, owner, dump) -> Non
     assert await count(db_session, Visit) == 3
     assert await count(db_session, Event) == 4
     assert await count(db_session, Visit, Source.NATIVE) == 1
+
+
+async def test_another_organizations_import_leaves_this_one_alone(
+    db_session, project, owner, dump, tmp_path
+) -> None:
+    """Importing again replaces what the tool brought to the projects filled,
+    and nothing else: the client's next door keeps theirs, though Umami's
+    ids happen to be the same."""
+    await UmamiImporter(db_session, dump, owner).run()
+    user = User.new("b@example.com", "b")
+    db_session.add(user)
+    await db_session.flush()
+    theirs = await personal_organization(db_session, user)
+    website = str(uuid4())
+    path = tmp_path / "theirs.sql"
+    path.write_text(
+        copy_block("website", ["website_id", "name", "domain"],
+                   [[website, "B", "b.example.net"]])
+        + copy_block("session", ["session_id", "browser", "os", "device", "country"],
+                     [[SESSION_FR, "chrome", "Windows 10", "laptop", "FR"]])
+        + copy_block("website_event", EVENT_COLUMNS, [
+            event(VISIT_A, SESSION_FR, "2025-06-01 10:00:00+00", "/", "b.example.net",
+                  website=website),
+        ])
+    )  # fmt: skip
+
+    await UmamiImporter(db_session, path, theirs.id).run()
+
+    assert await count(db_session, Visit) == 4
+    assert await count(db_session, Event) == 5
+
+
+async def test_an_event_without_its_session_stops_the_import(
+    db_session, project, owner, tmp_path
+) -> None:
+    path = tmp_path / "partial.sql"
+    path.write_text(
+        copy_block("website", ["website_id", "name", "domain"],
+                   [[WEBSITE, "Lab", "lab.example.com"]])
+        + copy_block("session", ["session_id", "browser", "os", "device", "country"],
+                     [])
+        + copy_block("website_event", EVENT_COLUMNS, [
+            event(VISIT_A, SESSION_FR, "2025-06-01 10:00:00+00", "/", "lab.example.com"),
+        ])
+    )  # fmt: skip
+
+    with pytest.raises(DumpError, match="isn't in session"):
+        await UmamiImporter(db_session, path, owner).run()
 
 
 async def test_a_visit_spanning_projects_counts_what_is_imported(

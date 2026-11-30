@@ -4,10 +4,11 @@ possibly gzipped); what every import does is in `base`.
 The dump is read directly, without restoring it: only the COPY blocks of
 the `website`, `session` and `website_event` tables are used. Each Umami
 visit becomes a Visit, each page view or custom event an Event, with
-Umami's ids.
+Umami's ids (made unique per project).
 
 A dump that isn't one (a row with the wrong number of fields, an id or a
-timestamp that isn't) stops the import with DumpError.
+timestamp that isn't, an event whose session is missing) stops the import
+with DumpError.
 """
 
 from __future__ import annotations
@@ -156,9 +157,10 @@ class UmamiImporter(Importer):
     def hits(self) -> Iterator[Hit]:
         for row in read_copy(self.path, "website_event"):
             session_id = row["session_id"] or ""
-            visitor = self._sessions.get(session_id) or Visitor(
-                session_id, "", "", DeviceType.OTHER, ""
-            )
+            visitor = self._sessions.get(session_id)
+            if visitor is None:  # the filtering rules would have nothing to judge
+                msg = f"An event of session {session_id!r}, which isn't in session"
+                raise DumpError(msg)
             domain = row["referrer_domain"] or ""
             referrer = f"https://{domain}{row['referrer_path'] or ''}" if domain else ""
             custom = row["event_type"] == "2"

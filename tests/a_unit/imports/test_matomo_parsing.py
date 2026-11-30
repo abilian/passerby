@@ -62,6 +62,23 @@ def test_rows_without_their_columns(tmp_path: Path) -> None:
         list(read_inserts(path, "matomo_log_action"))
 
 
+@pytest.mark.parametrize(
+    "written",
+    [
+        "INSERT INTO `matomo_log_action` (`idaction`, `name`, `blob`) VALUES ",
+        "INSERT IGNORE INTO `matomo_log_action` VALUES ",
+        "REPLACE INTO `matomo_log_action` VALUES ",
+    ],
+)
+def test_rows_written_otherwise_are_refused(tmp_path: Path, written: str) -> None:
+    """Skipped, they would make an import of nothing."""
+    path = tmp_path / "dump.sql"
+    path.write_text(DUMP.replace("INSERT INTO `matomo_log_action` VALUES ", written))
+
+    with pytest.raises(DumpError, match="can't read"):
+        list(read_inserts(path, "matomo_log_action"))
+
+
 def test_page() -> None:
     assert page("www.example.com:8080/a/b?utm_source=x&y=1") == (
         "example.com",

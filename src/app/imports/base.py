@@ -14,7 +14,11 @@ what the tool knew of its visit. The rest is the same for every source:
 - A visit spanning projects keeps its first part.
 - The filtering rules judge what the tools kept: the browser's name, the
   country and the entry referrer; no IP address, so no network.
-- Importing again replaces what the previous import from that tool brought.
+- Importing again replaces what the previous import from that tool brought
+  to the projects it fills; other projects keep theirs (another
+  organization's, say). The ids of visits and events are the tool's, made
+  unique per project: two tools' dumps, or two Matomo instances', can
+  number theirs alike.
 """
 
 from __future__ import annotations
@@ -24,6 +28,7 @@ from abc import ABC, abstractmethod
 from collections import Counter
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, ClassVar
+from uuid import UUID, uuid5
 
 from sqlalchemy import delete, func, insert, select
 
@@ -49,7 +54,6 @@ if TYPE_CHECKING:
     from datetime import datetime
     from pathlib import Path
     from typing import TextIO
-    from uuid import UUID
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -63,6 +67,11 @@ SOURCES = (Source.NATIVE, Source.UMAMI, Source.MATOMO)
 
 class DumpError(Exception):
     """The file isn't a usable dump."""
+
+
+def in_project(project: Project, tool_id: UUID) -> UUID:
+    """A visit's or an event's id: the tool's, made unique to the project."""
+    return uuid5(project.id, str(tool_id))
 
 
 def open_dump(path: Path) -> TextIO:
@@ -211,15 +220,23 @@ class Importer(ABC):
             visit.classify(rules)
         self.report.visits = len(visits)
         self.report.events = sum(self.report.by_hostname.values())
-        if dry_run:
-            return self.report
+        if not dry_run:
+            await self._write(visits)
+        return self.report
 
-        await self.db.execute(delete(Event).where(Event.source == self.source))
-        await self.db.execute(delete(Visit).where(Visit.source == self.source))
+    async def _write(self, visits: dict[UUID, _Visit]) -> None:
+        """The visits and their events, in place of what the tool brought
+        to their projects before."""
+        filled = {visit.project.id for visit in visits.values()}
+        for model in (Event, Visit):
+            await self.db.execute(
+                delete(model).where(
+                    model.source == self.source, model.project_id.in_(filled)
+                )
+            )
         await self._insert(Visit, self._visit_rows(visits))
         # Second pass: the events themselves, counted by the first.
         await self._insert(Event, self._event_rows(visits))
-        return self.report
 
     async def _create_projects(self, websites: list[tuple[str, str]]) -> None:
         """A project for each website whose domain no project claims."""
@@ -280,7 +297,7 @@ class Importer(ABC):
         for visit_id, visit in visits.items():
             visitor = visit.visitor
             yield {
-                "id": visit_id,
+                "id": in_project(visit.project, visit_id),
                 "project_id": visit.project.id,
                 "visitor_hash": visitor.visitor_hash,
                 "started_at": visit.started_at,
@@ -307,8 +324,8 @@ class Importer(ABC):
             site = await self._site(target.project, hit.hostname)
             referrer, external = kept_referrer(hit.referrer, hit.hostname)
             yield {
-                "id": hit.event_id,
-                "visit_id": hit.visit_id,
+                "id": in_project(target.project, hit.event_id),
+                "visit_id": in_project(target.project, hit.visit_id),
                 "project_id": target.project.id,
                 "site_id": site.id,
                 "type": hit.type,
