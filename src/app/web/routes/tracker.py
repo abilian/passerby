@@ -143,6 +143,7 @@ def build_hit(request: Request, body: dict[str, Any], origin: str | None) -> Hit
         load_time=parse_load_time(body.get("loadTime")),
         webdriver=body.get("webdriver") is True,
         event_id=_str(body, "eventId"),
+        heartbeat=body.get("heartbeat") is True,
         ip=get_client_ip(request),
         user_agent=request.headers.get("user-agent", ""),
         accept_language=request.headers.get("accept-language", ""),

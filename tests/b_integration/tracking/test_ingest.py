@@ -248,6 +248,19 @@ async def test_a_hostname_moved_to_another_project_gets_a_site_there(
     assert set(site_of) == {lab.id, a.id}
 
 
+async def test_the_opt_out_page_is_noted_hourly(db_session, ingestor) -> None:
+    """Each note writes the site's row, which every hit to it then waits on."""
+    await make_project(db_session, "*.lab.example.com")
+
+    noted = []
+    for minutes in (0, 30, 61):
+        shown = hit(optout_shown=True, event_id=f"e{minutes}")
+        await ingestor.record(shown, NOW + timedelta(minutes=minutes))
+        noted.append(await db_session.scalar(select(Site.optout_seen_at)))
+
+    assert noted == [NOW, NOW, NOW + timedelta(minutes=61)]
+
+
 async def test_archived_site(db_session, ingestor) -> None:
     """An archived site records nothing; the project's other sites do."""
     project = await make_project(db_session, "*.lab.example.com")
@@ -296,6 +309,36 @@ async def test_heartbeat_extends_the_event(db_session, ingestor) -> None:
     assert event.last_seen_at == later
     assert visit.last_seen_at == later
     assert visit.is_bounce
+
+
+async def test_a_late_heartbeat_starts_no_visit(db_session, ingestor) -> None:
+    """A tab hidden for long, or open across midnight UTC (a new salt), sends
+    the heartbeat of a page view whose visit has ended: dropped."""
+    await make_project(db_session, "*.lab.example.com")
+    beat = hit(referrer="", heartbeat=True)
+
+    await ingestor.record(hit(), NOW)
+    late = await ingestor.record(beat, NOW + timedelta(minutes=31))
+    next_day = await ingestor.record(beat, NOW + timedelta(days=1))
+
+    assert (late, next_day) == (Outcome.EXPIRED, Outcome.EXPIRED)
+    assert (await count(db_session, Visit), await count(db_session, Event)) == (1, 1)
+
+
+async def test_a_heartbeat_of_another_visit_adds_no_page_view(
+    db_session, ingestor
+) -> None:
+    """The visit found isn't the page view's: nothing changes in it."""
+    await make_project(db_session, "*.lab.example.com")
+    await ingestor.record(hit(), NOW)
+    later = NOW + timedelta(minutes=31)
+    await ingestor.record(hit(event_id="e2"), later)  # a new visit
+
+    outcome = await ingestor.record(hit(heartbeat=True), later)
+
+    assert outcome is Outcome.EXPIRED
+    assert await count(db_session, Event) == 2
+    assert all((await db_session.scalars(select(Visit.is_bounce))).all())
 
 
 async def test_second_page_view_ends_the_bounce(db_session, ingestor) -> None:

@@ -66,6 +66,8 @@ SCREEN_CLASSES = frozenset({"phone", "tablet", "laptop", "desktop"})
 # Anyone can send hits naming any hostname: past this many listed, new
 # unclaimed hostnames are ignored (known ones are still counted).
 MAX_UNCLAIMED_HOSTS = 1000
+# How often a page showing the opt-out switch is noted on its site, at most.
+OPTOUT_NOTED = timedelta(hours=1)
 
 
 class Outcome(enum.Enum):
@@ -79,6 +81,9 @@ class Outcome(enum.Enum):
     INACTIVE = "inactive"
     DNT = "dnt"
     IGNORED_IP = "ignored-ip"
+    # A heartbeat whose page view isn't in a current visit: the visit ended
+    # (a tab hidden for long, a new day's salt), and it starts no new one.
+    EXPIRED = "expired"
 
 
 def kept_referrer(url: str, hostname: str) -> tuple[str, str]:
@@ -121,6 +126,9 @@ class Hit:
     load_time: float | None = None
     webdriver: bool = False
     event_id: str = ""
+    # The tracker's word that this hit is about the page view `event_id`,
+    # already sent. Older trackers don't say so.
+    heartbeat: bool = False
     ip: IPAddress | None = None
     user_agent: str = ""
     accept_language: str = ""
@@ -230,10 +238,8 @@ class Ingestor:
         site = await get_site(self.db, admitted, hostname)
         if site.archived_at is not None:
             return Outcome.INACTIVE
-        if hit.optout_shown:
-            site.optout_path, site.optout_seen_at = url.path or "/", now
-        await self._store(admitted, site, hit, url, now)
-        return Outcome.RECORDED
+        _note_optout(site, hit, url.path or "/", now)
+        return await self._store(admitted, site, hit, url, now)
 
     async def _admit(self, hit: Hit, hostname: str, now: datetime) -> Project | Outcome:
         """The project to record the hit in, or why it isn't recorded."""
@@ -258,11 +264,21 @@ class Ingestor:
         hit: Hit,
         url: SplitResult,
         now: datetime,
-    ) -> None:
+    ) -> Outcome:
         salt = await self._get_salt(now)
         visitor_hash = hash_visitor(salt, project, str(hit.ip or ""), hit.user_agent)
+        await self._one_at_a_time(visitor_hash)
 
         visit = await self._find_visit(project, visitor_hash, now)
+        event = None
+        if visit is not None and hit.event_id and not hit.event_name:
+            event = await self.db.scalar(
+                select(Event)
+                .where(Event.visit_id == visit.id)
+                .where(Event.client_id == hit.event_id)
+            )
+        if event is None and hit.heartbeat:
+            return Outcome.EXPIRED
         is_new_visit = visit is None
         referrer, external = kept_referrer(hit.referrer, site.hostname)
         query = campaign_query(url.query)
@@ -275,13 +291,6 @@ class Ingestor:
             await self.db.flush()
         visit.last_seen_at = now
 
-        event = None
-        if hit.event_id and not is_new_visit and not hit.event_name:
-            event = await self.db.scalar(
-                select(Event)
-                .where(Event.visit_id == visit.id)
-                .where(Event.client_id == hit.event_id)
-            )
         if event is not None:  # a heartbeat
             event.last_seen_at = now
             event.not_found = event.not_found or hit.not_found
@@ -302,6 +311,16 @@ class Ingestor:
             if not is_new_visit:
                 visit.is_bounce = False
         await self.db.flush()
+        return Outcome.RECORDED
+
+    async def _one_at_a_time(self, visitor_hash: str) -> None:
+        """A visitor's hits, one after the other until each commits: two at
+        once (a page view and the heartbeat of the page left) would each
+        find no visit and start one."""
+        # ponytail: PostgreSQL only; SQLite is for development.
+        if self.db.get_bind().dialect.name == "postgresql":
+            key = int(visitor_hash[:15], 16)  # 60 bits: fits a bigint
+            await self.db.execute(select(func.pg_advisory_xact_lock(key)))
 
     async def _count_unclaimed(self, hostname: str, now: datetime) -> None:
         host = await self.db.scalar(
@@ -418,6 +437,16 @@ class Ingestor:
             name=hit.event_name,
             properties=hit.properties,
         )
+
+
+def _note_optout(site: Site, hit: Hit, path: str, now: datetime) -> None:
+    """Note the page showing the opt-out switch: when it changes, and at most
+    every OPTOUT_NOTED otherwise, since each write locks the site's row."""
+    if not hit.optout_shown:
+        return
+    seen = site.optout_seen_at
+    if site.optout_path != path or seen is None or now - seen >= OPTOUT_NOTED:
+        site.optout_path, site.optout_seen_at = path, now
 
 
 def _in_networks(ip: IPAddress, project: Project) -> bool:

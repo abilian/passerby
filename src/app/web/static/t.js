@@ -149,13 +149,15 @@
     );
   }
 
-  function send(referrer, withLoadTime) {
+  // A page view, or with `heartbeat`, how the page view `eventId` goes on.
+  function send(referrer, withLoadTime, heartbeat) {
     post({
       url: location.href,
       referrer: referrer,
       loadTime: withLoadTime ? loadTime() : null,
       webdriver: !!navigator.webdriver,
       eventId: eventId,
+      heartbeat: heartbeat,
       // The page shows the opt-out switch: the project's settings say so.
       optOutShown: !!document.querySelector("[data-aa-optout]"),
       screen: screenClass(),
@@ -208,7 +210,7 @@
     var page = location.origin + location.pathname + location.search;
     if (page === lastPage) return;
     var referrer = lastPage || document.referrer;
-    if (eventId) send("", false); // the last word on the page left
+    if (eventId) send("", false, true); // the last word on the page left
     if (lastPage) resetMeasures();
     lastPage = page;
     if (isFirstPage) firstPage = page;
@@ -273,12 +275,12 @@
   document.addEventListener("auxclick", onClick, true);
 
   function heartbeat() {
-    if (document.visibilityState === "visible" && eventId) send("", false);
+    if (document.visibilityState === "visible" && eventId) send("", false, true);
   }
   // Hidden: the tab changed or closed, perhaps for good. The last heartbeat
   // carries what was measured until then.
   document.addEventListener("visibilitychange", function () {
-    if (document.visibilityState === "hidden" && eventId) send("", false);
+    if (document.visibilityState === "hidden" && eventId) send("", false, true);
   });
   window.addEventListener("scroll", onScroll, { passive: true });
 
@@ -350,7 +352,7 @@
     track: track,
     notFound: function () {
       notFound = true;
-      if (eventId) send("", false);
+      if (eventId) send("", false, true);
     },
     optOut: function () {
       return setOptedOut(true);
