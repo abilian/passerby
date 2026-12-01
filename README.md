@@ -28,12 +28,13 @@ Abilian Analytics measures the audience of many sites at once, for those who run
 
 ## Try it
 
-Run the demo on your machine with [uv](https://docs.astral.sh/uv/):
+Run the demo on your machine with [uv](https://docs.astral.sh/uv/), which fetches the app and a Python for it, or with Docker ([its README](demo/)):
 
 ```bash
-git clone https://github.com/abilian/abilian-analytics.git
-cd abilian-analytics
-make -C demo run     # http://localhost:5000
+export DATABASE_URL=sqlite:///$PWD/demo.sqlite3 DEMO=true PUBLIC_URL=http://localhost:5000
+export SECRET_KEY=$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')
+uvx abilian-analytics db upgrade
+uvx abilian-analytics serve      # http://localhost:5000
 ```
 
 The demo fills itself with 90 days of made-up visits, in a few minutes, then adds the visits of each minute. It prints a link that signs you in, to see everything from the overview to the settings.

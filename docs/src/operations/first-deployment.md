@@ -4,16 +4,15 @@ This runbook takes you from an empty server to production, with Umami's and Mato
 
 ## 0. Before you start
 
-- DNS for `stats.hop3.abilian.com`, the app's hostname (`[domains]` in `hop3.toml`), pointing at the Hop3 server. The tracker is served from it, so it must stay stable: the snippets name it.
-- Access to Umami's PostgreSQL database and Matomo's MySQL or MariaDB database, to take dumps (step 5).
-- The list of projects you want, with the hostnames each one claims. Umami has one "website" per hostname; here a project groups several (e.g. abilian.com claiming `*.abilian.com` takes lab.abilian.com and the econ lab). Decide before the imports: they file the history into the projects that exist.
-- Locally, everything green: `make lint`, `make test`, `make test-postgres`, and `hop3check` (says `clean`).
+- DNS for the app's hostname, here `analytics.example.com`, pointing at the Hop3 server. Put it in `hop3.toml`, under `[domains]` and in `PUBLIC_URL`. The tracker is served from it, so it must stay stable: the snippets name it.
+- If you import history (step 5), access to Umami's PostgreSQL database or Matomo's MySQL or MariaDB database, to take dumps.
+- The list of projects you want, with the hostnames each one claims. Umami has one "website" per hostname; here a project groups several (e.g. example.com claiming `*.example.com` takes blog.example.com and docs.example.com). Decide before the imports: they file the history into the projects that exist.
 
 ## 1. Deploy **(Hop3)**
 
 From the project directory, deploy the app: `make deploy` (`hop3 deploy`; check `hop3 help deploy`). `hop3.toml` declares the rest:
 
-- the hostname, `stats.hop3.abilian.com`, served over HTTPS;
+- the hostname, served over HTTPS;
 - a PostgreSQL addon, which sets the `DATABASE_URL` the app requires;
 - a generated `SECRET_KEY`;
 - `abilian-analytics db upgrade` before each start: the accounts' tables, from NeoZen, the app's, then Myxo's;
@@ -24,7 +23,7 @@ From the project directory, deploy the app: `make deploy` (`hop3 deploy`; check 
 **Check:**
 
 - `hop3 status --app abilian-analytics`: the `web` process is up.
-- `https://stats.hop3.abilian.com/health` answers `{"status":"ok"}`. If it answers `Migrations to apply` instead, the migrations didn't run before the start: deploy again, or run `abilian-analytics db upgrade` in the app.
+- `https://analytics.example.com/health` answers `{"status":"ok"}`. If it answers `Migrations to apply` instead, the migrations didn't run before the start: deploy again, or run `abilian-analytics db upgrade` in the app.
 - `hop3 logs --app abilian-analytics`: the app logged two lines, `geoip country: https://download.db-ip.com/…` and `geoip asn: https://download.db-ip.com/…`. If it logged `jobs.geoip failed` instead, the server can't reach `download.db-ip.com`: fix the outbound network, then run `abilian-analytics geoip update`; the job also tries again daily.
 
 ## 2. The first account
@@ -32,12 +31,12 @@ From the project directory, deploy the app: `make deploy` (`hop3 deploy`; check 
 Run it in the app's environment on the server, quoting the whole command:
 
 ```
-hop3 run --app abilian-analytics 'abilian-analytics user create you@abilian.com --superuser --generate'
+hop3 run --app abilian-analytics 'abilian-analytics user create you@example.com --superuser --generate'
 ```
 
 Every `abilian-analytics …` command below runs the same way.
 
-It prints a random password, once. Sign in at `https://stats.hop3.abilian.com/auth/login`, then change the password on your account page (top right menu → Password and API token).
+It prints a random password, once. Sign in at `https://analytics.example.com/auth/login`, then change the password on your account page (top right menu → Password and API token).
 
 Other people's accounts: **Administration → Users** (a generated password is shown once, to pass on).
 
@@ -52,7 +51,7 @@ Other people's accounts: **Administration → Users** (a generated password is s
 The **Tracking** page of each project's settings shows it; it is the same for all sites:
 
 ```html
-<script defer src="https://stats.hop3.abilian.com/t.js"></script>
+<script defer src="https://analytics.example.com/t.js"></script>
 ```
 
 Add it to each site, next to Umami's (keep Umami running for now, step 6).
@@ -68,13 +67,13 @@ Add it to each site, next to Umami's (keep Umami running for now, step 6).
 
 ## 5. Umami's and Matomo's history
 
-Umami first: on each site, Matomo's history stops where Umami's starts, as Umami's stops where our tracker's starts. Each import takes a dry run, then the real one.
+Skip the tool you don't have. With both, Umami first: on each site, Matomo's history stops where Umami's starts, as Umami's stops where our tracker's starts. Each import takes a dry run, then the real one.
 
-1. Dump Umami's database, as plain SQL (about 250 MB today):
+1. Dump Umami's database, as plain SQL:
    ```
    pg_dump --format=plain --no-owner <umami database> > umami.sql
    ```
-2. Dump Matomo's tables, on the Matomo server. Its `config/config.ini.php` gives, under `[database]`, the database's name (`dbname`), the account to use and the tables' prefix (`tables_prefix`, `matomo_` here):
+2. Dump Matomo's tables, on the Matomo server. Its `config/config.ini.php` gives, under `[database]`, the database's name (`dbname`), the account to use and the tables' prefix (`tables_prefix`, `matomo_` by default):
    ```
    mysqldump -u <user> -p --single-transaction --quick --hex-blob --no-tablespaces \
      <dbname> matomo_site matomo_log_visit matomo_log_link_visit_action matomo_log_action \
@@ -83,11 +82,11 @@ Umami first: on each site, Matomo's history stops where Umami's starts, as Umami
 3. Copy both to the server, somewhere the app's user can read (e.g. `scp umami.sql matomo.sql.gz <server>:/tmp/`).
 4. A dry run, which changes nothing and reports what it would do:
    ```
-   hop3 run --app abilian-analytics 'abilian-analytics import umami /tmp/umami.sql --owner you@abilian.com --dry-run'
+   hop3 run --app abilian-analytics 'abilian-analytics import umami /tmp/umami.sql --owner you@example.com --dry-run'
    ```
    Read the report: the projects it would create (one per website that no project claims), the visits and events it would import, per hostname, and what it would skip (hits after the first of a source that comes before, hostnames no project claims). If it would create a project you don't want, add that hostname to the right project (step 3) and run the dry run again. If a hostname you want is listed as claimed by no project (Matomo's websites without a main URL), add it to a project and run the dry run again.
 5. Then for real (without `--dry-run`). It takes a few minutes; if `hop3 run` gives up before, run it on the server in the background, with `nohup … > import.log 2>&1 &`.
-6. Steps 4 and 5 again for Matomo: `abilian-analytics import matomo /tmp/matomo.sql.gz --owner you@abilian.com`.
+6. Steps 4 and 5 again for Matomo: `abilian-analytics import matomo /tmp/matomo.sql.gz --owner you@example.com`.
 7. Then fetch the projects' icons: `hop3 run --app abilian-analytics 'abilian-analytics icons fetch'`.
 8. Delete the dumps, from the server and wherever else they were copied: they hold the tools' raw data, and Matomo's the visitors' IP addresses.
 

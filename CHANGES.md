@@ -14,6 +14,7 @@ Three things may stop working. A site watched on an address of the server's netw
 ### Added
 
 - **`abilian-analytics serve`** runs the app's process, the web app and the background jobs, from an installed package, without a checkout or a layout file. `--host` and `--port` say where it listens.
+- **The deploy guide** installs the app from PyPI with uv, and gives a systemd unit and an nginx configuration. The README runs the demo without a checkout.
 
 ### Changed
 
