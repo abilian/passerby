@@ -160,6 +160,18 @@ def test_db_upgrade_makes_the_schema(tmp_path: Path, monkeypatch) -> None:
     get_settings.cache_clear()
 
 
+def test_a_missing_secret_key_is_named(tmp_path: Path, monkeypatch, capsys) -> None:
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path}/db.sqlite3")
+    monkeypatch.setenv("DEBUG", "false")
+    monkeypatch.delenv("SECRET_KEY", raising=False)
+    get_settings.cache_clear()
+
+    assert run(monkeypatch, "", "db", "upgrade") == 1
+
+    assert capsys.readouterr().err.startswith("error: SECRET_KEY is required.")
+    get_settings.cache_clear()
+
+
 def test_demo_seed_once(db: Session, monkeypatch, capsys) -> None:
     run(monkeypatch, "pw\n", "user", "create", "a@example.com")
     capsys.readouterr()

@@ -34,6 +34,11 @@ class TestSecretKeyValidation:
         with pytest.raises(ValueError, match="SECRET_KEY"):
             settings_with(DEBUG=False, SECRET_KEY=secret)
 
+    def test_a_missing_secret_is_named(self) -> None:
+        """Not taken for a placeholder that nobody wrote."""
+        with pytest.raises(ValueError, match="SECRET_KEY is required"):
+            settings_with(DEBUG=False)
+
     def test_strong_secret_is_accepted(self) -> None:
         secret = secrets.token_urlsafe(32)
 

@@ -128,6 +128,8 @@ class Settings(BaseSettings):
             " Generate one with: "
             "python -c 'import secrets; print(secrets.token_urlsafe(32))'"
         )
+        if "secret_key" not in self.model_fields_set:
+            raise ValueError("SECRET_KEY is required." + hint)
         lowered = self.secret_key.lower()
         for pattern in INSECURE_SECRET_PATTERNS:
             if pattern in lowered:

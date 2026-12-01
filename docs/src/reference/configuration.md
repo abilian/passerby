@@ -6,7 +6,7 @@ Everything is set through environment variables, or a `.env` file in development
 |---|---|---|
 | `DATABASE_URL` | (required) | Database URL: `postgresql://user:password@host/db` in production. The app refuses to start without it. The Makefile's `run`, `db-upgrade` and `seed-db` targets set `sqlite:///data/db.sqlite3` when it isn't set. |
 | `HOST`, `PORT` | `127.0.0.1`, `5000` | Where the app listens (`layout.toml`). Hop3 sets `PORT`, and `hop3.toml` sets `HOST` to `0.0.0.0`; `make run` listens on `0.0.0.0`. |
-| `SECRET_KEY` | (placeholder) | Signs and encrypts login cookies. At least 32 random characters; the app refuses to start with the placeholder unless `DEBUG` is on. |
+| `SECRET_KEY` | (required) | Signs and encrypts login cookies. At least 32 random characters; the app refuses to start without it unless `DEBUG` is on. |
 | `DEBUG` | `false` | Development mode. Never in production: it also allows non-HTTPS cookies. |
 | `PUBLIC_URL` | (none) | The app's address as its users reach it, such as `https://stats.example.com`. Alerts link to the report with it; without it, they have no link. An identity provider needs it. |
 | `SMTP_HOST` | (none) | The SMTP server the app sends mail through: alerts and email reports. Without it, the app sends no mail and offers none. Hop3's email addon sets it. |

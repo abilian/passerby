@@ -431,8 +431,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         get_settings()
     except ValidationError as e:
         for error in e.errors():
+            # A check of several settings has no name: its message names them.
             name = ".".join(map(str, error["loc"]))
-            print(f"error: {name}: {error['msg']}", file=sys.stderr)
+            message = error["msg"].removeprefix("Value error, ")
+            print(
+                f"error: {name}: {message}" if name else f"error: {message}",
+                file=sys.stderr,
+            )
         return 1
     try:
         if getattr(args, "database", True):

@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A site that doesn't answer**, or is too slow, no longer loses the project's icon.
 - **Figures just under a million** read 1.0M: 999,600 used to read 1000k.
 - **The command line**: `user create` checks the email before asking for a password; `token issue` refuses less than a day; an unknown email points to `user list`.
+- **A missing `SECRET_KEY`** is reported as missing, no longer as a placeholder that contains "change-me".
 
 ## [0.8.1] - 2026-11-26
 
