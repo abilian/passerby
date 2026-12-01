@@ -140,6 +140,43 @@
   color: var(--abl-tone-solid);
 }
 
+/* Under the pointer (app.js): a line and a dot on the point, its figures in a tip;
+   a drag shades the days it will open. */
+.aa-chart__plot { position: relative; cursor: crosshair; touch-action: pan-y; user-select: none; }
+.aa-chart__cursor, .aa-chart__span { position: absolute; inset-block: 0; pointer-events: none; }
+.aa-chart__cursor { left: var(--x); border-inline-start: 1px solid var(--abl-ink-muted); }
+.aa-chart__span { left: var(--from); width: var(--width); background: color-mix(in srgb, var(--abl-brand) 15%, transparent); }
+.aa-chart__dot {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: .5rem;
+  height: .5rem;
+  translate: -50% -50%;
+  border: 2px solid var(--abl-surface);
+  border-radius: 50%;
+  background: currentColor;
+  pointer-events: none;
+}
+.aa-chart__tip {
+  position: absolute;
+  top: 0;
+  left: var(--x);
+  translate: var(--shift, .75rem) 0;
+  z-index: 50;
+  width: max-content;
+  padding: var(--abl-space-1) var(--abl-space-2);
+  font-size: var(--abl-text-sm);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--abl-line-control);
+  color: var(--abl-n-0);
+  background: var(--abl-n-900);
+  border-radius: var(--abl-radius-sm);
+  pointer-events: none;
+}
+.aa-chart__tip > span { display: block; }
+.aa-chart__tip > span:first-child { font-weight: var(--abl-weight-bold); }
+
 /* Breakdowns: each row's share as a pale fill behind its label (ADS's `abl-share`). */
 /* The fill needs room around the label, but the label lines up with the card's title:
    the list gives that room back into the card's padding. */

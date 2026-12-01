@@ -7,11 +7,12 @@ fragment: the design system's linter can only check names it can read in full.
 
 from __future__ import annotations
 
+import calendar
 import json
 import math
 import re
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 from functools import cache, cached_property
 from hashlib import sha256
 from pathlib import Path
@@ -368,6 +369,8 @@ def chart(
     what: str = "visits",
     partial_last: bool = False,
     marks: Sequence[tuple[float, str]] = (),
+    buckets: Sequence[str] = (),
+    compared: str = "",
 ) -> Markup:
     """The main chart, drawn on the server: no chart library, no third-party
     request.
@@ -378,6 +381,10 @@ def chart(
     from `currentColor` inside ADS tone classes, so dark mode follows.
     `marks` are notes: where each falls, from 0 to 1, and its text, shown on
     a marker above the chart and as a line across it.
+
+    `buckets` are the points' ISO dates (or hours): with them, `app.js`
+    names the point under the pointer, and a drag across the chart opens
+    the days it spans (`bucket_span`). `compared` names the ghost line.
     """
     width, height = 1000, 240
     # A scale of four steps, each a round number, the highest value under the top.
@@ -417,6 +424,22 @@ def chart(
     )
     ghost_path = line.format(d=path(ghost), w=1.5, dash="4 4") if len(ghost) > 1 else ""
     tail_path = line.format(d=path(tail), w=2, dash="3 4") if tail else ""
+    # What app.js reads: each point's name, values and days, and the scale.
+    spans = [bucket_span(iso, unit) for iso in buckets]
+    if spans and partial_last:
+        name, first, last = spans[-1]
+        spans[-1] = (f"{name} (so far)", first, last)
+    points = [
+        [*span, value, previous[i] if i < len(previous) else None]
+        for i, (span, value) in enumerate(zip(spans, current, strict=False))
+    ]
+    data = {
+        "unit": unit,
+        "what": what,
+        "compared": compared,
+        "top": top,
+        "points": points,
+    }
     svg = Markup(
         '<svg class="abl-full" viewBox="0 0 {w} {h}" height="{h}" width="100%" '
         'preserveAspectRatio="none" role="img" '
@@ -463,12 +486,13 @@ def chart(
     )
     return Markup(
         '<div class="aa-chart">{markers}<div class="aa-chart__axis" aria-hidden="true">'
-        "{axis}</div>{svg}"
+        '{axis}</div><div class="aa-chart__plot"{data}>{svg}</div>'
         '<div class="abl-spread abl-muted aa-chart__ticks">{labels}</div></div>'
         '<div class="abl-muted">Peak {peak} {what} {article} {unit}</div>'
     ).format(
         markers=markers,
         axis=axis,
+        data=Markup(' data-aa-chart="{}"').format(json.dumps(data)) if points else "",
         svg=svg,
         labels=labels,
         peak=num(max(current, default=0)),
@@ -476,6 +500,21 @@ def chart(
         unit=unit,
         what=what,
     )
+
+
+def bucket_span(iso: str, unit: str) -> tuple[str, str, str]:
+    """A chart point's name, and the first and last local days it covers:
+    "Tue 3 Mar, 14:00" for an hour, "Tue 3 Mar 2026" for a day, "March 2026"
+    for a month."""
+    if unit == "hour":
+        moment = datetime.fromisoformat(iso)
+        day = moment.date().isoformat()
+        return f"{moment:%a} {moment.day} {moment:%b, %H:%M}", day, day
+    first = date.fromisoformat(iso[:10])
+    if unit == "month":
+        last = first.replace(day=calendar.monthrange(first.year, first.month)[1])
+        return f"{first:%B %Y}", first.isoformat(), last.isoformat()
+    return f"{first:%a} {first.day} {first:%b %Y}", first.isoformat(), first.isoformat()
 
 
 # The chart's last tick when the period runs to now, by unit.

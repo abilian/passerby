@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import html
+import json
 import re
 from datetime import UTC, datetime
 from uuid import uuid4
@@ -17,6 +19,7 @@ from passerby.web.ui import (
     Asset,
     Sidebar,
     asset,
+    bucket_span,
     change,
     chart,
     chart_ticks,
@@ -112,6 +115,47 @@ def test_chart_of_little_or_nothing(series: list[float]) -> None:
 def test_chart_peak_names_its_unit() -> None:
     assert "Peak 3 visits an hour" in chart([1, 3], [], [], unit="hour")
     assert "Peak 3 visits a day" in chart([1, 3], [], [])
+
+
+@pytest.mark.parametrize(
+    ("iso", "unit", "span"),
+    [
+        (
+            "2026-03-03T14:00:00+01:00",
+            "hour",
+            ("Tue 3 Mar, 14:00", "2026-03-03", "2026-03-03"),
+        ),
+        ("2026-03-03", "day", ("Tue 3 Mar 2026", "2026-03-03", "2026-03-03")),
+        ("2024-02-01", "month", ("February 2024", "2024-02-01", "2024-02-29")),
+    ],
+)
+def test_bucket_span_names_a_point_and_the_days_it_covers(
+    iso: str, unit: str, span: tuple[str, str, str]
+) -> None:
+    assert bucket_span(iso, unit) == span
+
+
+def test_chart_gives_its_points_to_the_script() -> None:
+    drawn = chart(
+        [3, 5],
+        [4],
+        [],
+        buckets=["2026-03-02", "2026-03-03"],
+        compared="the period before",
+        partial_last=True,
+    )
+    found = re.search(r'data-aa-chart="([^"]*)"', drawn)
+    assert found
+    data = json.loads(html.unescape(found.group(1)))
+    assert data["compared"] == "the period before"
+    assert data["points"] == [
+        ["Mon 2 Mar 2026", "2026-03-02", "2026-03-02", 3, 4],
+        ["Tue 3 Mar 2026 (so far)", "2026-03-03", "2026-03-03", 5, None],
+    ]
+
+
+def test_chart_without_buckets_has_nothing_to_point_at() -> None:
+    assert "data-aa-chart" not in chart([1, 2], [], [])
 
 
 @pytest.mark.parametrize(

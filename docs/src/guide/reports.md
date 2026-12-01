@@ -39,6 +39,8 @@ A project's page shows visits, page views, bounce rate, visit duration, the visi
 
 ![A project's report: visits, page views, pages per visit, bounce rate and visit duration over 30 days, and the chart against the 30 days before](../images/screenshots/report.png)
 
+Point at the chart to read the figures of a day (or an hour, or a month), with those of the period compared. Drag across it to report on the days you mark, or click a day to see it hour by hour; Back returns to where you were. Focused, the chart answers the arrow keys too. Enter opens the day shown.
+
 **Notes** explain a change on the chart: a release, a campaign, an outage. Under the chart, give a date and time, in your time zone, and a short text. The chart marks the moment with a dashed line; point at the marker above it to read the note. Notes show on share links and to viewers too; only the owners and editors add and delete them.
 
 Above the countries, a map shades each country by the visits from it; hover over a country for the figure, click it to filter the report. The map comes from [Natural Earth](https://www.naturalearthdata.com)'s public-domain data, served by the app itself; very small countries, too small at its scale, appear in the table only.

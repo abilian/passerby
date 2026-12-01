@@ -106,7 +106,7 @@
       <li><span class="abl-legend__swatch abl-tone-info"></span>{{ what | capitalize }} per {{ unit }}, {{ range.label | lower }}</li>
       {% if stats.chart_previous %}<li><span class="abl-legend__swatch abl-tone-neutral"></span>{{ compared_with | capitalize }}</li>{% endif %}
     </ul>
-    {{ chart(stats.chart[metric], stats.chart_previous.get(metric, []), chart_ticks(stats.chart.labels, unit, live=live), unit=unit, what=what, partial_last=live, marks=marks) }}
+    {{ chart(stats.chart[metric], stats.chart_previous.get(metric, []), chart_ticks(stats.chart.labels, unit, live=live), unit=unit, what=what, partial_last=live, marks=marks, buckets=stats.chart.labels, compared=compared_with if stats.chart_previous else "") }}
   </div>
   {% endif %}
   {# Notes: what explains a change (a release, a campaign, an outage); for those who set the project up to add. #}

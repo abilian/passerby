@@ -373,3 +373,125 @@ document.addEventListener("click", function (event) {
   list.addEventListener("mousedown", (event) => event.preventDefault());
   field.addEventListener("blur", close);
 })();
+
+// The report's chart (`data-aa-chart`, from `ui.chart`): a line on the point
+// under the pointer, with its figures. A drag across the chart opens the
+// days it spans, a click the day (or month) under it. Focused, it is a
+// slider: the arrow keys move along the points, Enter opens the one shown.
+document.querySelectorAll("[data-aa-chart]").forEach((plot) => {
+  const { unit, what, compared, top, points } = JSON.parse(plot.dataset.aaChart);
+  const last = points.length - 1;
+  const opens = unit !== "hour"; // a custom range is whole days
+  const part = (name) => {
+    const element = document.createElement("div");
+    element.className = name;
+    element.hidden = true;
+    plot.append(element);
+    return element;
+  };
+  const span = part("aa-chart__span");
+  const cursor = part("aa-chart__cursor");
+  const dot = part("aa-chart__dot abl-toned abl-tone-info"); // the line's colour
+  const tip = part("aa-chart__tip");
+  tip.setAttribute("aria-hidden", "true");
+  plot.tabIndex = 0;
+  plot.setAttribute("role", "slider");
+  plot.setAttribute("aria-label", `${what} per ${unit}`);
+  plot.setAttribute("aria-valuemin", "0");
+  plot.setAttribute("aria-valuemax", String(last));
+  let shown = -1;
+  let from = -1;
+
+  const x = (i) => (last ? (i * 100) / last : 0);
+  const count = (n) => n.toLocaleString("en-US");
+  const at = (event) => {
+    const box = plot.getBoundingClientRect();
+    const i = Math.round(((event.clientX - box.left) / box.width) * last);
+    return Math.max(0, Math.min(last, i));
+  };
+
+  function show(i) {
+    shown = i;
+    const [name, , , value, before] = points[i];
+    const lines = [name, `${count(value)} ${what}`];
+    if (compared && before !== null) {
+      const change = before
+        ? ` (${value >= before ? "+" : "−"}${Math.abs(Math.round(((value - before) / before) * 100))}%)`
+        : "";
+      lines.push(`${count(before)} ${compared}${change}`);
+    }
+    tip.replaceChildren(
+      ...lines.map((text) => {
+        const line = document.createElement("span");
+        line.textContent = text;
+        return line;
+      }),
+    );
+    for (const element of [cursor, dot, tip]) {
+      element.style.setProperty("--x", `${x(i)}%`);
+      element.hidden = false;
+    }
+    dot.style.setProperty("--y", `${100 - (value / top) * 100}%`);
+    tip.style.setProperty("--shift", x(i) > 60 ? "calc(-100% - .75rem)" : ".75rem");
+    plot.setAttribute("aria-valuenow", String(i));
+    plot.setAttribute("aria-valuetext", lines.join(", "));
+  }
+
+  function hide() {
+    shown = -1;
+    for (const element of [cursor, dot, tip, span]) element.hidden = true;
+  }
+
+  function open(a, b) {
+    const url = new URL(location.href);
+    url.searchParams.set("range", "custom");
+    url.searchParams.set("start", points[Math.min(a, b)][1]);
+    url.searchParams.set("end", points[Math.max(a, b)][2]);
+    location.href = url.href;
+  }
+
+  plot.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0) return;
+    from = at(event);
+    plot.setPointerCapture(event.pointerId);
+  });
+  plot.addEventListener("pointermove", (event) => {
+    const i = at(event);
+    show(i);
+    span.hidden = from < 0 || i === from;
+    if (span.hidden) return;
+    span.style.setProperty("--from", `${x(Math.min(from, i))}%`);
+    span.style.setProperty("--width", `${Math.abs(x(i) - x(from))}%`);
+  });
+  plot.addEventListener("pointerup", (event) => {
+    if (from < 0) return;
+    const [a, b] = [from, at(event)];
+    from = -1;
+    span.hidden = true;
+    // A tap on a phone shows the point; it doesn't leave the page.
+    if (a !== b || (opens && event.pointerType !== "touch")) open(a, b);
+  });
+  plot.addEventListener("pointercancel", () => {
+    from = -1;
+    hide();
+  });
+  plot.addEventListener("pointerleave", () => {
+    if (from < 0) hide();
+  });
+
+  plot.addEventListener("focus", () => {
+    if (shown < 0) show(last);
+  });
+  plot.addEventListener("blur", hide);
+  plot.addEventListener("keydown", (event) => {
+    const moves = { ArrowLeft: -1, ArrowRight: 1, Home: -last, End: last };
+    if (event.key in moves) {
+      event.preventDefault();
+      show(Math.max(0, Math.min(last, (shown < 0 ? last : shown) + moves[event.key])));
+    } else if (event.key === "Enter" && opens && shown >= 0) {
+      open(shown, shown);
+    } else if (event.key === "Escape") {
+      hide();
+    }
+  });
+});
