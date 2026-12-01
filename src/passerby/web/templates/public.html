@@ -15,9 +15,9 @@
 <main class="abl-centered" id="content">
   <div class="abl-centered__inner abl-stack">
     {#- The page's title is its h1; the home page, which has none, makes the brand its h1. #}
-    {% block brand %}<div class="abl-center"><img src="{{ static }}/abilian-logo.png" alt="Abilian" width="240"><br><span class="aa-brandname">Analytics</span></div>{% endblock %}
+    {% block brand %}<div class="aa-lockup">{{ mark() }}<span class="aa-brandname">passerby</span></div>{% endblock %}
     {% block body %}{% endblock %}
-    <p class="abl-muted abl-center">Privacy-friendly, cookie-free web analytics.</p>
+    <p class="abl-muted abl-center">Privacy-friendly, cookie-free web analytics, by Abilian.</p>
   </div>
 </main>
 {{ pagebar_html() | safe }}

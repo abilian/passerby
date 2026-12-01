@@ -14,8 +14,8 @@
 {% endblock %}
 {% block icon %}<link rel="icon" href="/favicon.png" type="image/png">{% endblock %}
 {% block brand_href %}/dashboard/{% endblock %}
-{% block brand_mark %}<span class="abl-brand__mark"><img src="{{ static }}/abilian-mark.png" alt=""></span>{% endblock %}
-{% block brand_name %}<span class="aa-brandname">Passerby</span>{% endblock %}
+{% block brand_mark %}<span class="abl-brand__mark">{{ mark() }}</span>{% endblock %}
+{% block brand_name %}<span class="aa-brandname">passerby</span>{% endblock %}
 
 {% block nav %}{{ ads_nav.menu(sidebar.nav(path), sidebar.current(path, request.query_params.get("label", ""))) }}
 {#- The projects the menu leaves out, which its "More projects" opens (app.js): in the

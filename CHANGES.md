@@ -18,6 +18,7 @@ Three things may stop working. A site watched on an address of the server's netw
 
 ### Changed
 
+- **The name and the logo**: Passerby, by Abilian. Its mark draws a chart's rising bars and a passer-by, in Abilian's colours.
 - **Installing needs no C compiler or PostgreSQL headers**: the app no longer requires psycopg2, which PyPI has as source only. It connects through asyncpg, as it did.
 - **`passerby db upgrade`** creates Myxo's tables too, where the jobs' schedules record their runs.
 

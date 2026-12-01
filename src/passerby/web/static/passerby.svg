@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+<g fill="none" stroke-width="8" stroke-linecap="round">
+<path class="aa-mark__ink" stroke="#0f3269" d="M10 55 14 44"/>
+<path stroke="#2986ff" d="M24 55 31 34"/>
+<path stroke="#02c6d0" d="M38 55 47 25"/>
+</g>
+<circle cx="51" cy="11.5" r="6.5" fill="#ff4a77"/>
+</svg>

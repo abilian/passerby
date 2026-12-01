@@ -15,7 +15,9 @@ help:
 # duplicated in git: the changelog, and the app's logo, icon and font.
 assets:
 	mkdir -p src/assets/fonts
-	cp $(STATIC)/abilian-mark.png $(STATIC)/favicon.png src/assets/
+	cp $(STATIC)/favicon.png src/assets/
+	# The mark on the header's navy: its navy bar white.
+	sed "s/#0f3269/#fff/" $(STATIC)/passerby.svg > src/assets/passerby.svg
 	cp $(STATIC)/fonts/figtree.woff2 $(STATIC)/fonts/OFL-figtree.txt src/assets/fonts/
 	cp ../CHANGES.md src/reference/changelog.md
 

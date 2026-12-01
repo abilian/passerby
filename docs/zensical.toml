@@ -62,7 +62,7 @@ extra_css = ["stylesheets/extra.css"]
 variant = "modern"
 language = "en"
 custom_dir = "overrides"
-logo = "assets/abilian-mark.png"
+logo = "assets/passerby.svg"
 favicon = "assets/favicon.png"
 # No web fonts from Google: the app's own Figtree is served with the site
 # (see extra.css). A privacy-first tool's documentation sends no visitor to

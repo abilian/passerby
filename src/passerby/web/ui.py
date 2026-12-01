@@ -533,6 +533,17 @@ def icon(name: str, classes: str = "abl-icon") -> Markup:
     return Markup(svg)  # noqa: S704 - our own icon file, not input
 
 
+@cache
+def mark() -> Markup:
+    """Passerby's mark, `static/passerby.svg`: rising bars, and a passer-by.
+    Inline, so that theme.css can turn its navy white on a dark ground.
+    `static/favicon.png` is the same at 64 px:
+    `rsvg-convert -w 64 static/passerby.svg -o static/favicon.png`."""
+    svg = (STATIC_DIR / "passerby.svg").read_text()
+    attributes = 'class="aa-mark" aria-hidden="true" focusable="false" '
+    return Markup(svg.replace("<svg ", "<svg " + attributes, 1))  # noqa: S704 - our own file, not input
+
+
 def flag(code: str | None) -> str:
     """The flag emoji of an ISO 3166 alpha-2 code; empty if it isn't one."""
     if not code or len(code) != 2 or not code.isascii() or not code.isalpha():
@@ -638,6 +649,7 @@ GLOBALS = {
     "spark": spark,
     "chart": chart,
     "icon": icon,
+    "mark": mark,
     "flag": flag,
     "tones": TONES,
     "country_name": country_name,

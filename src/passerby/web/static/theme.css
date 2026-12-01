@@ -156,13 +156,20 @@
 .aa-bars a:hover { text-decoration: underline; }
 .aa-bars__value { font-variant-numeric: tabular-nums; color: var(--abl-ink-muted); }
 
-/* The product name, set like Abilian's headings. */
+/* The logo: the mark (ui.mark) and the name, in lowercase as Abilian's own. Both
+   navy, and white on a dark ground: the mark's first bar is its navy. */
+.aa-mark, .aa-brandname { --aa-logo-ink: light-dark(#0f3269, #fff); }
+.aa-mark__ink { stroke: var(--aa-logo-ink); }
 .aa-brandname {
-  font-family: var(--abl-font-figures);
-  font-weight: 600;
+  font-weight: 700;
   font-size: 1.375rem;
-  color: var(--abl-brand-ink);
+  letter-spacing: -.025em;
+  color: var(--aa-logo-ink);
 }
+/* The mark and the name side by side, large: the pages outside the app. */
+.aa-lockup { display: flex; align-items: center; justify-content: center; gap: .625rem; margin: 0; }
+.aa-lockup .aa-mark { width: 3.25rem; height: 3.25rem; }
+.aa-lockup .aa-brandname { font-size: 3rem; line-height: 1; }
 
 /* A project's icon: its site's favicon, fetched once by the server and served from here
    (never loaded by the browser from the site), and replaceable in the project's settings. */
