@@ -15,14 +15,14 @@ from neozen.storage.sqlalchemy.models import (
 )
 from sqlalchemy import select
 
-from app.accounts.roles import ROLE_IDS, MemberRole
-from app.db import utcnow
+from passerby.accounts.roles import ROLE_IDS, MemberRole
+from passerby.db import utcnow
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
-    from app.accounts.models import User
-    from app.projects.models import Project
+    from passerby.accounts.models import User
+    from passerby.projects.models import Project
 
 
 def give_role(
@@ -70,7 +70,7 @@ def make_organization(db: Session, owner: User, name: str) -> str:
 
 def organization_of(db: Session, user: User) -> str:
     """The id of the first organization the user owns; their own, made here
-    as app.accounts.users does, for someone who owns none."""
+    as passerby.accounts.users does, for someone who owns none."""
     found = db.scalar(
         select(RoleAssignment.scope_id)
         .where(

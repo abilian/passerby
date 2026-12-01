@@ -5,21 +5,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-**Upgrading**: `abilian-analytics db upgrade` lets two projects each have a site of the same hostname; Hop3 runs it on release. Going back to 0.8.1 fails while a hostname has sites in two projects.
+**Upgrading**: `passerby db upgrade` lets two projects each have a site of the same hostname; Hop3 runs it on release. Going back to 0.8.1 fails while a hostname has sites in two projects.
 
-The commands that start the app change, as its layout moved into the package: `abilian-analytics db upgrade` replaces `alembic upgrade head` and `myxo migrate layout.toml`, and `abilian-analytics serve` replaces `myxo serve layout.toml`. The repository's `hop3.toml` uses them; a service of your own needs them too.
+**Abilian Analytics is now Passerby.** The command `abilian-analytics`, the package on PyPI and the Python package `app` are now all named `passerby`. The commands that start the app change too, as its layout moved into the package: `passerby db upgrade` replaces `alembic upgrade head` and `myxo migrate layout.toml`, and `passerby serve` replaces `myxo serve layout.toml`. The repository's `hop3.toml` uses them; a service of your own needs them too.
 
-Three things may stop working. A site watched on an address of the server's network fails the checks, and shows as down. A webhook on such an address fails; the project's settings say why. An app run by uvicorn alone, without the background jobs, no longer deletes expired data: `abilian-analytics serve` runs both.
+Three things may stop working. A site watched on an address of the server's network fails the checks, and shows as down. A webhook on such an address fails; the project's settings say why. An app run by uvicorn alone, without the background jobs, no longer deletes expired data: `passerby serve` runs both.
 
 ### Added
 
-- **`abilian-analytics serve`** runs the app's process, the web app and the background jobs, from an installed package, without a checkout or a layout file. `--host` and `--port` say where it listens.
+- **`passerby serve`** runs the app's process, the web app and the background jobs, from an installed package, without a checkout or a layout file. `--host` and `--port` say where it listens.
 - **The deploy guide** installs the app from PyPI with uv, and gives a systemd unit and an nginx configuration. The README runs the demo without a checkout.
 
 ### Changed
 
 - **Installing needs no C compiler or PostgreSQL headers**: the app no longer requires psycopg2, which PyPI has as source only. It connects through asyncpg, as it did.
-- **`abilian-analytics db upgrade`** creates Myxo's tables too, where the jobs' schedules record their runs.
+- **`passerby db upgrade`** creates Myxo's tables too, where the jobs' schedules record their runs.
 
 ### Fixed
 

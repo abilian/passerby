@@ -1,19 +1,19 @@
-# The demo of Abilian Analytics on Hop3 (README.md): the released app, from
+# The demo of Passerby on Hop3 (README.md): the released app, from
 # PyPI (pyproject.toml, uv.lock), with DEMO=true. On its first start, it makes
 # three projects of made-up sites with 90 days of history, in a few minutes;
 # then made-up visits keep coming. Deployed from this directory: hop3 deploy.
 
 [metadata]
 id = "analytics-demo"
-title = "Abilian Analytics demo"
-description = "Made-up sites and visits, to show Abilian Analytics"
+title = "Passerby demo"
+description = "Made-up sites and visits, to show Passerby"
 license = "Apache-2.0"
 
 [run]
 # The schema: NeoZen's tables, the app's, then Myxo's (myxo_*).
-before-run = ["abilian-analytics db upgrade"]
+before-run = ["passerby db upgrade"]
 # One process: the web app, and the jobs, which make the demo's visits.
-start = "abilian-analytics serve --host 0.0.0.0 --port $PORT"
+start = "passerby serve --host 0.0.0.0 --port $PORT"
 
 # Sets DATABASE_URL, which the app requires.
 [[addons]]

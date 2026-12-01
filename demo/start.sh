@@ -7,5 +7,5 @@
 set -eu
 : "${SECRET_KEY:=$(python -c 'import secrets; print(secrets.token_urlsafe(48))')}"
 export SECRET_KEY DEMO=true
-abilian-analytics db upgrade
-exec abilian-analytics serve
+passerby db upgrade
+exec passerby serve

@@ -14,14 +14,14 @@ from neozen.storage.sqlalchemy.models import (
 )
 from sqlalchemy import func, select, update
 
-from app.accounts.models import User
-from app.accounts.roles import MemberRole
-from app.config import Settings
-from app.filtering.models import ExcludedReason
-from app.housekeeping.retention import purge
-from app.organizations.members import Members
-from app.projects.models import UnclaimedHost
-from app.tracking.models import Event, Visit
+from passerby.accounts.models import User
+from passerby.accounts.roles import MemberRole
+from passerby.config import Settings
+from passerby.filtering.models import ExcludedReason
+from passerby.housekeeping.retention import purge
+from passerby.organizations.members import Members
+from passerby.projects.models import UnclaimedHost
+from passerby.tracking.models import Event, Visit
 from tests.b_integration.conftest import NOW
 
 if TYPE_CHECKING:

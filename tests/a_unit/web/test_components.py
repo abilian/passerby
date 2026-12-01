@@ -15,30 +15,30 @@ import user_agents
 from litestar import Request
 from pydantic import ValidationError
 
-from app.accounts.models import User
-from app.config import Settings
-from app.db import utcnow
-from app.projects.models import Project, UnclaimedHost
-from app.reporting.stats import _as_utc
-from app.tracking.ingest import _in_networks, get_device_type, is_dnt_enabled
-from app.tracking.models import Event, Visit
-from app.web.auth.api_auth import get_bearer_token
-from app.web.auth.guards import get_current_user
-from app.web.repositories import (
+from passerby.accounts.models import User
+from passerby.config import Settings
+from passerby.db import utcnow
+from passerby.projects.models import Project, UnclaimedHost
+from passerby.reporting.stats import _as_utc
+from passerby.tracking.ingest import _in_networks, get_device_type, is_dnt_enabled
+from passerby.tracking.models import Event, Visit
+from passerby.web.auth.api_auth import get_bearer_token
+from passerby.web.auth.guards import get_current_user
+from passerby.web.repositories import (
     AsyncEventRepository,
     AsyncProjectRepository,
     AsyncUnclaimedHostRepository,
     AsyncUserRepository,
     AsyncVisitRepository,
 )
-from app.web.routes.tracker import (
+from passerby.web.routes.tracker import (
     PIXEL_GIF,
     parse_body,
     parse_language,
     parse_load_time,
     parse_measures,
 )
-from app.web.security import get_client_ip
+from passerby.web.security import get_client_ip
 
 if TYPE_CHECKING:
     from litestar.types import HTTPDisconnectEvent, HTTPScope
@@ -326,7 +326,7 @@ class TestGetClientIp:
 def test_a_server_error_is_logged_with_its_traceback(caplog) -> None:
     """A 500 is a bug: its traceback goes to the log, the client gets none
     outside development."""
-    from app.web.main import server_error_handler
+    from passerby.web.main import server_error_handler
 
     def fail() -> None:
         msg = "boom"
@@ -362,7 +362,7 @@ async def test_the_access_log_in_development(caplog) -> None:
     static files."""
     import logging
 
-    from app.web.main import access_log
+    from passerby.web.main import access_log
 
     async def page(scope, receive, send) -> None:
         await send({"type": "http.response.start", "status": 404, "headers": []})
@@ -375,7 +375,7 @@ async def test_the_access_log_in_development(caplog) -> None:
         pass
 
     logged = access_log(page)
-    caplog.set_level(logging.INFO, "app.web.main")
+    caplog.set_level(logging.INFO, "passerby.web.main")
     for path in ("/nope/", "/static/theme.css"):
         scope = {
             "type": "http", "method": "GET", "path": path,

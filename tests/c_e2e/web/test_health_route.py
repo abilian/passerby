@@ -8,7 +8,7 @@ from litestar.testing import AsyncTestClient
 from neozen.storage.sqlalchemy.schema import SCHEMA_REVISION, VERSION_TABLE
 from sqlalchemy import text
 
-from app.db import migration_heads
+from passerby.db import migration_heads
 
 pytestmark = pytest.mark.anyio
 

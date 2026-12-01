@@ -1,6 +1,6 @@
 # No consent banner
 
-Your visitors see your site first, with no cookie wall in front of it. Abilian Analytics measures your audience without asking anyone for consent: it was built to meet the conditions under which the CNIL, France's data protection authority, exempts audience measurement from consent ([the fine print](#the-fine-print)).
+Your visitors see your site first, with no cookie wall in front of it. Passerby measures your audience without asking anyone for consent: it was built to meet the conditions under which the CNIL, France's data protection authority, exempts audience measurement from consent ([the fine print](#the-fine-print)).
 
 A banner costs you twice. It stands between your visitors and your content. Then each visitor who clicks "Reject" is missing from your figures. Without it, the figures count every visitor who doesn't object.
 

@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from app.reporting.stats import Overview, Summary
-from app.web.routes.dashboard import change_ratio, sort_rows, totals
+from passerby.reporting.stats import Overview, Summary
+from passerby.web.routes.dashboard import change_ratio, sort_rows, totals
 
 
 def figures(

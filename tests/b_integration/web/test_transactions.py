@@ -25,9 +25,9 @@ from litestar.testing import AsyncTestClient
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
-from app.accounts.models import User
-from app.web.di import DatabaseProvider
-from app.web.transactions import RequestScopeMiddleware, commit_on_success
+from passerby.accounts.models import User
+from passerby.web.di import DatabaseProvider
+from passerby.web.transactions import RequestScopeMiddleware, commit_on_success
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncEngine

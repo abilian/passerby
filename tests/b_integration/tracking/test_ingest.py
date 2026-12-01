@@ -11,25 +11,31 @@ import pytest
 from neozen.storage.sqlalchemy.models import Organization
 from sqlalchemy import func, select
 
-from app.accounts.models import User
-from app.accounts.users import personal_organization
-from app.config import Settings
-from app.filtering.models import (
+from passerby.accounts.models import User
+from passerby.accounts.users import personal_organization
+from passerby.config import Settings
+from passerby.filtering.models import (
     BlockedCountry,
     ExcludedReason,
     HostingNetwork,
     SpamReferrer,
 )
-from app.projects.models import HostPattern, Project, Site, StatusEnum, UnclaimedHost
-from app.tracking.geoip import GeoInfo, GeoIP
-from app.tracking.ingest import (
+from passerby.projects.models import (
+    HostPattern,
+    Project,
+    Site,
+    StatusEnum,
+    UnclaimedHost,
+)
+from passerby.tracking.geoip import GeoInfo, GeoIP
+from passerby.tracking.ingest import (
     MAX_UNCLAIMED_HOSTS,
     Hit,
     Ingestor,
     IPAddress,
     Outcome,
 )
-from app.tracking.models import DailySalt, Event, EventType, Visit
+from passerby.tracking.models import DailySalt, Event, EventType, Visit
 from tests.b_integration.conftest import NOW
 
 if TYPE_CHECKING:

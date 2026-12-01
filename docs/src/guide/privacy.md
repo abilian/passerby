@@ -21,4 +21,4 @@ Once a day, the background jobs delete:
 - a project's visits older than its **Keep visits for** setting, when one is set (by default, everything is kept);
 - unclaimed hostnames that sent no hit for 30 days.
 
-`abilian-analytics purge` does the same on demand, for instance right after shortening a project's retention.
+`passerby purge` does the same on demand, for instance right after shortening a project's retention.

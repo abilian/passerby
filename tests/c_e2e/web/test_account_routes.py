@@ -7,7 +7,7 @@ import re
 import pytest
 from litestar.testing import AsyncTestClient
 
-from app.accounts.models import User, user_with_email
+from passerby.accounts.models import User, user_with_email
 from tests.c_e2e.conftest import as_device
 
 pytestmark = pytest.mark.anyio

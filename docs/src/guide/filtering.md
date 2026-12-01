@@ -27,13 +27,13 @@ Either way, the rules are then re-applied to the period shown.
 
 - **A project's settings**: its blocked countries and its own hosting networks.
 - **Administration → Filtering rules**, for administrators: countries blocked for every project, and the referrer-spam domains and hosting networks that the shipped lists miss. A referrer domain can be pasted as it shows in a report, or as a whole link.
-- **The shipped lists** (hosting networks, crawler user agents, spam domains): plain text files in `src/app/filtering/data/`, which change with the application's upgrades.
+- **The shipped lists** (hosting networks, crawler user agents, spam domains): plain text files in `src/passerby/filtering/data/`, which change with the application's upgrades.
 
 ## Re-applying the rules
 
 Rules apply when a visit starts. After changing a rule, re-apply them to the visits already recorded:
 
 - **Re-apply the rules** on a project's Excluded traffic page, for the period shown;
-- or `abilian-analytics rules reapply`, for every project's whole history (optionally `--project NAME --since YYYY-MM-DD`).
+- or `passerby rules reapply`, for every project's whole history (optionally `--project NAME --since YYYY-MM-DD`).
 
 This re-runs the network, country and referrer rules, whose inputs every visit keeps. Visits tagged as bots or headless browsers stay as they are, since user agents aren't stored. Imported visits have no network: country and referrer only.

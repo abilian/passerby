@@ -1,7 +1,7 @@
-# Abilian Analytics documentation (Zensical)
+# Passerby documentation (Zensical)
 
 ZENSICAL := uv run zensical
-STATIC := ../src/app/web/static
+STATIC := ../src/passerby/web/static
 
 .PHONY: help build serve deploy clean assets
 

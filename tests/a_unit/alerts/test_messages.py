@@ -5,14 +5,14 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
-from app.alerts.send import incident_alert
-from app.config import Settings
-from app.liveness.checks import Change
-from app.liveness.models import Incident
-from app.liveness.status import watchable
-from app.mail import message
-from app.projects.models import Site
-from app.text import lasted, when
+from passerby.alerts.send import incident_alert
+from passerby.config import Settings
+from passerby.liveness.checks import Change
+from passerby.liveness.models import Incident
+from passerby.liveness.status import watchable
+from passerby.mail import message
+from passerby.projects.models import Site
+from passerby.text import lasted, when
 
 START = datetime(2026, 11, 16, 14, 2, tzinfo=UTC)
 

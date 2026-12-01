@@ -29,10 +29,10 @@ Production runs PostgreSQL: run both test suites. The tests are in three layers,
 
 ## Where things are
 
-- `src/app/` has one package per area of the domain, each with its models and its logic: `accounts`, `projects`, `sharing`, `filtering`, `tracking`, `reporting`, `housekeeping`, and `imports` for the Umami and Matomo history. [ADR 002](https://github.com/abilian/abilian-analytics/blob/main/notes/adrs/002-packages-by-domain.md) says why, and which may import which; a test checks it.
-- `src/app/web/`: the web app (Litestar), its routes, templates and the tracker, `static/t.js`.
-- `src/app/migrations/`: the Alembic migrations, inside the package, so that an installed app can migrate its database (`abilian-analytics db upgrade`). A model change comes with its migration: `uv run alembic revision --autogenerate`, then check it.
-- `src/app/cli.py`: the `abilian-analytics` command.
+- `src/passerby/` has one package per area of the domain, each with its models and its logic: `accounts`, `projects`, `sharing`, `filtering`, `tracking`, `reporting`, `housekeeping`, and `imports` for the Umami and Matomo history. [ADR 002](https://github.com/abilian/abilian-analytics/blob/main/notes/adrs/002-packages-by-domain.md) says why, and which may import which; a test checks it.
+- `src/passerby/web/`: the web app (Litestar), its routes, templates and the tracker, `static/t.js`.
+- `src/passerby/migrations/`: the Alembic migrations, inside the package, so that an installed app can migrate its database (`passerby db upgrade`). A model change comes with its migration: `uv run alembic revision --autogenerate`, then check it.
+- `src/passerby/cli.py`: the `passerby` command.
 - `mockups/`: the pages' design reference.
 - `scripts/`: the development database's seed, the reports' benchmark, and the world map's build from Natural Earth's data.
 

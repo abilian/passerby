@@ -1,21 +1,21 @@
 [metadata]
 id = "abilian-analytics"
-title = "Abilian Analytics"
+title = "Passerby"
 description = "Privacy-friendly, cookie-free web analytics"
 license = "Apache-2.0"
 
 [run]
 # Bring the schema up to date before each start: NeoZen's tables, the
 # app's, then Myxo's (myxo_*), where the schedules record their runs.
-before-run = ["abilian-analytics db upgrade"]
-# One process (src/app/layout.toml): the web app, served by Myxo on the
-# port Hop3 gives, and the background jobs on their schedules (app.worker).
+before-run = ["passerby db upgrade"]
+# One process (src/passerby/layout.toml): the web app, served by Myxo on the
+# port Hop3 gives, and the background jobs on their schedules (passerby.worker).
 # Among the jobs, DB-IP's country and network databases: downloaded at the
 # first start, then checked daily and downloaded again weekly (DB-IP
 # publishes monthly). Until the first download is done, a few seconds,
 # visits get no country or network; a failed download (db-ip.com down)
 # leaves the databases in place and is tried again the next day.
-start = "abilian-analytics serve --host 0.0.0.0 --port $PORT"
+start = "passerby serve --host 0.0.0.0 --port $PORT"
 
 # Where the jobs keep the GeoIP databases (GEOIP_DIR, by default data/geoip):
 # kept across deploys, so a deploy doesn't start without them.

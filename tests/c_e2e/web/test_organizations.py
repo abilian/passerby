@@ -18,12 +18,12 @@ from neozen.storage.sqlalchemy.models import (
 )
 from sqlalchemy import select, update
 
-from app.accounts.models import User, user_with_email
-from app.accounts.roles import ROLE_IDS, MemberRole
-from app.db import utcnow
-from app.projects.models import Project, StatusEnum
-from app.sharing.models import ShareLink
-from app.web.routes import members as members_routes
+from passerby.accounts.models import User, user_with_email
+from passerby.accounts.roles import ROLE_IDS, MemberRole
+from passerby.db import utcnow
+from passerby.projects.models import Project, StatusEnum
+from passerby.sharing.models import ShareLink
+from passerby.web.routes import members as members_routes
 from tests.c_e2e.conftest import (
     E2ETestSettings,
     add_user,

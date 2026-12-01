@@ -10,8 +10,8 @@ from neozen.storage.sqlalchemy.base import Base as NeoZenBase
 from neozen.storage.sqlalchemy.models import Role as RoleRow
 from sqlalchemy import insert
 
-from app.accounts.roles import ROLE_ROWS
-from app.db import load_models
+from passerby.accounts.roles import ROLE_ROWS
+from passerby.db import load_models
 
 if TYPE_CHECKING:
     from sqlalchemy.engine import Connection

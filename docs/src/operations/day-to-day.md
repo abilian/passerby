@@ -43,11 +43,11 @@ The app keeps the databases up to date on its own, in a daily job. When **Instan
 
 ## Filtering lists
 
-The lists of bots, hosting networks and spam referrers come with the application. After an upgrade that changes them, re-apply them to past visits: `hop3 run --app abilian-analytics 'abilian-analytics rules reapply'` (all projects, all history), or **Re-apply the rules** on a project's Excluded traffic page (for the period shown). The same goes after changing a project's blocked countries or networks, for the history before the change.
+The lists of bots, hosting networks and spam referrers come with the application. After an upgrade that changes them, re-apply them to past visits: `hop3 run --app abilian-analytics 'passerby rules reapply'` (all projects, all history), or **Re-apply the rules** on a project's Excluded traffic page (for the period shown). The same goes after changing a project's blocked countries or networks, for the history before the change.
 
 ## A lost password
 
-`abilian-analytics user set-password you@example.com --generate` sets a new one and prints it, once. Without `--generate`, it asks for the password, which needs a terminal that `hop3 run` doesn't provide. Administrators can also reset others' passwords under **Administration → Users**.
+`passerby user set-password you@example.com --generate` sets a new one and prints it, once. Without `--generate`, it asks for the password, which needs a terminal that `hop3 run` doesn't provide. Administrators can also reset others' passwords under **Administration → Users**.
 
 ## Rate limits
 

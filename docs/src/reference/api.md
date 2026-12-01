@@ -2,7 +2,7 @@
 
 The API reads projects, visits, events and figures, for scripts and dashboards of your own.
 
-Issue a token with `abilian-analytics token issue you@example.com` (it is shown once), then send it as a bearer token:
+Issue a token with `passerby token issue you@example.com` (it is shown once), then send it as a bearer token:
 
 ```bash
 curl -H "Authorization: Bearer <token>" https://analytics.example.com/api/v1/projects

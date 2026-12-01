@@ -5,8 +5,8 @@ from __future__ import annotations
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
-from app.reporting.attention import Problem, project_problems, worst
-from app.reporting.stats import Overview, Summary
+from passerby.reporting.attention import Problem, project_problems, worst
+from passerby.reporting.stats import Overview, Summary
 
 NOW = datetime(2026, 11, 11, 12, 0, tzinfo=UTC)
 

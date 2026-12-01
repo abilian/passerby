@@ -10,11 +10,11 @@ from alembic import command
 from sqlalchemy import create_engine, inspect, select
 from sqlalchemy.orm import Session
 
-from app import cli
-from app.accounts.models import User, hash_api_token, user_with_email
-from app.config import get_settings
-from app.db import alembic_config, schema_is_current
-from app.projects.models import Project
+from passerby import cli
+from passerby.accounts.models import User, hash_api_token, user_with_email
+from passerby.config import get_settings
+from passerby.db import alembic_config, schema_is_current
+from passerby.projects.models import Project
 from tests.organizations import organization_of
 
 if TYPE_CHECKING:

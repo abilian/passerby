@@ -10,11 +10,11 @@ import pytest
 from advanced_alchemy.filters import LimitOffset
 from sqlalchemy import update
 
-from app.filtering.models import ExcludedReason
-from app.reporting.filters import Filters
-from app.reporting.models import Funnel, Goal, GoalKind
-from app.reporting.periods import Period, choose_range
-from app.reporting.stats import (
+from passerby.filtering.models import ExcludedReason
+from passerby.reporting.filters import Filters
+from passerby.reporting.models import Funnel, Goal, GoalKind
+from passerby.reporting.periods import Period, choose_range
+from passerby.reporting.stats import (
     MIN_VISITS,
     SPARK_DAYS,
     AsyncStatsService,
@@ -25,14 +25,14 @@ from app.reporting.stats import (
     Step,
     Summary,
 )
-from app.tracking.models import DeviceType, Event, Visit
-from app.web.repositories import NEWEST_VISITS_FIRST, AsyncVisitRepository
+from passerby.tracking.models import DeviceType, Event, Visit
+from passerby.web.repositories import NEWEST_VISITS_FIRST, AsyncVisitRepository
 from tests.b_integration.conftest import NOW
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
-    from app.projects.models import Project
+    from passerby.projects.models import Project
 
 pytestmark = pytest.mark.anyio
 

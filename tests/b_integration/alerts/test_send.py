@@ -10,10 +10,10 @@ import httpx
 import pytest
 from sqlalchemy import select
 
-from app.alerts.models import PostedAlert
-from app.alerts.send import Sender, send_alerts
-from app.config import Settings
-from app.reporting.stats import AsyncStatsService
+from passerby.alerts.models import PostedAlert
+from passerby.alerts.send import Sender, send_alerts
+from passerby.config import Settings
+from passerby.reporting.stats import AsyncStatsService
 from tests.b_integration.conftest import NOW
 
 pytestmark = pytest.mark.anyio

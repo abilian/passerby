@@ -1,0 +1,16 @@
+{% extends "public.html" %}
+{% block title %}Demo · Passerby{% endblock %}
+{% block head %}<script defer src="/t.js"></script>{% endblock %}
+{% block body %}
+<div class="abl-card"><div class="abl-card__body abl-stack">
+  <h1 class="abl-card__title">Demo page</h1>
+  <p>This page carries the tracker. Its visits are recorded if one of your projects claims the hostname <code>{{ host }}</code>{% if user %} (<a href="/dashboard/">your projects</a>){% endif %}.</p>
+  <p class="abl-muted">Local names such as <code>localhost</code> are only tracked when a project lists them explicitly.</p>
+  <div class="abl-cluster abl-gap-sm">
+    <a class="abl-btn" href="/demo/">Demo</a>
+    <a class="abl-btn" href="/demo/?page=1">Page 1</a>
+    <a class="abl-btn" href="/demo/?page=2">Page 2</a>
+    <button class="abl-btn" type="button" onclick="history.pushState({}, '', '/demo/spa-route')">SPA route change</button>
+  </div>
+</div></div>
+{% endblock %}

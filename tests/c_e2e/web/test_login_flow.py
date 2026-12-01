@@ -13,7 +13,7 @@ from __future__ import annotations
 import pytest
 from litestar.testing import AsyncTestClient
 
-from app.accounts.models import User
+from passerby.accounts.models import User
 from tests.c_e2e.conftest import E2ETestSettings, add_user, create_test_app, signed_in
 
 

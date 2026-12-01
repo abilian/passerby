@@ -10,14 +10,14 @@ import httpx
 import pytest
 from sqlalchemy import select
 
-from app.alerts.send import Sender, send_incidents
-from app.config import Settings
-from app.liveness.checks import CHECKS_KEPT, check_sites
-from app.liveness.models import Incident, LivenessCheck
-from app.liveness.status import uptimes
-from app.projects.models import StatusEnum
-from app.reporting.attention import site_problems
-from app.text import when
+from passerby.alerts.send import Sender, send_incidents
+from passerby.config import Settings
+from passerby.liveness.checks import CHECKS_KEPT, check_sites
+from passerby.liveness.models import Incident, LivenessCheck
+from passerby.liveness.status import uptimes
+from passerby.projects.models import StatusEnum
+from passerby.reporting.attention import site_problems
+from passerby.text import when
 from tests.b_integration.conftest import NOW
 
 pytestmark = pytest.mark.anyio

@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from app.projects.models import MAX_LABEL
-from app.web.forms import MAX_LABELS, FormError, parse_labels
+from passerby.projects.models import MAX_LABEL
+from passerby.web.forms import MAX_LABELS, FormError, parse_labels
 
 
 @pytest.mark.parametrize(

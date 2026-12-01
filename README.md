@@ -1,6 +1,6 @@
-# Abilian Analytics
+# Passerby
 
-Abilian Analytics measures the audience of many sites at once, for those who run them: agencies, research labs, public bodies. It runs on your server, without cookies, and needs no consent banner.[^consent]
+Passerby measures the audience of many sites at once, for those who run them: agencies, research labs, public bodies. It runs on your server, without cookies, and needs no consent banner.[^consent]
 
 ![The overview: three projects with their visits, the change on the week before, the visits per day over 30 days, and their alerts](docs/src/images/screenshots/overview.png)
 
@@ -33,8 +33,8 @@ Run the demo on your machine with [uv](https://docs.astral.sh/uv/), which fetche
 ```bash
 export DATABASE_URL=sqlite:///$PWD/demo.sqlite3 DEMO=true PUBLIC_URL=http://localhost:5000
 export SECRET_KEY=$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')
-uvx abilian-analytics db upgrade
-uvx abilian-analytics serve      # http://localhost:5000
+uvx passerby db upgrade
+uvx passerby serve      # http://localhost:5000
 ```
 
 The demo fills itself with 90 days of made-up visits, in a few minutes, then adds the visits of each minute. It prints a link that signs you in, to see everything from the overview to the settings.
@@ -60,7 +60,7 @@ Bug reports, fixes and documentation are welcome. [Contributing](https://analyti
 
 ## Credits
 
-Abilian Analytics is developed by [Abilian](https://abilian.com). Countries and networks come from [DB-IP](https://db-ip.com)'s free databases, under the Creative Commons Attribution 4.0 licence.
+Passerby is developed by [Abilian](https://abilian.com). Countries and networks come from [DB-IP](https://db-ip.com)'s free databases, under the Creative Commons Attribution 4.0 licence.
 
 ## License
 

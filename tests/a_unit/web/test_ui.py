@@ -8,10 +8,10 @@ from uuid import uuid4
 
 import pytest
 
-from app.filtering.models import ExcludedReason
-from app.projects.models import Project
-from app.text import DASH, duration
-from app.web.ui import (
+from passerby.filtering.models import ExcludedReason
+from passerby.projects.models import Project
+from passerby.text import DASH, duration
+from passerby.web.ui import (
     MENU_PROJECTS,
     REASONS,
     Asset,

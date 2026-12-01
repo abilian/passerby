@@ -9,13 +9,13 @@ from uuid import UUID, uuid4
 import pytest
 from sqlalchemy import func, select
 
-from app.accounts.models import User
-from app.accounts.users import personal_organization
-from app.filtering.models import ExcludedReason
-from app.imports.base import DumpError, in_project
-from app.imports.umami import UmamiImporter
-from app.projects.models import HostPattern, Project
-from app.tracking.models import Event, Source, Visit
+from passerby.accounts.models import User
+from passerby.accounts.users import personal_organization
+from passerby.filtering.models import ExcludedReason
+from passerby.imports.base import DumpError, in_project
+from passerby.imports.umami import UmamiImporter
+from passerby.projects.models import HostPattern, Project
+from passerby.tracking.models import Event, Source, Visit
 
 if TYPE_CHECKING:
     from pathlib import Path

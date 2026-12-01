@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from app.housekeeping.health import instance_facts, last_hit
+from passerby.housekeeping.health import instance_facts, last_hit
 from tests.b_integration.conftest import NOW
 
 if TYPE_CHECKING:

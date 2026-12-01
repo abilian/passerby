@@ -6,7 +6,7 @@ from __future__ import annotations
 import pytest
 from litestar.testing import AsyncTestClient
 
-from app.web.forms import PASSWORD_ATTEMPTS
+from passerby.web.forms import PASSWORD_ATTEMPTS
 from tests.c_e2e.conftest import create_test_app
 
 pytestmark = pytest.mark.anyio

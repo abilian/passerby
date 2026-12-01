@@ -7,8 +7,8 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from app.imports.base import DumpError
-from app.imports.umami import (
+from passerby.imports.base import DumpError
+from passerby.imports.umami import (
     browser_name,
     os_name,
     parse_id,

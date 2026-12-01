@@ -1,15 +1,15 @@
 # Deploy
 
-Abilian Analytics needs a PostgreSQL database, a `SECRET_KEY`, and a reverse proxy that terminates HTTPS. One process serves the web app and runs the background jobs: GeoIP updates, alerts, monitoring checks, email reports. Every setting is an environment variable: see [configuration](../reference/configuration.md).
+Passerby needs a PostgreSQL database, a `SECRET_KEY`, and a reverse proxy that terminates HTTPS. One process serves the web app and runs the background jobs: GeoIP updates, alerts, monitoring checks, email reports. Every setting is an environment variable: see [configuration](../reference/configuration.md).
 
 ## On Hop3
 
 The repository has a `hop3.toml` that declares everything:
 
-- the app's one process, `abilian-analytics serve`: the web app, and the background jobs on their schedules (GeoIP updates, with the databases in a volume kept across deploys; alerts; monitoring checks; email reports);
+- the app's one process, `passerby serve`: the web app, and the background jobs on their schedules (GeoIP updates, with the databases in a volume kept across deploys; alerts; monitoring checks; email reports);
 - a PostgreSQL addon, which sets the `DATABASE_URL` the app requires;
 - a generated `SECRET_KEY`;
-- the database migrations, `abilian-analytics db upgrade`, run before each start;
+- the database migrations, `passerby db upgrade`, run before each start;
 - a health check on `/health`, which fails when the database doesn't answer or misses migrations.
 
 Before the first deployment, put your hostname in `hop3.toml`, under `[domains]` and in `PUBLIC_URL`. Then deploy from the repository with `make deploy` (that is, `hop3 deploy`). The [runbook](../operations/first-deployment.md) goes from an empty server to production, the import of Umami's and Matomo's history included.
@@ -19,8 +19,8 @@ Before the first deployment, put your hostname in `hop3.toml`, under `[domains]`
 Any Linux server with PostgreSQL 14 or newer and a reverse proxy will do. Nothing is compiled: [uv](https://docs.astral.sh/uv/) installs the app from PyPI, with a Python recent enough for it (3.12.4 or newer).
 
 1. Create a PostgreSQL database. Create a system user for the app too, say `analytics`, with `/var/lib/analytics` for home.
-2. As that user, install the app: `uv tool install abilian-analytics`. It puts the `abilian-analytics` command in `~/.local/bin`.
-3. Write the settings in `/etc/abilian-analytics.env`, readable by root and that user only. `python3 -c 'import secrets; print(secrets.token_urlsafe(32))'` makes a secret key.
+2. As that user, install the app: `uv tool install passerby`. It puts the `passerby` command in `~/.local/bin`.
+3. Write the settings in `/etc/passerby.env`, readable by root and that user only. `python3 -c 'import secrets; print(secrets.token_urlsafe(32))'` makes a secret key.
    ```
    DATABASE_URL=postgresql://analytics:PASSWORD@localhost/analytics
    SECRET_KEY=…
@@ -29,23 +29,23 @@ Any Linux server with PostgreSQL 14 or newer and a reverse proxy will do. Nothin
    ```
 4. As that user, with those settings, create the schema and your account. The last command prints a password: change it on your account page.
    ```
-   set -a; . /etc/abilian-analytics.env; set +a
-   abilian-analytics db upgrade
-   abilian-analytics user create you@example.com --superuser --generate
+   set -a; . /etc/passerby.env; set +a
+   passerby db upgrade
+   passerby user create you@example.com --superuser --generate
    ```
-5. Run the app as a service, in `/etc/systemd/system/abilian-analytics.service`, then start it with `systemctl enable --now abilian-analytics`. It brings the schema up to date before each start, listens on 127.0.0.1:5000, and runs the background jobs: the GeoIP databases download at the first start.
+5. Run the app as a service, in `/etc/systemd/system/passerby.service`, then start it with `systemctl enable --now passerby`. It brings the schema up to date before each start, listens on 127.0.0.1:5000, and runs the background jobs: the GeoIP databases download at the first start.
    ```ini
    [Unit]
-   Description=Abilian Analytics
+   Description=Passerby
    After=network-online.target postgresql.service
    Wants=network-online.target
 
    [Service]
    User=analytics
    WorkingDirectory=/var/lib/analytics
-   EnvironmentFile=/etc/abilian-analytics.env
-   ExecStartPre=/var/lib/analytics/.local/bin/abilian-analytics db upgrade
-   ExecStart=/var/lib/analytics/.local/bin/abilian-analytics serve
+   EnvironmentFile=/etc/passerby.env
+   ExecStartPre=/var/lib/analytics/.local/bin/passerby db upgrade
+   ExecStart=/var/lib/analytics/.local/bin/passerby serve
    Restart=on-failure
 
    [Install]
@@ -76,7 +76,7 @@ The process runs on [Myxo](https://myxo.lab.abilian.com), which keeps the schedu
 
 Countries and networks come from [DB-IP](https://db-ip.com)'s free "Lite" databases (country and ASN), published monthly under the Creative Commons Attribution 4.0 licence. The app's pages credit DB-IP in their footer, as the licence asks.
 
-- `abilian-analytics geoip update` downloads both into `GEOIP_DIR`; with `--max-age 7`, only those missing or more than a week old. A download is checked before it replaces a database, so a failed one leaves the old one in place.
+- `passerby geoip update` downloads both into `GEOIP_DIR`; with `--max-age 7`, only those missing or more than a week old. A download is checked before it replaces a database, so a failed one leaves the old one in place.
 - The app's background jobs do the same daily, the first time at the first start, and download a database again once it is a week old.
 - The app reopens a database when its file changes: no restart is needed.
 
@@ -88,4 +88,4 @@ Everything is in the database. Back it up daily, for instance with `pg_dump --fo
 
 ## Upgrading
 
-Read the [changelog](../reference/changelog.md) first: it says when an upgrade asks for more. Then, as the app's user, `uv tool upgrade abilian-analytics`, and `systemctl restart abilian-analytics`: the service brings the schema up to date before it starts. On Hop3, `make deploy` does both.
+Read the [changelog](../reference/changelog.md) first: it says when an upgrade asks for more. Then, as the app's user, `uv tool upgrade passerby`, and `systemctl restart passerby`: the service brings the schema up to date before it starts. On Hop3, `make deploy` does both.

@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 
 from abilian_devtools.pytest_plugin import environment_names
 
-from app.config import Settings
+from passerby.config import Settings
 
 if TYPE_CHECKING:
     from pathlib import Path

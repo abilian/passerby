@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import pytest
 
-from app.reporting.models import GoalKind
-from app.web.forms import FormError
-from app.web.routes.goals import (
+from passerby.reporting.models import GoalKind
+from passerby.web.forms import FormError
+from passerby.web.routes.goals import (
     FunnelForm,
     GoalForm,
     parse_funnel,

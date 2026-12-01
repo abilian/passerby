@@ -28,13 +28,13 @@ from alembic import command
 from playwright.async_api import async_playwright
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
-from app.accounts.roles import MemberRole, Permission
-from app.accounts.users import create_user
-from app.config import get_settings
-from app.db import alembic_config, load_models, utcnow
-from app.demo import traffic
-from app.organizations.access import Access
-from app.organizations.members import Members
+from passerby.accounts.roles import MemberRole, Permission
+from passerby.accounts.users import create_user
+from passerby.config import get_settings
+from passerby.db import alembic_config, load_models, utcnow
+from passerby.demo import traffic
+from passerby.organizations.access import Access
+from passerby.organizations.members import Members
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "docs/src/images/screenshots"

@@ -8,8 +8,8 @@ import pytest
 from abilian_ds.lint import check_document
 from litestar.testing import AsyncTestClient
 
-from app.projects.models import ProjectLabel
-from app.sharing.models import ShareLink
+from passerby.projects.models import ProjectLabel
+from passerby.sharing.models import ShareLink
 from tests.c_e2e.conftest import add_visit, as_device, make_project
 
 pytestmark = pytest.mark.anyio

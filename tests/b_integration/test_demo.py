@@ -10,12 +10,12 @@ from typing import TYPE_CHECKING
 import pytest
 from sqlalchemy import func, select
 
-from app.accounts.models import User, user_with_email
-from app.accounts.users import personal_organization
-from app.config import Settings
-from app.demo import traffic
-from app.demo.sites import PROJECTS
-from app.demo.traffic import (
+from passerby.accounts.models import User, user_with_email
+from passerby.accounts.users import personal_organization
+from passerby.config import Settings
+from passerby.demo import traffic
+from passerby.demo.sites import PROJECTS
+from passerby.demo.traffic import (
     OWNER_EMAIL,
     SHARE_TOKEN,
     DemoError,
@@ -25,11 +25,11 @@ from app.demo.traffic import (
     seed,
     tick,
 )
-from app.liveness.models import Incident
-from app.projects.models import Project
-from app.sharing.models import ShareLink
-from app.tracking.geoip import GeoInfo
-from app.tracking.models import Visit
+from passerby.liveness.models import Incident
+from passerby.projects.models import Project
+from passerby.sharing.models import ShareLink
+from passerby.tracking.geoip import GeoInfo
+from passerby.tracking.models import Visit
 from tests.b_integration.conftest import NOW
 
 if TYPE_CHECKING:

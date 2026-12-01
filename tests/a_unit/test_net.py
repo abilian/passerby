@@ -6,7 +6,7 @@ from __future__ import annotations
 import httpx
 import pytest
 
-from app.net import NotPublic, PublicOnly
+from passerby.net import NotPublic, PublicOnly
 
 pytestmark = pytest.mark.anyio
 

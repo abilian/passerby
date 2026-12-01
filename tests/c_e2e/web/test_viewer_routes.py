@@ -11,7 +11,7 @@ from neozen.core.authz import ScopeType
 from neozen.storage.sqlalchemy.models import RoleAssignment
 from sqlalchemy import func, select
 
-from app.projects.models import Project
+from passerby.projects.models import Project
 from tests.c_e2e.conftest import add_visit, as_device, make_project
 from tests.images import image
 from tests.organizations import give_role

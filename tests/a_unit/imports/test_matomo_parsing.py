@@ -8,8 +8,8 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from app.imports.base import DumpError
-from app.imports.matomo import browser_name, page, parse_time, read_inserts
+from passerby.imports.base import DumpError
+from passerby.imports.matomo import browser_name, page, parse_time, read_inserts
 
 if TYPE_CHECKING:
     from pathlib import Path

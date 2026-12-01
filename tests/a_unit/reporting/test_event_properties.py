@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from app.web.routes.tracker import (
+from passerby.web.routes.tracker import (
     MAX_PROPERTIES,
     MAX_PROPERTY_VALUE,
     event_properties,

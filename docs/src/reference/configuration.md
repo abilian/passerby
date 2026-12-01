@@ -5,7 +5,7 @@ Everything is set through environment variables, or a `.env` file in development
 | Variable | Default | Meaning |
 |---|---|---|
 | `DATABASE_URL` | (required) | Database URL: `postgresql://user:password@host/db` in production. The app refuses to start without it. The Makefile's `run`, `db-upgrade` and `seed-db` targets set `sqlite:///data/db.sqlite3` when it isn't set. |
-| `HOST`, `PORT` | `127.0.0.1`, `5000` | Where `abilian-analytics serve` listens, unless given `--host` and `--port`. `hop3.toml` passes `0.0.0.0` and Hop3's port; `make run` listens on `0.0.0.0`. |
+| `HOST`, `PORT` | `127.0.0.1`, `5000` | Where `passerby serve` listens, unless given `--host` and `--port`. `hop3.toml` passes `0.0.0.0` and Hop3's port; `make run` listens on `0.0.0.0`. |
 | `SECRET_KEY` | (required) | Signs and encrypts login cookies. At least 32 random characters; the app refuses to start without it unless `DEBUG` is on. |
 | `DEBUG` | `false` | Development mode. Never in production: it also allows non-HTTPS cookies. |
 | `PUBLIC_URL` | (none) | The app's address as its users reach it, such as `https://stats.example.com`. Alerts link to the report with it; without it, they have no link. An identity provider needs it. |

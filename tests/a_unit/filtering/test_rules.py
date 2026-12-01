@@ -8,8 +8,8 @@ from typing import Any
 import pytest
 import user_agents
 
-from app.filtering.models import ExcludedReason
-from app.filtering.rules import (
+from passerby.filtering.models import ExcludedReason
+from passerby.filtering.rules import (
     CRAWLER_MARKERS,
     HOSTING_ASNS,
     SHIPPED_RULES,
@@ -21,8 +21,8 @@ from app.filtering.rules import (
     classify_stored,
     looks_like_hosting,
 )
-from app.projects.models import Project
-from app.web.ui import REASONS
+from passerby.projects.models import Project
+from passerby.web.ui import REASONS
 
 FIREFOX = "Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0"
 

@@ -12,15 +12,15 @@ import pytest
 from litestar.testing import AsyncTestClient
 from sqlalchemy import select, update
 
-from app.accounts.models import User
-from app.accounts.roles import Role
-from app.db import utcnow
-from app.filtering.models import ExcludedReason, HostingNetwork, SpamReferrer
-from app.projects.models import HostPattern, Project, Site, UnclaimedHost
-from app.reporting import stats
-from app.reporting.models import Annotation, Funnel, Goal, GoalKind, Segment
-from app.sharing.models import ShareLink
-from app.tracking.models import Event, Visit
+from passerby.accounts.models import User
+from passerby.accounts.roles import Role
+from passerby.db import utcnow
+from passerby.filtering.models import ExcludedReason, HostingNetwork, SpamReferrer
+from passerby.projects.models import HostPattern, Project, Site, UnclaimedHost
+from passerby.reporting import stats
+from passerby.reporting.models import Annotation, Funnel, Goal, GoalKind, Segment
+from passerby.sharing.models import ShareLink
+from passerby.tracking.models import Event, Visit
 from tests.c_e2e.conftest import (
     E2ETestSettings,
     add_user,

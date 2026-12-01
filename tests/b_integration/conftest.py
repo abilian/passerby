@@ -15,13 +15,13 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from app.accounts.models import User
-from app.accounts.users import personal_organization
-from app.config import Settings, get_settings
-from app.db import load_models
-from app.projects.models import Project, Site
-from app.tracking.models import Event, EventType, Visit
-from app.web.main import create_app
+from passerby.accounts.models import User
+from passerby.accounts.users import personal_organization
+from passerby.config import Settings, get_settings
+from passerby.db import load_models
+from passerby.projects.models import Project, Site
+from passerby.tracking.models import Event, EventType, Visit
+from passerby.web.main import create_app
 from tests.schema import create_tables, drop_tables
 
 load_models()  # registers every table
@@ -33,7 +33,7 @@ if TYPE_CHECKING:
     from litestar import Litestar
     from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
-    from app.filtering.models import ExcludedReason
+    from passerby.filtering.models import ExcludedReason
 
 
 def test_database_url() -> str:

@@ -15,26 +15,26 @@ From the project directory, deploy the app: `make deploy` (`hop3 deploy`; check 
 - the hostname, served over HTTPS;
 - a PostgreSQL addon, which sets the `DATABASE_URL` the app requires;
 - a generated `SECRET_KEY`;
-- `abilian-analytics db upgrade` before each start: the accounts' tables, from NeoZen, the app's, then Myxo's;
-- one process, `abilian-analytics serve`, which serves the web app and runs the background jobs;
+- `passerby db upgrade` before each start: the accounts' tables, from NeoZen, the app's, then Myxo's;
+- one process, `passerby serve`, which serves the web app and runs the background jobs;
 - the `geoip` volume, where the GeoIP databases persist across deploys;
 - a health check on `/health`, which fails when the database doesn't answer or misses migrations.
 
 **Check:**
 
 - `hop3 status --app abilian-analytics`: the `web` process is up.
-- `https://analytics.example.com/health` answers `{"status":"ok"}`. If it answers `Migrations to apply` instead, the migrations didn't run before the start: deploy again, or run `abilian-analytics db upgrade` in the app.
-- `hop3 logs --app abilian-analytics`: the app logged two lines, `geoip country: https://download.db-ip.com/…` and `geoip asn: https://download.db-ip.com/…`. If it logged `jobs.geoip failed` instead, the server can't reach `download.db-ip.com`: fix the outbound network, then run `abilian-analytics geoip update`; the job also tries again daily.
+- `https://analytics.example.com/health` answers `{"status":"ok"}`. If it answers `Migrations to apply` instead, the migrations didn't run before the start: deploy again, or run `passerby db upgrade` in the app.
+- `hop3 logs --app abilian-analytics`: the app logged two lines, `geoip country: https://download.db-ip.com/…` and `geoip asn: https://download.db-ip.com/…`. If it logged `jobs.geoip failed` instead, the server can't reach `download.db-ip.com`: fix the outbound network, then run `passerby geoip update`; the job also tries again daily.
 
 ## 2. The first account
 
 Run it in the app's environment on the server, quoting the whole command:
 
 ```
-hop3 run --app abilian-analytics 'abilian-analytics user create you@example.com --superuser --generate'
+hop3 run --app abilian-analytics 'passerby user create you@example.com --superuser --generate'
 ```
 
-Every `abilian-analytics …` command below runs the same way.
+Every `passerby …` command below runs the same way.
 
 It prints a random password, once. Sign in at `https://analytics.example.com/auth/login`, then change the password on your account page (top right menu → Password and API token).
 
@@ -82,12 +82,12 @@ Skip the tool you don't have. With both, Umami first: on each site, Matomo's his
 3. Copy both to the server, somewhere the app's user can read (e.g. `scp umami.sql matomo.sql.gz <server>:/tmp/`).
 4. A dry run, which changes nothing and reports what it would do:
    ```
-   hop3 run --app abilian-analytics 'abilian-analytics import umami /tmp/umami.sql --owner you@example.com --dry-run'
+   hop3 run --app abilian-analytics 'passerby import umami /tmp/umami.sql --owner you@example.com --dry-run'
    ```
    Read the report: the projects it would create (one per website that no project claims), the visits and events it would import, per hostname, and what it would skip (hits after the first of a source that comes before, hostnames no project claims). If it would create a project you don't want, add that hostname to the right project (step 3) and run the dry run again. If a hostname you want is listed as claimed by no project (Matomo's websites without a main URL), add it to a project and run the dry run again.
 5. Then for real (without `--dry-run`). It takes a few minutes; if `hop3 run` gives up before, run it on the server in the background, with `nohup … > import.log 2>&1 &`.
-6. Steps 4 and 5 again for Matomo: `abilian-analytics import matomo /tmp/matomo.sql.gz --owner you@example.com`.
-7. Then fetch the projects' icons: `hop3 run --app abilian-analytics 'abilian-analytics icons fetch'`.
+6. Steps 4 and 5 again for Matomo: `passerby import matomo /tmp/matomo.sql.gz --owner you@example.com`.
+7. Then fetch the projects' icons: `hop3 run --app abilian-analytics 'passerby icons fetch'`.
 8. Delete the dumps, from the server and wherever else they were copied: they hold the tools' raw data, and Matomo's the visitors' IP addresses.
 
 Each import:

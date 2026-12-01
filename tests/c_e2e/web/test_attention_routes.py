@@ -8,10 +8,10 @@ import pytest
 from litestar.testing import AsyncTestClient
 from sqlalchemy import select, update
 
-from app.accounts.roles import Role
-from app.db import utcnow
-from app.projects.models import UnclaimedHost
-from app.reporting.models import Dismissal
+from passerby.accounts.roles import Role
+from passerby.db import utcnow
+from passerby.projects.models import UnclaimedHost
+from passerby.reporting.models import Dismissal
 from tests.c_e2e.conftest import add_visit, make_project
 
 pytestmark = pytest.mark.anyio

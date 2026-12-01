@@ -7,14 +7,14 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from app.reporting.periods import (
+from passerby.reporting.periods import (
     Period,
     chart_position,
     regroup,
     resolve_range,
     time_buckets,
 )
-from app.reporting.stats import campaign_name, took_in_order
+from passerby.reporting.stats import campaign_name, took_in_order
 
 PARIS = ZoneInfo("Europe/Paris")
 KOLKATA = ZoneInfo("Asia/Kolkata")  # UTC+5:30

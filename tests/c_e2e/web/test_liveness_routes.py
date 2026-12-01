@@ -8,9 +8,9 @@ import pytest
 from litestar.testing import AsyncTestClient
 from sqlalchemy import select
 
-from app.db import utcnow
-from app.liveness.models import Incident, LivenessCheck
-from app.projects.models import Project, Site
+from passerby.db import utcnow
+from passerby.liveness.models import Incident, LivenessCheck
+from passerby.projects.models import Project, Site
 from tests.c_e2e.conftest import add_visit, make_project
 
 pytestmark = pytest.mark.anyio

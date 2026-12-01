@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-from app.web.ui import GLOBALS, STATIC_DIR
+from passerby.web.ui import GLOBALS, STATIC_DIR
 
 WORLD = (STATIC_DIR / "world.svg").read_text()
 

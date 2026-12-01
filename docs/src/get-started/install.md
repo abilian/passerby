@@ -13,8 +13,8 @@ The demo shows the app at work before you track a site: three made-up sites with
 ```bash
 export DATABASE_URL=sqlite:///$PWD/demo.sqlite3 DEMO=true PUBLIC_URL=http://localhost:5000
 export SECRET_KEY=$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')
-uvx abilian-analytics db upgrade
-uvx abilian-analytics serve      # http://localhost:5000
+uvx passerby db upgrade
+uvx passerby serve      # http://localhost:5000
 ```
 
 It prints a link that signs you in without a password. The 90 days take a few minutes to fill in. Then the coffee roaster's report opens to anyone at <http://localhost:5000/share/northwind-coffee/>. The demo keeps its data in `demo.sqlite3`: delete it to start over. [Its README](https://github.com/abilian/abilian-analytics/tree/main/demo) also runs it with Docker, on Hop3, or from a checkout.
@@ -33,7 +33,7 @@ The seed script creates the account `admin@example.com` with the password `admin
 
 The demo page exists in development mode only (`DEBUG=true`, which `make run` sets). Use the seed script on development databases only: its credentials are public.
 
-To see countries and networks, download the GeoIP databases: `uv run abilian-analytics geoip update`.
+To see countries and networks, download the GeoIP databases: `uv run passerby geoip update`.
 
 ## Next
 

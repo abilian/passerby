@@ -1,6 +1,6 @@
-# Abilian Analytics
+# Passerby
 
-Abilian Analytics measures the audience of many sites at once, for those who run them: agencies, research labs, public bodies. It runs on your server, without cookies, and needs no consent banner.[^consent]
+Passerby measures the audience of many sites at once, for those who run them: agencies, research labs, public bodies. It runs on your server, without cookies, and needs no consent banner.[^consent]
 
 ![The overview: three projects with their visits, the change on the week before, the visits per day over 30 days, and their alerts](images/screenshots/overview.png)
 
@@ -49,6 +49,6 @@ The app imports years of history from [Umami and Matomo](guide/importing.md). Wh
 
 ## Credits
 
-Abilian Analytics is developed by [Abilian](https://abilian.com), under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0). Countries and networks come from [DB-IP](https://db-ip.com)'s free databases, under the Creative Commons Attribution 4.0 licence.
+Passerby is developed by [Abilian](https://abilian.com), under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0). Countries and networks come from [DB-IP](https://db-ip.com)'s free databases, under the Creative Commons Attribution 4.0 licence.
 
 [^consent]: In France, under the CNIL's criteria for audience measurement, by our own assessment, with the app set up as [described](guide/no-consent-banner.md). [The fine print](guide/no-consent-banner.md#the-fine-print) says what it covers.

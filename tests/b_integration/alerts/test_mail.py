@@ -12,15 +12,15 @@ from neozen.core.authz import organization
 from neozen.storage.sqlalchemy.factories import role_service
 from sqlalchemy import delete, select
 
-from app.accounts.models import User
-from app.alerts import send
-from app.alerts.models import Channel, Frequency, PostedAlert, ReportSubscription
-from app.alerts.reports import send_reports
-from app.alerts.send import Sender, send_alerts
-from app.config import Settings
-from app.organizations.members import Members
-from app.projects.models import Project
-from app.reporting.stats import AsyncStatsService
+from passerby.accounts.models import User
+from passerby.alerts import send
+from passerby.alerts.models import Channel, Frequency, PostedAlert, ReportSubscription
+from passerby.alerts.reports import send_reports
+from passerby.alerts.send import Sender, send_alerts
+from passerby.config import Settings
+from passerby.organizations.members import Members
+from passerby.projects.models import Project
+from passerby.reporting.stats import AsyncStatsService
 from tests.b_integration.conftest import NOW  # a Monday, 12:00 UTC
 
 if TYPE_CHECKING:

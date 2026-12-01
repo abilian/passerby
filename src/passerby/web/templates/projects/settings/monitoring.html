@@ -1,0 +1,76 @@
+{#- A project's settings: which of its sites the worker checks (passerby.liveness), how
+    they answered, and where an incident is told. -#}
+{% extends "projects/settings/_page.html" %}
+{% block settings %}
+{% set told = (["the webhook"] if project.webhook_url else []) + (["email"] if project.email_alerts and request.app.state.settings.sends_mail else []) %}
+<div class="abl-stack">
+  <div class="abl-card" id="uptime">
+    <div class="abl-card__head"><div>
+      <h2 class="abl-card__title">Sites</h2>
+      <p class="abl-card__subtitle">Every 5 minutes, this server requests the address of each monitored site. Two failed checks in a row open an incident.</p>
+    </div></div>
+    {% if uptimes and monitoring.tone in ("warning", "danger") %}
+    <div class="abl-card__body"><div class="abl-alert {{ tones[monitoring.tone] }}" role="status"><div class="abl-alert__desc"><strong>{{ monitoring.summary }}.</strong> {{ monitoring.detail }}</div></div></div>
+    {% endif %}
+    {% set live = sites | rejectattr("archived_at") | list %}
+    {% if live %}
+    <div class="abl-table-scroll">
+      <table class="abl-table abl-table--nowrap abl-table--vcenter">
+        <thead><tr><th>Site</th><th>Address checked</th><th>Now</th><th class="abl-end">Answered, 30 days</th><th class="abl-end">Response</th><th class="abl-end">Certificate until</th><th aria-label="Action"></th></tr></thead>
+        <tbody>
+          {% for site in live %}
+          {% set up = uptimes.get(site.id) %}
+          <tr>
+            <td>{{ site.hostname }}</td>
+            {% if up %}
+            <td>{{ site.liveness_url }}</td>
+            <td>
+              {%- if up.down_since %}<span class="abl-status abl-tone-danger"><span class="abl-status__dot"></span>Down since {{ when(up.down_since, user.timezone) }}</span>
+              {%- elif up.last and up.last.ok %}<span class="abl-status abl-tone-success"><span class="abl-status__dot"></span>Up</span>
+              {%- elif up.last %}<span class="abl-status abl-tone-warning"><span class="abl-status__dot"></span>{{ up.last.reason }}</span>
+              {%- else %}<span class="abl-muted">Waiting for the first check</span>{% endif -%}
+            </td>
+            <td class="abl-end">{{ ("%.2f%%" | format(up.availability)) if up.availability is not none else "–" }}</td>
+            <td class="abl-end">{{ ("%.0f ms" | format(up.response_ms)) if up.response_ms is not none else "–" }}</td>
+            <td class="abl-end">{{ when(up.last.cert_expires_at, user.timezone) if up.last and up.last.cert_expires_at else "–" }}</td>
+            <td class="abl-end">
+              <form method="post" action="{{ report }}sites/{{ site.id }}/unwatch/">
+                <button class="abl-btn abl-btn--sm" aria-label="Stop monitoring {{ site.hostname }}">Stop monitoring</button>
+              </form>
+            </td>
+            {% else %}
+            <td colspan="5">
+              <form id="watch-{{ site.id }}" method="post" action="{{ report }}sites/{{ site.id }}/watch/">
+                <input class="abl-input aa-field-sm" name="url" type="url" value="https://{{ site.hostname }}/" required aria-label="Address to check on {{ site.hostname }}">
+              </form>
+            </td>
+            <td class="abl-end">
+              <button class="abl-btn abl-btn--sm abl-btn--primary" form="watch-{{ site.id }}" aria-label="Start monitoring {{ site.hostname }}">Start monitoring</button>
+            </td>
+            {% endif %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="abl-card__foot">
+      <p class="abl-help">The address must be on the site's own hostname: its home page, or a lighter page such as <code>/health</code>. A check fails when the site doesn't answer within 10 seconds, or answers with an error. Checks are kept 30 days, incidents for good.</p>
+    </div>
+    {% else %}
+    <div class="abl-card__body"><p class="abl-muted">No site yet: a site appears here once a hit has matched this project's hostnames.</p></div>
+    {% endif %}
+  </div>
+
+  <div class="abl-card">
+    <div class="abl-card__head"><h2 class="abl-card__title">When a site is down</h2></div>
+    <div class="abl-card__body abl-stack abl-gap-sm">
+      <p>An incident shows on the bell and on the project's report, which also gives each monitored site's figures.
+      {% if told %}It is sent to {{ told | join(" and ") }}, and again when the site is back up.{% endif %}</p>
+      {% if not told %}
+      <div class="abl-alert abl-tone-info" role="status"><div class="abl-alert__desc">No alert is sent: set up a webhook{{ " or email" if request.app.state.settings.sends_mail }} on the <a href="{{ report }}settings/alerts/">Alerts</a> page to be told.</div></div>
+      {% endif %}
+      <p class="abl-muted">The checks run on this server. If it goes down too, nothing checks the sites and no alert leaves: run the app apart from the sites it monitors, or watch it from outside.</p>
+    </div>
+  </div>
+</div>
+{% endblock %}

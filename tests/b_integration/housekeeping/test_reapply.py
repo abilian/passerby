@@ -8,15 +8,15 @@ from typing import TYPE_CHECKING
 import pytest
 from sqlalchemy import select
 
-from app.filtering.models import (
+from passerby.filtering.models import (
     BlockedCountry,
     ExcludedReason,
     HostingNetwork,
     SpamReferrer,
 )
-from app.housekeeping.reapply import reapply_rules
-from app.projects.models import Project, Site
-from app.tracking.models import Event, Visit
+from passerby.housekeeping.reapply import reapply_rules
+from passerby.projects.models import Project, Site
+from passerby.tracking.models import Event, Visit
 from tests.b_integration.conftest import NOW
 
 if TYPE_CHECKING:

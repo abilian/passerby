@@ -7,8 +7,8 @@ import pytest
 from litestar.testing import AsyncTestClient
 from sqlalchemy import select
 
-from app.reporting.models import Segment
-from app.sharing.models import ShareLink
+from passerby.reporting.models import Segment
+from passerby.sharing.models import ShareLink
 from tests.c_e2e.conftest import add_visit, as_device, make_project
 from tests.organizations import give_role
 

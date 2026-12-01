@@ -11,10 +11,10 @@ from uuid import uuid4
 import pytest
 from litestar.testing import AsyncTestClient
 
-from app.accounts.models import User, user_with_email
-from app.db import utcnow
-from app.projects.models import HostPattern, Project
-from app.reporting.models import Funnel, Goal, GoalKind
+from passerby.accounts.models import User, user_with_email
+from passerby.db import utcnow
+from passerby.projects.models import HostPattern, Project
+from passerby.reporting.models import Funnel, Goal, GoalKind
 from tests.c_e2e.conftest import add_visit
 from tests.organizations import organization_of
 

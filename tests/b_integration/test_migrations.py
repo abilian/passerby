@@ -14,9 +14,9 @@ from advanced_alchemy.types import GUID, DateTimeUTC
 from alembic import command
 from sqlalchemy import column, create_engine, make_url, table, text
 
-from app.accounts.roles import ROLE_ROWS
-from app.config import get_settings
-from app.db import alembic_config
+from passerby.accounts.roles import ROLE_ROWS
+from passerby.config import get_settings
+from passerby.db import alembic_config
 
 if TYPE_CHECKING:
     from collections.abc import Generator

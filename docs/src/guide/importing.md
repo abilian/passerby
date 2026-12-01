@@ -9,10 +9,10 @@ pg_dump <umami_db> > umami.sql                          # on the Umami server
 mysqldump --single-transaction --hex-blob <matomo_db> matomo_site \
   matomo_log_visit matomo_log_link_visit_action matomo_log_action \
   | gzip > matomo.sql.gz                                # on the Matomo server
-abilian-analytics import umami umami.sql --owner you@example.com --dry-run
-abilian-analytics import umami umami.sql --owner you@example.com
-abilian-analytics import matomo matomo.sql.gz --owner you@example.com --dry-run
-abilian-analytics import matomo matomo.sql.gz --owner you@example.com
+passerby import umami umami.sql --owner you@example.com --dry-run
+passerby import umami umami.sql --owner you@example.com
+passerby import matomo matomo.sql.gz --owner you@example.com --dry-run
+passerby import matomo matomo.sql.gz --owner you@example.com
 ```
 
 Matomo's tables may be prefixed `piwik_` rather than `matomo_`: its `config/config.ini.php` says which (`tables_prefix`), with the database's name and credentials.

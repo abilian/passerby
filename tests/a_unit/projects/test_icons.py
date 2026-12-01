@@ -10,7 +10,7 @@ import httpx
 import pytest
 from PIL import Image
 
-from app.projects.icons import (
+from passerby.projects.icons import (
     ICON_PIXELS,
     MAX_ICON_BYTES,
     IconError,
@@ -24,7 +24,7 @@ from app.projects.icons import (
     set_icon,
     sniff,
 )
-from app.projects.models import HostPattern, Project
+from passerby.projects.models import HostPattern, Project
 from tests.images import image
 
 pytestmark = pytest.mark.anyio

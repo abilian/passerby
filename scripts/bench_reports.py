@@ -33,17 +33,17 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 
-from app.accounts.roles import Permission
-from app.accounts.users import create_user
-from app.config import get_settings
-from app.db import alembic_config
-from app.filtering.models import ExcludedReason
-from app.organizations.access import Access
-from app.projects.models import HostPattern, Project, Site
-from app.reporting.filters import Filters
-from app.reporting.periods import resolve_range
-from app.reporting.stats import AsyncStatsService
-from app.tracking.models import DeviceType, Event, Visit
+from passerby.accounts.roles import Permission
+from passerby.accounts.users import create_user
+from passerby.config import get_settings
+from passerby.db import alembic_config
+from passerby.filtering.models import ExcludedReason
+from passerby.organizations.access import Access
+from passerby.projects.models import HostPattern, Project, Site
+from passerby.reporting.filters import Filters
+from passerby.reporting.periods import resolve_range
+from passerby.reporting.stats import AsyncStatsService
+from passerby.tracking.models import DeviceType, Event, Visit
 
 TZ = ZoneInfo("Europe/Paris")
 BATCH = 5000

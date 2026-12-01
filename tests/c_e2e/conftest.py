@@ -29,16 +29,16 @@ from pydantic import Field
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.accounts.models import User
-from app.accounts.oidc import IdentityProvider
-from app.accounts.roles import Role
-from app.config import Settings
-from app.db import utcnow
-from app.projects.icons import IconFetcher, icon_client
-from app.projects.models import HostPattern, Project, Site
-from app.tracking.models import Event, Visit
-from app.web.di import CoreProvider, get_providers
-from app.web.main import create_app
+from passerby.accounts.models import User
+from passerby.accounts.oidc import IdentityProvider
+from passerby.accounts.roles import Role
+from passerby.config import Settings
+from passerby.db import utcnow
+from passerby.projects.icons import IconFetcher, icon_client
+from passerby.projects.models import HostPattern, Project, Site
+from passerby.tracking.models import Event, Visit
+from passerby.web.di import CoreProvider, get_providers
+from passerby.web.main import create_app
 from tests.identity_provider import FakeProvider
 from tests.organizations import organization_of
 from tests.schema import create_tables, drop_tables
@@ -46,11 +46,11 @@ from tests.schema import create_tables, drop_tables
 if TYPE_CHECKING:
     from litestar import Litestar
 
-    from app.filtering.models import ExcludedReason
+    from passerby.filtering.models import ExcludedReason
 
 # This run's files, outside the checkout: another run, in parallel, has its
 # own. (A killed run leaves them to the system's temporary directory.)
-RUN_DIR = Path(tempfile.mkdtemp(prefix="abilian-analytics-e2e-"))
+RUN_DIR = Path(tempfile.mkdtemp(prefix="passerby-e2e-"))
 
 
 @atexit.register
@@ -165,7 +165,7 @@ def litestar_app(db_session, test_settings) -> Litestar:
 
 def signed_in(db_session: Session, user: User, settings: Settings) -> dict[str, str]:
     """The cookies of a new session for the user, as signing in makes it
-    (app.accounts.sessions), written in the test's own database session."""
+    (passerby.accounts.sessions), written in the test's own database session."""
     token, token_hash = generate_token_hash_pair(
         settings.secret_key, prefix="nz_session_"
     )

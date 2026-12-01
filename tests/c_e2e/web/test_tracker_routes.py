@@ -8,9 +8,9 @@ import pytest
 from litestar.testing import AsyncTestClient
 from sqlalchemy import func, select
 
-from app.projects.models import Site, UnclaimedHost
-from app.tracking.models import Event, Visit
-from app.web.routes.tracker import HIT_RATE_LIMIT, MAX_BODY_BYTES
+from passerby.projects.models import Site, UnclaimedHost
+from passerby.tracking.models import Event, Visit
+from passerby.web.routes.tracker import HIT_RATE_LIMIT, MAX_BODY_BYTES
 from tests.c_e2e.conftest import as_device, make_project
 
 pytestmark = pytest.mark.anyio

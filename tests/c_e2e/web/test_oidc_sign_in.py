@@ -11,9 +11,9 @@ from abilian_ds.lint import check_document
 from litestar.testing import AsyncTestClient
 from neozen.storage.sqlalchemy.models import OAuthState, SocialAccount
 
-from app.accounts.models import Role, User, user_with_email
-from app.accounts.oidc import provider_id
-from app.web.auth.identity import STATE_COOKIE
+from passerby.accounts.models import Role, User, user_with_email
+from passerby.accounts.oidc import provider_id
+from passerby.web.auth.identity import STATE_COOKIE
 from tests.c_e2e.conftest import E2ETestSettings, add_user, as_device, create_test_app
 from tests.identity_provider import FakeProvider, Person
 

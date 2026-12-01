@@ -1,4 +1,4 @@
-"""Build the report's world map, src/app/web/static/world.svg, from Natural
+"""Build the report's world map, src/passerby/web/static/world.svg, from Natural
 Earth's 1:110m countries (public domain, https://www.naturalearthdata.com):
 
     curl -LO https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_110m_admin_0_countries.geojson
@@ -16,7 +16,7 @@ import math
 import sys
 from pathlib import Path
 
-OUT = Path(__file__).parent.parent / "src/app/web/static/world.svg"
+OUT = Path(__file__).parent.parent / "src/passerby/web/static/world.svg"
 WIDTH = 1000  # the viewBox's
 TOLERANCE = 0.6  # of the simplification, in viewBox units
 

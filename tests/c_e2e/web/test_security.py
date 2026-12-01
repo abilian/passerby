@@ -6,7 +6,7 @@ import pytest
 from litestar.testing import AsyncTestClient
 from sqlalchemy import func, select
 
-from app.projects.models import ProjectStar
+from passerby.projects.models import ProjectStar
 from tests.c_e2e.conftest import make_project
 
 pytestmark = pytest.mark.anyio

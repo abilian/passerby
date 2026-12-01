@@ -7,7 +7,7 @@ import os
 
 from argon2 import PasswordHasher
 
-from app.accounts.models import User
+from passerby.accounts.models import User
 
 PASSWORD = "correct horse battery staple"
 

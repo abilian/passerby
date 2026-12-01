@@ -8,11 +8,11 @@ from typing import TYPE_CHECKING
 import pytest
 from sqlalchemy import func, select, update
 
-from app.filtering.models import ExcludedReason
-from app.imports.base import DumpError
-from app.imports.matomo import MatomoImporter
-from app.projects.models import HostPattern, Project
-from app.tracking.models import Event, Source, Visit
+from passerby.filtering.models import ExcludedReason
+from passerby.imports.base import DumpError
+from passerby.imports.matomo import MatomoImporter
+from passerby.projects.models import HostPattern, Project
+from passerby.tracking.models import Event, Source, Visit
 
 if TYPE_CHECKING:
     from pathlib import Path

@@ -8,9 +8,9 @@ from ipaddress import ip_network
 import pytest
 from neozen.core.authz.models import ScopeType
 
-from app.accounts.models import User, hash_api_token
-from app.accounts.roles import Role
-from app.projects.models import (
+from passerby.accounts.models import User, hash_api_token
+from passerby.accounts.roles import Role
+from passerby.projects.models import (
     Project,
     candidate_patterns,
     is_trackable_hostname,
@@ -20,7 +20,7 @@ from app.projects.models import (
     patterns_overlap,
     referrer_host,
 )
-from app.tracking.models import Visit, campaign_query, without_query
+from passerby.tracking.models import Visit, campaign_query, without_query
 
 NOW = datetime(2026, 6, 15, 12, 0, tzinfo=UTC)
 

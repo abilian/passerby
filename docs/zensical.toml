@@ -1,9 +1,9 @@
-# Abilian Analytics documentation: Zensical configuration.
+# Passerby documentation: Zensical configuration.
 # Build with `make build` (the Makefile copies in what it needs first).
 
 [project]
 
-site_name = "Abilian Analytics"
+site_name = "Passerby"
 site_description = "Self-hosted, cookie-free web analytics: install, use and run it"
 site_author = "Abilian SAS"
 site_url = "https://analytics.lab.abilian.com/"

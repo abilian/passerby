@@ -1,6 +1,6 @@
 # The demo
 
-Abilian Analytics with three made-up sites, and visits that keep coming: a coffee roaster's shop, an open-source project's docs, a city library. On its first start, a demo instance makes their projects with 90 days of history, which takes a few minutes. Then it adds the visits of each minute. Everything is made up, and the visits go through the same code as real ones: filtering, daily salts, the lot.
+Passerby with three made-up sites, and visits that keep coming: a coffee roaster's shop, an open-source project's docs, a city library. On its first start, a demo instance makes their projects with 90 days of history, which takes a few minutes. Then it adds the visits of each minute. Everything is made up, and the visits go through the same code as real ones: filtering, daily salts, the lot.
 
 Once it has filled in, the shop's report is public, through a share link: `/share/northwind-coffee/`.
 
@@ -45,4 +45,4 @@ It's in the terminal, in `docker compose logs app`, or in `hop3 logs --app analy
 
 ## In an instance of your own
 
-`abilian-analytics demo seed --owner you@example.com` adds the three projects to your organization, with their history. They're made-up data beside your real projects: use it on an instance meant for trying things.
+`passerby demo seed --owner you@example.com` adds the three projects to your organization, with their history. They're made-up data beside your real projects: use it on an instance meant for trying things.

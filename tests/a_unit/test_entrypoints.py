@@ -1,4 +1,4 @@
-"""The layout that `abilian-analytics serve` runs must be one Myxo accepts.
+"""The layout that `passerby serve` runs must be one Myxo accepts.
 
 Nothing else reads it before the app starts: a service renamed, an entry point
 missing or a bad setting would break startup without failing a single test.
@@ -11,7 +11,7 @@ import subprocess
 import sys
 from typing import TYPE_CHECKING
 
-from app.cli import LAYOUT
+from passerby.cli import LAYOUT
 
 if TYPE_CHECKING:
     from pathlib import Path

@@ -1,23 +1,23 @@
 # Command line
 
-The `abilian-analytics` command administers an instance. It reads the same [configuration](configuration.md) as the app: run it where the app runs. On Hop3, quote the whole command: `hop3 run --app abilian-analytics 'abilian-analytics …'`.
+The `passerby` command administers an instance. It reads the same [configuration](configuration.md) as the app: run it where the app runs. On Hop3, quote the whole command: `hop3 run --app abilian-analytics 'passerby …'`.
 
 ```
-abilian-analytics serve [--host HOST] [--port PORT]
-abilian-analytics db upgrade
-abilian-analytics user create EMAIL [--username NAME] [--superuser] [--generate]
-abilian-analytics user list
-abilian-analytics user set-password EMAIL [--generate]
-abilian-analytics token issue EMAIL [--days N]
-abilian-analytics purge
-abilian-analytics rules reapply [--project PROJECT] [--since YYYY-MM-DD]
-abilian-analytics icons fetch [--project PROJECT]
-abilian-analytics import umami|matomo DUMP --owner EMAIL [--dry-run]
-abilian-analytics geoip update [--max-age DAYS]
-abilian-analytics demo seed [--owner EMAIL] [--days N]
+passerby serve [--host HOST] [--port PORT]
+passerby db upgrade
+passerby user create EMAIL [--username NAME] [--superuser] [--generate]
+passerby user list
+passerby user set-password EMAIL [--generate]
+passerby token issue EMAIL [--days N]
+passerby purge
+passerby rules reapply [--project PROJECT] [--since YYYY-MM-DD]
+passerby icons fetch [--project PROJECT]
+passerby import umami|matomo DUMP --owner EMAIL [--dry-run]
+passerby geoip update [--max-age DAYS]
+passerby demo seed [--owner EMAIL] [--days N]
 ```
 
-`abilian-analytics --help`, and `--help` after any command, say the same.
+`passerby --help`, and `--help` after any command, say the same.
 
 ## Running the app
 

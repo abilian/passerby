@@ -8,107 +8,6 @@ resolution-markers = [
 ]
 
 [[package]]
-name = "abilian-analytics"
-version = "0.8.1"
-source = { editable = "." }
-dependencies = [
-    { name = "advanced-alchemy" },
-    { name = "aiosqlite" },
-    { name = "alembic" },
-    { name = "asyncpg" },
-    { name = "beartype" },
-    { name = "dishka" },
-    { name = "geoip2" },
-    { name = "litestar", extra = ["standard"] },
-    { name = "myxo", extra = ["postgresql"] },
-    { name = "neozen", extra = ["oauth-client"] },
-    { name = "pagebar", extra = ["sqlalchemy"] },
-    { name = "pillow" },
-    { name = "pycountry" },
-    { name = "pydantic" },
-    { name = "pydantic-settings" },
-    { name = "python-dotenv" },
-    { name = "python-ipware" },
-    { name = "pyyaml" },
-    { name = "sentry-sdk" },
-    { name = "sqlalchemy" },
-    { name = "toolz" },
-    { name = "user-agents" },
-    { name = "uvicorn" },
-]
-
-[package.dev-dependencies]
-dev = [
-    { name = "abilian-devtools" },
-    { name = "abilian-ds" },
-    { name = "devtools" },
-    { name = "faker" },
-    { name = "httpx" },
-    { name = "mypy" },
-    { name = "nox" },
-    { name = "pre-commit" },
-    { name = "psycopg2-binary" },
-    { name = "pyrefly" },
-    { name = "pytest" },
-    { name = "pytest-archon" },
-    { name = "pytest-cov" },
-    { name = "ruff" },
-    { name = "snoop" },
-    { name = "ty" },
-    { name = "zensical" },
-    { name = "zuban" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "advanced-alchemy", specifier = ">=1.8,<2.0" },
-    { name = "aiosqlite", specifier = ">=0.20.0" },
-    { name = "alembic", specifier = ">=1.13" },
-    { name = "asyncpg", specifier = ">=0.31.0" },
-    { name = "beartype", specifier = ">=0.18,<1.0" },
-    { name = "dishka", specifier = ">=1.0.0" },
-    { name = "geoip2", specifier = ">=5.2.0,<6.0.0" },
-    { name = "litestar", extras = ["standard"], specifier = ">=2.21.0" },
-    { name = "myxo", extras = ["postgresql"], specifier = ">=0.3" },
-    { name = "neozen", extras = ["oauth-client"], specifier = ">=0.13" },
-    { name = "pagebar", extras = ["sqlalchemy"], specifier = ">=0.2.0" },
-    { name = "pillow", specifier = ">=11" },
-    { name = "pycountry", specifier = ">=25.0.0" },
-    { name = "pydantic", specifier = ">=2.12.5" },
-    { name = "pydantic-settings", specifier = ">=2.0.0" },
-    { name = "python-dotenv", specifier = ">=1.0.1,<2.0.0" },
-    { name = "python-ipware", specifier = ">=3,<4" },
-    { name = "pyyaml", specifier = ">=6,<7" },
-    { name = "sentry-sdk", specifier = ">=2,<3" },
-    { name = "sqlalchemy", specifier = ">=2.0.23,<2.1" },
-    { name = "toolz", specifier = ">=1.1.0,<2.0.0" },
-    { name = "user-agents", specifier = ">=2.2.0,<3.0.0" },
-    { name = "uvicorn", specifier = ">=0.40.0" },
-]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "abilian-devtools", specifier = ">=0.10.0,<1.0.0" },
-    { name = "abilian-ds", specifier = "==0.4.0" },
-    { name = "devtools", specifier = ">=0.12.2,<1.0.0" },
-    { name = "faker", specifier = ">=40,<41" },
-    { name = "httpx", specifier = ">=0.28.1" },
-    { name = "mypy", specifier = ">=1.19.1" },
-    { name = "nox", specifier = ">=2026.2.9" },
-    { name = "pre-commit", specifier = ">=4.5.1" },
-    { name = "psycopg2-binary", specifier = ">=2.9.9,<3" },
-    { name = "pyrefly", specifier = ">=0.52.0" },
-    { name = "pytest", specifier = ">=9.0.2" },
-    { name = "pytest-archon", specifier = ">=0.0.6,<1.0.0" },
-    { name = "pytest-cov", specifier = ">=7.0.0" },
-    { name = "ruff", specifier = ">=0.15.1" },
-    { name = "snoop", specifier = ">=0.4.3,<1.0.0" },
-    { name = "ty", specifier = ">=0.0.17" },
-    { name = "zensical", specifier = ">=0.1.1" },
-    { name = "zuban", specifier = ">=0.10.2" },
-]
-
-[[package]]
 name = "abilian-devtools"
 version = "0.10.0"
 source = { registry = "https://pypi.org/simple" }
@@ -2382,6 +2281,107 @@ wheels = [
 [package.optional-dependencies]
 sqlalchemy = [
     { name = "sqlalchemy" },
+]
+
+[[package]]
+name = "passerby"
+version = "0.8.1"
+source = { editable = "." }
+dependencies = [
+    { name = "advanced-alchemy" },
+    { name = "aiosqlite" },
+    { name = "alembic" },
+    { name = "asyncpg" },
+    { name = "beartype" },
+    { name = "dishka" },
+    { name = "geoip2" },
+    { name = "litestar", extra = ["standard"] },
+    { name = "myxo", extra = ["postgresql"] },
+    { name = "neozen", extra = ["oauth-client"] },
+    { name = "pagebar", extra = ["sqlalchemy"] },
+    { name = "pillow" },
+    { name = "pycountry" },
+    { name = "pydantic" },
+    { name = "pydantic-settings" },
+    { name = "python-dotenv" },
+    { name = "python-ipware" },
+    { name = "pyyaml" },
+    { name = "sentry-sdk" },
+    { name = "sqlalchemy" },
+    { name = "toolz" },
+    { name = "user-agents" },
+    { name = "uvicorn" },
+]
+
+[package.dev-dependencies]
+dev = [
+    { name = "abilian-devtools" },
+    { name = "abilian-ds" },
+    { name = "devtools" },
+    { name = "faker" },
+    { name = "httpx" },
+    { name = "mypy" },
+    { name = "nox" },
+    { name = "pre-commit" },
+    { name = "psycopg2-binary" },
+    { name = "pyrefly" },
+    { name = "pytest" },
+    { name = "pytest-archon" },
+    { name = "pytest-cov" },
+    { name = "ruff" },
+    { name = "snoop" },
+    { name = "ty" },
+    { name = "zensical" },
+    { name = "zuban" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "advanced-alchemy", specifier = ">=1.8,<2.0" },
+    { name = "aiosqlite", specifier = ">=0.20.0" },
+    { name = "alembic", specifier = ">=1.13" },
+    { name = "asyncpg", specifier = ">=0.31.0" },
+    { name = "beartype", specifier = ">=0.18,<1.0" },
+    { name = "dishka", specifier = ">=1.0.0" },
+    { name = "geoip2", specifier = ">=5.2.0,<6.0.0" },
+    { name = "litestar", extras = ["standard"], specifier = ">=2.21.0" },
+    { name = "myxo", extras = ["postgresql"], specifier = ">=0.3" },
+    { name = "neozen", extras = ["oauth-client"], specifier = ">=0.13" },
+    { name = "pagebar", extras = ["sqlalchemy"], specifier = ">=0.2.0" },
+    { name = "pillow", specifier = ">=11" },
+    { name = "pycountry", specifier = ">=25.0.0" },
+    { name = "pydantic", specifier = ">=2.12.5" },
+    { name = "pydantic-settings", specifier = ">=2.0.0" },
+    { name = "python-dotenv", specifier = ">=1.0.1,<2.0.0" },
+    { name = "python-ipware", specifier = ">=3,<4" },
+    { name = "pyyaml", specifier = ">=6,<7" },
+    { name = "sentry-sdk", specifier = ">=2,<3" },
+    { name = "sqlalchemy", specifier = ">=2.0.23,<2.1" },
+    { name = "toolz", specifier = ">=1.1.0,<2.0.0" },
+    { name = "user-agents", specifier = ">=2.2.0,<3.0.0" },
+    { name = "uvicorn", specifier = ">=0.40.0" },
+]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "abilian-devtools", specifier = ">=0.10.0,<1.0.0" },
+    { name = "abilian-ds", specifier = "==0.4.0" },
+    { name = "devtools", specifier = ">=0.12.2,<1.0.0" },
+    { name = "faker", specifier = ">=40,<41" },
+    { name = "httpx", specifier = ">=0.28.1" },
+    { name = "mypy", specifier = ">=1.19.1" },
+    { name = "nox", specifier = ">=2026.2.9" },
+    { name = "pre-commit", specifier = ">=4.5.1" },
+    { name = "psycopg2-binary", specifier = ">=2.9.9,<3" },
+    { name = "pyrefly", specifier = ">=0.52.0" },
+    { name = "pytest", specifier = ">=9.0.2" },
+    { name = "pytest-archon", specifier = ">=0.0.6,<1.0.0" },
+    { name = "pytest-cov", specifier = ">=7.0.0" },
+    { name = "ruff", specifier = ">=0.15.1" },
+    { name = "snoop", specifier = ">=0.4.3,<1.0.0" },
+    { name = "ty", specifier = ">=0.0.17" },
+    { name = "zensical", specifier = ">=0.1.1" },
+    { name = "zuban", specifier = ">=0.10.2" },
 ]
 
 [[package]]

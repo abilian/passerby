@@ -17,8 +17,8 @@ async def test_pagebar_in_development_only(
 ) -> None:
     from litestar.testing import AsyncTestClient
 
-    from app.config import get_settings
-    from app.web.main import create_app
+    from passerby.config import get_settings
+    from passerby.web.main import create_app
 
     monkeypatch.setenv("DEBUG", debug)
     monkeypatch.setenv("SECRET_KEY", "x" * 40)
@@ -47,9 +47,9 @@ async def test_pagebar_in_development_only(
 def test_pagebar_for_administrators_in_production(
     debug: bool, superuser: bool | None, shown: bool
 ) -> None:
-    from app.accounts.models import User
-    from app.accounts.roles import Role
-    from app.web.main import _pagebar_wanted
+    from passerby.accounts.models import User
+    from passerby.accounts.roles import Role
+    from passerby.web.main import _pagebar_wanted
 
     user = (
         None

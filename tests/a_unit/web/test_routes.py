@@ -8,12 +8,12 @@ from uuid import uuid4
 import pytest
 from litestar.exceptions import ClientException
 
-from app.accounts.models import User
-from app.accounts.roles import Role
-from app.filtering.models import ExcludedReason
-from app.projects.models import HostPattern, Project, StatusEnum
-from app.tracking.models import Event, EventType, Visit
-from app.web.forms import (
+from passerby.accounts.models import User
+from passerby.accounts.roles import Role
+from passerby.filtering.models import ExcludedReason
+from passerby.projects.models import HostPattern, Project, StatusEnum
+from passerby.tracking.models import Event, EventType, Visit
+from passerby.web.forms import (
     FormError,
     parse_countries,
     parse_domain,
@@ -21,15 +21,15 @@ from app.web.forms import (
     parse_patterns,
     parse_retention,
 )
-from app.web.routes.api import _parse_datetime
-from app.web.routes.dto import (
+from passerby.web.routes.api import _parse_datetime
+from passerby.web.routes.dto import (
     EventRead,
     Pagination,
     ProjectRead,
     UserRead,
     VisitRead,
 )
-from app.web.routes.projects import suggested_patterns
+from passerby.web.routes.projects import suggested_patterns
 
 WHEN = datetime(2026, 6, 15, 12, 30, tzinfo=UTC)
 

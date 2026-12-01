@@ -46,7 +46,7 @@ lint.extend-ignore = [
 
 [lint.extend-per-file-ignores]
 "scripts/*.py" = ["INP001"]  # standalone scripts, not a package
-"src/app/migrations/**/*.py" = ["INP001"]  # loaded by Alembic, not a package
+"src/passerby/migrations/**/*.py" = ["INP001"]  # loaded by Alembic, not a package
 # A script rendering static mockups: fixture data from `random`, HTML built on purpose.
 "mockups/*.py" = ["INP001", "S311", "S704"]
 "tests/**/*.py" = [
@@ -66,10 +66,10 @@ lint.extend-ignore = [
     "RUF012", # mutable class defaults in test mocks are fine
 ]
 # SQLAlchemy reads the models' annotations (Mapped[...]) at runtime.
-"src/app/*/models.py" = ["TC001", "TC003"]
-"src/app/db.py" = ["TC003"]
+"src/passerby/*/models.py" = ["TC001", "TC003"]
+"src/passerby/db.py" = ["TC003"]
 
 [lint.isort]
 combine-as-imports = true
 required-imports = ["from __future__ import annotations"]
-known-first-party = ["abilian-analytics"]
+known-first-party = ["passerby"]

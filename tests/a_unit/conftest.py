@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.config import Settings
+from passerby.config import Settings
 
 
 @pytest.fixture

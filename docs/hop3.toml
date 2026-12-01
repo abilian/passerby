@@ -3,8 +3,8 @@
 
 [metadata]
 id = "abilian-analytics-docs"
-title = "Abilian Analytics documentation"
-description = "How to install, use and run Abilian Analytics"
+title = "Passerby documentation"
+description = "How to install, use and run Passerby"
 license = "Apache-2.0"
 
 [build]

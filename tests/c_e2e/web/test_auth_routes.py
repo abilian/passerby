@@ -10,8 +10,8 @@ import secrets
 import pytest
 from litestar.testing import AsyncTestClient
 
-from app.accounts.models import User
-from app.demo.traffic import OWNER_EMAIL, sign_in_path
+from passerby.accounts.models import User
+from passerby.demo.traffic import OWNER_EMAIL, sign_in_path
 from tests.c_e2e.conftest import E2ETestSettings, add_user, create_test_app
 
 

@@ -12,9 +12,9 @@ from litestar.exceptions import (
     PermissionDeniedException,
 )
 
-from app.accounts.models import User
-from app.accounts.roles import Role
-from app.web.auth.guards import (
+from passerby.accounts.models import User
+from passerby.accounts.roles import Role
+from passerby.web.auth.guards import (
     auth_guard,
     require_user,
     staff_guard,

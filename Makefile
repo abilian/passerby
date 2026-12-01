@@ -44,7 +44,7 @@ test:
 
 ## Apply database migrations
 db-upgrade:
-	uv run --active abilian-analytics db upgrade
+	uv run --active passerby db upgrade
 
 ## Run the tests on PostgreSQL (createdb abilian_analytics_test first)
 test-postgres:
@@ -78,7 +78,7 @@ publish: build
 ## Run the development server: the web app and the background jobs, in one
 ## process, restarted when a file under src/ changes
 run: db-upgrade
-	uv run watchfiles --filter python "abilian-analytics serve" src
+	uv run watchfiles --filter python "passerby serve" src
 
 ## Install development dependencies and pre-commit hook
 develop: install-deps activate-pre-commit configure-git

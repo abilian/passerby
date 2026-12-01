@@ -7,7 +7,7 @@ import io
 
 import pytest
 
-from app.web.exports import csv_line
+from passerby.web.exports import csv_line
 
 
 def cells(line: str) -> list[str]:

@@ -1,0 +1,107 @@
+{#- What the instance leaves out of every project's reports, beyond the shipped lists. -#}
+{% extends "base.html" %}
+{% block page_title %}Filtering rules{% endblock %}
+{% block pretitle %}Administration{% endblock %}
+{% block heading %}Filtering rules{% endblock %}
+
+{# A list of entries, each with its remove button, or what an empty one means. #}
+{% macro entries(items, empty) %}
+{% if items %}
+<div class="abl-table-scroll">
+  <table class="abl-table abl-table--nowrap abl-table--vcenter">
+    <tbody>
+      {{ caller() }}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="abl-card__body"><p class="abl-muted">{{ empty }}</p></div>
+{% endif %}
+{% endmacro %}
+
+{% macro remove(action, label) %}
+<td class="abl-end">
+  <form method="post" action="{{ action }}">
+    <button class="abl-btn abl-btn--ghost abl-btn--sm" aria-label="Remove {{ label }}">{{ icon("trash") }}</button>
+  </form>
+</td>
+{% endmacro %}
+
+{% block body %}
+<p class="abl-muted">What every project leaves out of its reports, on top of its own settings (blocked countries, hosting networks) and of the lists that ship with the application. Visits already recorded change when the rules are re-applied: from a project's Excluded traffic page, or for every project with <code>passerby rules reapply</code>.</p>
+{% if error %}<div class="abl-alert abl-tone-danger" role="alert"><div class="abl-alert__desc">{{ error }}</div></div>{% endif %}
+
+<div class="abl-grid abl-col-lg">
+  <div class="abl-card">
+    <div class="abl-card__head"><div>
+      <h2 class="abl-card__title">Blocked countries</h2>
+      <p class="abl-card__subtitle">Their visits are recorded, and left out of every project's reports.</p>
+    </div></div>
+    {% call entries(countries, "None. Projects can block countries in their own settings.") %}
+      {% for country in countries %}
+      <tr><td>{{ flag(country.code) }} {{ country_name(country.code) }} <span class="abl-muted">{{ country.code }}</span></td>{{ remove("/admin/rules/countries/" ~ country.code ~ "/remove", country_name(country.code)) }}</tr>
+      {% endfor %}
+    {% endcall %}
+    <form class="abl-card__body abl-cluster abl-gap-sm" method="post" action="/admin/rules/countries/">
+      <input class="abl-input" name="codes" required placeholder="CN, RU" aria-label="ISO country codes, comma-separated" value="{{ country_form.codes if country_form }}">
+      <button class="abl-btn abl-btn--sm">{{ icon("plus") }} Block</button>
+    </form>
+  </div>
+
+  <div class="abl-card">
+    <div class="abl-card__head"><div>
+      <h2 class="abl-card__title">Referrer spam</h2>
+      <p class="abl-card__subtitle">Visits from these domains or their subdomains, besides the {{ num(shipped_domains) }} on the shipped list.</p>
+    </div></div>
+    {% call entries(domains, "None added. Paste a domain, or a whole link, that shows among a report's referrers.") %}
+      {% for domain in domains %}
+      <tr><td>{{ domain.domain }}</td><td class="abl-muted">{{ when(domain.created_at, user.timezone) }}</td>{{ remove("/admin/rules/referrers/" ~ domain.domain ~ "/remove", domain.domain) }}</tr>
+      {% endfor %}
+    {% endcall %}
+    <form class="abl-card__body abl-cluster abl-gap-sm" method="post" action="/admin/rules/referrers/">
+      <input class="abl-input" name="domain" required placeholder="spam.example.com" aria-label="Domain" value="{{ referrer_form.domain if referrer_form }}">
+      <button class="abl-btn abl-btn--sm">{{ icon("plus") }} Add</button>
+    </form>
+  </div>
+
+  <div class="abl-card">
+    <div class="abl-card__head"><div>
+      <h2 class="abl-card__title">Hosting networks</h2>
+      <p class="abl-card__subtitle">Besides the {{ num(shipped_networks) }} on the shipped list. Projects' Excluded traffic pages offer to add a counted network.</p>
+    </div></div>
+    {% call entries(networks, "None added.") %}
+      {% for network in networks %}
+      <tr><td class="abl-muted">AS{{ network.asn }}</td><td>{{ network.org or "–" }}</td>{{ remove("/admin/rules/networks/" ~ network.asn ~ "/remove", "AS" ~ network.asn) }}</tr>
+      {% endfor %}
+    {% endcall %}
+    <form class="abl-card__body abl-cluster abl-gap-sm" method="post" action="/admin/rules/networks/">
+      <input class="abl-input" name="asn" required placeholder="AS200651" aria-label="Network number" value="{{ network_form.asn if network_form }}">
+      <input class="abl-input" name="org" placeholder="Name" aria-label="Name" value="{{ network_form.org if network_form }}">
+      <button class="abl-btn abl-btn--sm">{{ icon("plus") }} Add</button>
+    </form>
+  </div>
+</div>
+
+{% if projects %}
+<div class="abl-card">
+  <div class="abl-card__head"><div>
+    <h2 class="abl-card__title">Projects' own rules</h2>
+    <p class="abl-card__subtitle">What several projects block may belong above.</p>
+  </div></div>
+  <div class="abl-table-scroll">
+    <table class="abl-table abl-table--nowrap">
+      <thead><tr><th>Project</th><th>Blocked countries</th><th>Hosting networks</th></tr></thead>
+      <tbody>
+        {% for project in projects %}
+        <tr>
+          <td><a href="/projects/{{ project.id }}/settings/">{{ project.name }}</a></td>
+          <td class="abl-muted">{{ project.blocked_countries or "–" }}</td>
+          <td class="abl-muted">{% for asn in project.get_excluded_asns() | sort %}AS{{ asn }}{{ ", " if not loop.last }}{% else %}–{% endfor %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

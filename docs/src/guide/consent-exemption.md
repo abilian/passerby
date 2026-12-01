@@ -2,7 +2,7 @@
 
 In France, the CNIL exempts audience measurement from consent when the tool, as configured, meets a set of criteria. It asks the tool's provider to assess them with its [self-assessment tool](https://www.cnil.fr/sites/default/files/2025-07/outil_d_auto-evaluation_mesure_d_audience.pdf) (July 2025), and to give publishers a document that shows how, and what to configure. This page is that document, in the form the CNIL's template gives. Other European regulators apply the same ePrivacy rule, with their own guidance.
 
-According to our self-assessment, Abilian Analytics meets the criteria set by the CNIL ([audience measurement solutions](https://www.cnil.fr/fr/cookies-et-autres-traceurs/regles/cookies-solutions-pour-les-outils-de-mesure-daudience)). It can then be used without the visitors' consent, when configured as described here. This is our assessment: the CNIL certifies no tool. Each criterion below says what it rests on.
+According to our self-assessment, Passerby meets the criteria set by the CNIL ([audience measurement solutions](https://www.cnil.fr/fr/cookies-et-autres-traceurs/regles/cookies-solutions-pour-les-outils-de-mesure-daudience)). It can then be used without the visitors' consent, when configured as described here. This is our assessment: the CNIL certifies no tool. Each criterion below says what it rests on.
 
 Like the CNIL's tool, this page covers the exemption from consent only. The GDPR's other duties remain, such as a privacy policy and a record of processing activities.
 
@@ -25,7 +25,7 @@ Visits recorded before the mode was turned on keep their details in the database
 
 ## Purposes
 
-Abilian Analytics serves only:
+Passerby serves only:
 
 - measuring performance;
 - detecting navigation problems;
@@ -50,7 +50,7 @@ Each criterion is the CNIL's, with the technical measure the CNIL recommends. "M
 
 | Criterion | Met | How | What to do |
 |---|---|---|---|
-| A data processing agreement, with the terms of GDPR article 28. | Not applicable | Abilian Analytics is free software that you run: there is no provider between you and your data. | If someone runs it for you, they are your processor: ask them for this agreement. |
+| A data processing agreement, with the terms of GDPR article 28. | Not applicable | Passerby is free software that you run: there is no provider between you and your data. | If someone runs it for you, they are your processor: ask them for this agreement. |
 | No pooling of raw data from several clients. | Yes | Each project's visits are counted for it alone. The filtering lists shared by an instance hold networks and spam domains, not visits. | – |
 | No reuse of the data for the provider's own purposes. | Yes | The software sends no visit data anywhere, and has no telemetry. It only fetches the GeoIP databases and the sites' favicons. | Same request to anyone running it for you. |
 | A contact point for questions on compliance. | Yes | The project's [issue tracker](https://github.com/abilian/abilian-analytics/issues). | – |

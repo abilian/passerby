@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import UTC, date, datetime, timedelta
 
-from app.housekeeping.health import (
+from passerby.housekeeping.health import (
     EXEMPT_RETENTION_DAYS,
     collection_check,
     exemption_checks,
@@ -13,7 +13,7 @@ from app.housekeeping.health import (
     retention_check,
     salt_check,
 )
-from app.projects.models import Project, Site
+from passerby.projects.models import Project, Site
 
 NOW = datetime(2026, 11, 12, 12, 0, tzinfo=UTC)
 
@@ -62,7 +62,7 @@ def test_monitoring() -> None:
     assert monitoring_check(2, NOW - timedelta(minutes=5), NOW).tone == "success"
     stopped = monitoring_check(1, NOW - timedelta(hours=1), NOW)
     assert stopped.tone == "danger"
-    assert "abilian-analytics serve" in stopped.detail
+    assert "passerby serve" in stopped.detail
 
 
 def test_exemption_checks() -> None:

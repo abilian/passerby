@@ -8,9 +8,9 @@ import pytest
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from app.db import StoreEntry, utcnow
-from app.housekeeping.retention import purge
-from app.web.stores import DatabaseStore
+from passerby.db import StoreEntry, utcnow
+from passerby.housekeeping.retention import purge
+from passerby.web.stores import DatabaseStore
 
 pytestmark = pytest.mark.anyio
 

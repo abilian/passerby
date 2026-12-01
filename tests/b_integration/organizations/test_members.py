@@ -8,10 +8,10 @@ from typing import TYPE_CHECKING
 import pytest
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from app.accounts.roles import MemberRole
-from app.accounts.users import create_user
-from app.config import Settings
-from app.organizations.members import Members, MembersError
+from passerby.accounts.roles import MemberRole
+from passerby.accounts.users import create_user
+from passerby.config import Settings
+from passerby.organizations.members import Members, MembersError
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncEngine

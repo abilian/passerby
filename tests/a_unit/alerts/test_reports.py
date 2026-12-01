@@ -5,11 +5,11 @@ from __future__ import annotations
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
-from app.alerts.models import Frequency
-from app.alerts.reports import change, covered, due_day, report_text
-from app.projects.models import Project
-from app.reporting.attention import Problem
-from app.reporting.stats import Headline, Report
+from passerby.alerts.models import Frequency
+from passerby.alerts.reports import change, covered, due_day, report_text
+from passerby.projects.models import Project
+from passerby.reporting.attention import Problem
+from passerby.reporting.stats import Headline, Report
 
 PARIS = ZoneInfo("Europe/Paris")
 

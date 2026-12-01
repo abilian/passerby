@@ -11,13 +11,13 @@ from alembic import command
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
-from app.accounts.models import user_with_email
-from app.accounts.roles import Permission
-from app.accounts.users import create_user
-from app.config import get_settings
-from app.db import alembic_config
-from app.organizations.access import Access
-from app.projects.models import HostPattern, Project
+from passerby.accounts.models import user_with_email
+from passerby.accounts.roles import Permission
+from passerby.accounts.users import create_user
+from passerby.config import get_settings
+from passerby.db import alembic_config
+from passerby.organizations.access import Access
+from passerby.projects.models import HostPattern, Project
 
 ADMIN_EMAIL = "admin@example.com"
 ADMIN_PASSWORD = "admin123"  # noqa: S105 - dev-only fixture, never used in prod

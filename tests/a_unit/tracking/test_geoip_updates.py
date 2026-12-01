@@ -14,8 +14,8 @@ from types import SimpleNamespace
 import httpx
 import pytest
 
-from app.tracking import geoip as geoip_module
-from app.tracking.geoip import (
+from passerby.tracking import geoip as geoip_module
+from passerby.tracking.geoip import (
     GeoIP,
     GeoIPUpdateError,
     database_path,
