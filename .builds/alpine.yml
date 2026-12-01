@@ -3,8 +3,6 @@ packages:
   - uv
   - gcc
   - python3-dev
-  # pg_config, to build psycopg2
-  - libpq-dev
 
 secrets:
   - b88a4c2c-944c-42a6-9fbb-7483049c458a

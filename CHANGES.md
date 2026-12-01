@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 **Upgrading**: `alembic upgrade head` lets two projects each have a site of the same hostname; Hop3 runs it on release. Going back to 0.8.1 fails while a hostname has sites in two projects. Three things may stop working. A site watched on an address of the server's network fails the checks, and shows as down. A webhook on such an address fails; the project's settings say why. An app run by uvicorn alone, without the background jobs, no longer deletes expired data: `layout.toml` runs both.
 
+### Changed
+
+- **Installing needs no C compiler or PostgreSQL headers**: the app no longer requires psycopg2, which PyPI has as source only. It connects through asyncpg, as it did.
+
 ### Fixed
 
 - **A hostname moved to another project** took the site along, and the first project's visits then broke the overview and the bell. Each project now has a site for the hostname; the first keeps the history.
