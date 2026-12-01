@@ -16,16 +16,17 @@ async def resolver(hostname: str) -> list[str]:
         "public.example.com": ["93.184.215.14"],
         "inside.example.com": ["10.0.0.5"],
         "both.example.com": ["93.184.215.14", "127.0.0.1"],
+        "localhost": ["127.0.0.1"],
     }[hostname]
 
 
-def client(sent: list[httpx.Request]) -> httpx.AsyncClient:
+def client(sent: list[httpx.Request], own: str = "") -> httpx.AsyncClient:
     def handle(request: httpx.Request) -> httpx.Response:
         sent.append(request)
         return httpx.Response(200)
 
     inner = httpx.MockTransport(handle)
-    return httpx.AsyncClient(transport=PublicOnly(inner, resolver))
+    return httpx.AsyncClient(transport=PublicOnly(inner, resolver, own))
 
 
 async def test_a_public_address_is_requested_at_the_address_checked() -> None:
@@ -56,3 +57,15 @@ async def test_other_addresses_are_refused_as_unreachable(url: str) -> None:
 
     assert isinstance(refused.value, httpx.HTTPError)  # what callers catch
     assert sent == []
+
+
+async def test_the_apps_own_address_is_requested_as_it_is() -> None:
+    """A demo on this machine watches its own health page; the next port is
+    another service."""
+    sent: list[httpx.Request] = []
+    async with client(sent, own="http://localhost:5000") as http:
+        await http.get("http://localhost:5000/health")
+        with pytest.raises(NotPublic):
+            await http.get("http://localhost:5001/health")
+
+    assert [str(request.url) for request in sent] == ["http://localhost:5000/health"]

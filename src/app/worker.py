@@ -156,7 +156,7 @@ class Worker(Service):
                 timeout=LIVENESS_TIMEOUT,
                 follow_redirects=True,
                 headers={"user-agent": "Abilian Analytics liveness check"},
-                transport=PublicOnly(),
+                transport=PublicOnly(own=get_settings().public_url),
             ) as sites,
             httpx.AsyncClient(timeout=WEBHOOK_TIMEOUT, transport=PublicOnly()) as hooks,
         ):

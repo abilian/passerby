@@ -78,17 +78,25 @@ def pinned(url: str, address: str) -> tuple[str, dict[str, str], dict[str, str]]
 class PublicOnly(httpx.AsyncBaseTransport):
     """A transport that sends each request, redirects included, to the
     public address its name resolves to, and refuses the others (NotPublic).
+
+    `own`, the app's address (PUBLIC_URL), is requested as it is: a demo on
+    this machine watches its own health page, on loopback. Asking the app
+    reaches nothing that anyone couldn't.
     """
 
     def __init__(
         self,
         inner: httpx.AsyncBaseTransport | None = None,
         resolver: Callable[[str], Awaitable[list[str]]] = resolve,
+        own: str = "",
     ) -> None:
         self.inner = inner or httpx.AsyncHTTPTransport()
         self.resolver = resolver
+        self.own = httpx.URL(own).join("/") if own else None
 
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+        if request.url.join("/") == self.own:
+            return await self.inner.handle_async_request(request)
         url = str(request.url)
         try:
             address = await public_address(url, self.resolver)
