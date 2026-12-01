@@ -95,7 +95,7 @@ def monitoring_check(monitored: int, last: datetime | None, now: datetime) -> Ch
             "warning",
             f"{sites}, none checked yet",
             f"They are checked within {lasted(CHECK_EVERY)}. If this stays, the "
-            "app runs without its jobs: start it with myxo serve layout.toml.",
+            "app runs without its jobs: start it with abilian-analytics serve.",
         )
     if now - last > CHECKS_STOPPED:
         return Check(
@@ -104,7 +104,7 @@ def monitoring_check(monitored: int, last: datetime | None, now: datetime) -> Ch
             f"{sites}, last check {when(last, 'UTC')} (UTC)",
             "Checks have stopped: the app's logs say why. If the app runs "
             "without its jobs, alerts and email reports have stopped too: "
-            "start it with myxo serve layout.toml.",
+            "start it with abilian-analytics serve.",
         )
     return Check(name, "success", f"{sites}, last check {when(last, 'UTC')} (UTC)")
 

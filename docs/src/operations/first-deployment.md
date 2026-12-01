@@ -16,15 +16,15 @@ From the project directory, deploy the app: `make deploy` (`hop3 deploy`; check 
 - the hostname, `stats.hop3.abilian.com`, served over HTTPS;
 - a PostgreSQL addon, which sets the `DATABASE_URL` the app requires;
 - a generated `SECRET_KEY`;
-- `alembic upgrade head` (the accounts' migrations, from NeoZen, then the app's) and `myxo migrate layout.toml` before each start;
-- one process, `myxo serve layout.toml`, which serves the web app and runs the background jobs;
+- `abilian-analytics db upgrade` before each start: the accounts' tables, from NeoZen, the app's, then Myxo's;
+- one process, `abilian-analytics serve`, which serves the web app and runs the background jobs;
 - the `geoip` volume, where the GeoIP databases persist across deploys;
 - a health check on `/health`, which fails when the database doesn't answer or misses migrations.
 
 **Check:**
 
 - `hop3 status --app abilian-analytics`: the `web` process is up.
-- `https://stats.hop3.abilian.com/health` answers `{"status":"ok"}`. If it answers `Migrations to apply` instead, the migrations didn't run before the start: deploy again, or run `alembic upgrade head` in the app.
+- `https://stats.hop3.abilian.com/health` answers `{"status":"ok"}`. If it answers `Migrations to apply` instead, the migrations didn't run before the start: deploy again, or run `abilian-analytics db upgrade` in the app.
 - `hop3 logs --app abilian-analytics`: the app logged two lines, `geoip country: https://download.db-ip.com/…` and `geoip asn: https://download.db-ip.com/…`. If it logged `jobs.geoip failed` instead, the server can't reach `download.db-ip.com`: fix the outbound network, then run `abilian-analytics geoip update`; the job also tries again daily.
 
 ## 2. The first account

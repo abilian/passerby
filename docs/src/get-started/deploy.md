@@ -6,10 +6,10 @@ Abilian Analytics needs a PostgreSQL database, a `SECRET_KEY`, and a reverse pro
 
 The repository has a `hop3.toml` that declares everything:
 
-- the app's one process, `myxo serve layout.toml`: the web app, and the background jobs on their schedules (GeoIP updates, with the databases in a volume kept across deploys; alerts; monitoring checks; email reports);
+- the app's one process, `abilian-analytics serve`: the web app, and the background jobs on their schedules (GeoIP updates, with the databases in a volume kept across deploys; alerts; monitoring checks; email reports);
 - a PostgreSQL addon, which sets the `DATABASE_URL` the app requires;
 - a generated `SECRET_KEY`;
-- the database migrations, run before each start;
+- the database migrations, `abilian-analytics db upgrade`, run before each start;
 - a health check on `/health`, which fails when the database doesn't answer or misses migrations.
 
 Deploy with `make deploy` (that is, `hop3 deploy`). For a first deployment, follow the [runbook](../operations/first-deployment.md): it goes from an empty server to production, the import of Umami's and Matomo's history included.
@@ -18,9 +18,9 @@ Deploy with `make deploy` (that is, `hop3 deploy`). For a first deployment, foll
 
 1. Create a PostgreSQL database and set `DATABASE_URL`, `SECRET_KEY` and, if not the default, `GEOIP_DIR`.
 2. Install: `uv sync --no-dev`.
-3. Create the schema, and update it after each upgrade: `uv run alembic upgrade head` (the accounts' tables, which [NeoZen](https://neozen.lab.abilian.com/) keeps, then the app's), then `uv run myxo migrate layout.toml` for the tables where the schedules record their runs.
+3. Create the schema, and update it after each upgrade: `uv run abilian-analytics db upgrade` (the accounts' tables, which [NeoZen](https://neozen.lab.abilian.com/) keeps, the app's, then those where the schedules record their runs).
 4. Create your account: `uv run abilian-analytics user create you@example.com --superuser --generate`. It prints a password: change it on your account page.
-5. Run `uv run myxo serve layout.toml` as a service, behind a reverse proxy that terminates HTTPS. It listens on `HOST` and `PORT` (127.0.0.1 and 5000 by default), and runs the background jobs: the GeoIP databases download at the first start.
+5. Run `uv run abilian-analytics serve` as a service, behind a reverse proxy that terminates HTTPS. It listens on `HOST` and `PORT` (127.0.0.1 and 5000 by default), and runs the background jobs: the GeoIP databases download at the first start.
 
 The process runs on [Myxo](https://myxo.lab.abilian.com), which keeps the schedules in the app's database: each job runs once per period, wherever the process restarts. A job that fails is logged, with its traceback, and runs again at its next period; the other jobs go on.
 
@@ -44,4 +44,4 @@ Everything is in the database. Back it up daily, for instance with `pg_dump --fo
 
 ## Upgrading
 
-Pull the new version and run `alembic upgrade head` before starting the app. On Hop3, deploying does both.
+Pull the new version and run `abilian-analytics db upgrade` before starting the app. On Hop3, deploying does both.

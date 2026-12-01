@@ -62,7 +62,7 @@ def test_monitoring() -> None:
     assert monitoring_check(2, NOW - timedelta(minutes=5), NOW).tone == "success"
     stopped = monitoring_check(1, NOW - timedelta(hours=1), NOW)
     assert stopped.tone == "danger"
-    assert "myxo serve layout.toml" in stopped.detail
+    assert "abilian-analytics serve" in stopped.detail
 
 
 def test_exemption_checks() -> None:

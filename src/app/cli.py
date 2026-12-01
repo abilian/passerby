@@ -5,12 +5,17 @@ from __future__ import annotations
 import argparse
 import asyncio
 import getpass
+import inspect
+import os
 import random
 import sys
 from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from myxo.cli import main as myxo_main
+from myxo.layout import discover, load_layout
+from myxo.runtime import migrate
 from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
@@ -38,6 +43,10 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from app.filtering.models import ExcludedReason
+
+
+# The app's processes, for Myxo: in the package, for `serve` and `db upgrade`.
+LAYOUT = Path(__file__).with_name("layout.toml")
 
 
 class CommandError(Exception):
@@ -260,9 +269,18 @@ def add_db_parser(commands: argparse._SubParsersAction) -> None:
     db = commands.add_parser("db", help="the database's schema")
     db_commands = db.add_subparsers(required=True, metavar="action")
     upgrade = db_commands.add_parser(
-        "upgrade", help="bring the schema up to date (also: alembic upgrade head)"
+        "upgrade", help="bring the schema up to date, before each start"
     )
     upgrade.set_defaults(handler=db_upgrade, database=False)
+
+
+def add_serve_parser(commands: argparse._SubParsersAction) -> None:
+    serve_command = commands.add_parser(
+        "serve", help="run the web app and the background jobs, on HOST:PORT"
+    )
+    serve_command.add_argument("--host", help="default: HOST, or 127.0.0.1")
+    serve_command.add_argument("--port", type=int, help="default: PORT, or 5000")
+    serve_command.set_defaults(handler=serve, database=False)
 
 
 def add_demo_parser(commands: argparse._SubParsersAction) -> None:
@@ -368,6 +386,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     add_demo_parser(commands)
     add_db_parser(commands)
+    add_serve_parser(commands)
 
     geoip = commands.add_parser("geoip", help="country and network databases")
     geoip_commands = geoip.add_subparsers(required=True, metavar="action")
@@ -386,11 +405,22 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 async def db_upgrade(args: argparse.Namespace) -> None:
-    """Bring the schema up to date: NeoZen's tables, then the app's. In a
-    thread, as the migrations run an event loop of their own."""
+    """Bring the schema up to date: NeoZen's tables, the app's (Alembic's, in
+    a thread, as they run an event loop of their own), then Myxo's."""
     from alembic import command  # noqa: PLC0415 - logs a line per plugin on import
 
     await asyncio.to_thread(command.upgrade, alembic_config(), "head")
+    available = discover()
+    await migrate(load_layout(LAYOUT, available), available)
+
+
+def serve(args: argparse.Namespace) -> None:
+    """Run the app's process until stopped, as `myxo serve` does. The layout
+    reads where to listen from HOST and PORT."""
+    for name, value in (("HOST", args.host), ("PORT", args.port)):
+        if value is not None:
+            os.environ[name] = str(value)
+    myxo_main(["serve", str(LAYOUT)])
 
 
 async def geoip_update(args: argparse.Namespace) -> None:
@@ -440,7 +470,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
         return 1
     try:
-        if getattr(args, "database", True):
+        if not inspect.iscoroutinefunction(args.handler):
+            # serve: Myxo runs its own event loop, and takes the signals,
+            # which only the main thread can.
+            args.handler(args)
+        elif getattr(args, "database", True):
             asyncio.run(run(args))
         else:
             asyncio.run(args.handler(args))

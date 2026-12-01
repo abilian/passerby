@@ -2,7 +2,7 @@
 
 | Symptom | Likely cause | What to do |
 |---|---|---|
-| Deploy fails at start, `TypeError: 'coroutine' object is not iterable` | The app run as WSGI | `[run].start` must be `myxo serve layout.toml`, which serves the app as ASGI (it is in `hop3.toml`) |
+| Deploy fails at start, `TypeError: 'coroutine' object is not iterable` | The app run as WSGI | `[run].start` must be `abilian-analytics serve`, which serves the app as ASGI (it is in `hop3.toml`) |
 | 502 from nginx | The app isn't listening on `$PORT` | `hop3 logs`: a startup error, often `SECRET_KEY` or the database |
 | "The database schema is out of date" from a command | Migrations not applied | Deploy again (they run before start), or `abilian-analytics db upgrade` |
 | Visits without country or network | GeoIP databases missing | `hop3 logs` for `jobs.geoip`; `abilian-analytics geoip update` to download now |

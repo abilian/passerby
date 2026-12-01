@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 from alembic import command
-from sqlalchemy import create_engine, select
+from sqlalchemy import create_engine, inspect, select
 from sqlalchemy.orm import Session
 
 from app import cli
@@ -156,6 +156,10 @@ def test_db_upgrade_makes_the_schema(tmp_path: Path, monkeypatch) -> None:
     engine = create_engine(f"sqlite:///{path}")
     with engine.connect() as connection:
         assert schema_is_current(connection)
+        # Myxo's, where the jobs' schedules record their runs.
+        assert any(
+            name.startswith("myxo_") for name in inspect(connection).get_table_names()
+        )
     engine.dispose()
     get_settings.cache_clear()
 

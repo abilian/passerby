@@ -10,18 +10,16 @@ description = "Made-up sites and visits, to show Abilian Analytics"
 license = "Apache-2.0"
 
 [run]
-# The schema (NeoZen's tables, then the app's), then Myxo's tables (myxo_*).
-before-run = ["abilian-analytics db upgrade", "myxo migrate layout.toml"]
+# The schema: NeoZen's tables, the app's, then Myxo's (myxo_*).
+before-run = ["abilian-analytics db upgrade"]
 # One process: the web app, and the jobs, which make the demo's visits.
-start = "myxo serve layout.toml"
+start = "abilian-analytics serve --host 0.0.0.0 --port $PORT"
 
 # Sets DATABASE_URL, which the app requires.
 [[addons]]
 type = "postgres"
 
 [env]
-# Myxo's web service listens here, on Hop3's $PORT.
-HOST = "0.0.0.0"
 DEMO = "true"
 SECRET_KEY = { generate = "urlsafe", length = 64 }
 # The share link's address; the monitored site is checked on its /health.

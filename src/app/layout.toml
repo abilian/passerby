@@ -1,0 +1,13 @@
+# The app's processes, for Myxo: one, which serves the web app and runs the
+# background jobs on their schedules (app.worker). In the package, so that an
+# installed app runs without a checkout: `abilian-analytics db upgrade` creates
+# Myxo's tables (myxo_*) in the app's database, where the schedules record
+# their runs, and `abilian-analytics serve` runs the process.
+database = "${DATABASE_URL}"
+
+[processes.web]
+services = ["web", "jobs"]
+
+[services.web]
+host = "${HOST:-127.0.0.1}"
+port = "${PORT:-5000}"

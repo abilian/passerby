@@ -70,7 +70,7 @@ dev = [
 [project.scripts]
 abilian-analytics = "app.cli:main"
 
-# The services Myxo runs (layout.toml).
+# The services Myxo runs (src/app/layout.toml).
 [project.entry-points."myxo.services"]
 web = "app.web.service:Web"
 jobs = "app.worker:Worker"

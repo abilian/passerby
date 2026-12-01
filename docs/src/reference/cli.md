@@ -3,11 +3,12 @@
 The `abilian-analytics` command administers an instance. It reads the same [configuration](configuration.md) as the app: run it where the app runs. On Hop3, quote the whole command: `hop3 run --app abilian-analytics 'abilian-analytics …'`.
 
 ```
+abilian-analytics serve [--host HOST] [--port PORT]
+abilian-analytics db upgrade
 abilian-analytics user create EMAIL [--username NAME] [--superuser] [--generate]
 abilian-analytics user list
 abilian-analytics user set-password EMAIL [--generate]
 abilian-analytics token issue EMAIL [--days N]
-abilian-analytics db upgrade
 abilian-analytics purge
 abilian-analytics rules reapply [--project PROJECT] [--since YYYY-MM-DD]
 abilian-analytics icons fetch [--project PROJECT]
@@ -17,6 +18,14 @@ abilian-analytics demo seed [--owner EMAIL] [--days N]
 ```
 
 `abilian-analytics --help`, and `--help` after any command, say the same.
+
+## Running the app
+
+`serve`
+:   Runs the app's one process until stopped: the web app, on `HOST` and `PORT` (127.0.0.1 and 5000 by default, or `--host` and `--port`), and the background jobs. It runs on [Myxo](https://myxo.lab.abilian.com), with the layout in the package.
+
+`db upgrade`
+:   Brings the database's schema up to date: NeoZen's tables, the app's, then Myxo's, where the jobs' schedules record their runs. Run it before each start. After an upgrade, the other commands refuse the schema until it has run.
 
 ## Users and tokens
 
@@ -36,9 +45,6 @@ Passwords are read from a prompt, or from standard input when it isn't a termina
 
 ## Data
 
-`db upgrade`
-:   Brings the database's schema up to date: NeoZen's tables, then the app's. In a checkout, `alembic upgrade head` does the same.
-
 `purge`
 :   Deletes the data past its [retention period](../guide/privacy.md#how-long-data-is-kept). The server also does it once a day.
 
@@ -57,7 +63,7 @@ Passwords are read from a prompt, or from standard input when it isn't a termina
 `geoip update`
 :   Downloads DB-IP's country and network databases into `GEOIP_DIR`; with `--max-age`, only those missing or older than that many days. The app reloads them.
 
-The app's background jobs keep them current on their own: there is no command to run for that. They run in the app's process (`myxo serve layout.toml`), each on its schedule: GeoIP updates daily, alerts and monitoring checks every 5 minutes, email reports every 15 minutes.
+The app's background jobs keep them current on their own: there is no command to run for that. They run in the app's process (`serve`), each on its schedule: GeoIP updates daily, alerts and monitoring checks every 5 minutes, email reports every 15 minutes.
 
 ## A demo
 
