@@ -18,23 +18,23 @@ packages:
 secrets:
   - b88a4c2c-944c-42a6-9fbb-7483049c458a
 
-sources:
-  - git@git.sr.ht:~sfermigier/abilian-analytics
+# No sources: builds.sr.ht clones the repository pushed to, named
+# abilian-analytics or abilian-analytics-private, hence `cd abilian-analytics*`.
 
 tasks:
   - setup: |
       echo "Building on Ubuntu 2404"
-      sudo pip install --break-system-packages -U uv nox
-      cd abilian-analytics
-      uv sync
+      sudo pip install -q --break-system-packages -U uv nox
+      cd abilian-analytics*
+      uv sync -q
 
   - test: |
-      cd abilian-analytics
+      cd abilian-analytics*
       uv run pytest -q --tb=short
   - lint: |
-      cd abilian-analytics
+      cd abilian-analytics*
       uv run ruff check
       # uv run ty check src
   - nox: |
-      cd abilian-analytics
+      cd abilian-analytics*
       uvx nox

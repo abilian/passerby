@@ -6,7 +6,9 @@ Runs the test suite against PostgreSQL, with both the database and the tests in 
 make test-postgres-docker
 ```
 
-The code is copied into the image (not bind-mounted), so it also works with a remote Docker context. The Makefile runs `docker-compose`; with Compose as a Docker plugin, pass `DOCKER_COMPOSE="docker compose"`.
+The code is copied into the image (not bind-mounted), so it also works with a remote Docker context.
+
+CI (`.builds/alpine.yml`) adds `compose.host-network.yaml`, which puts every container on the host network: creating a Docker network hangs on builds.sr.ht. PostgreSQL then uses the host's port 5432. The Makefile runs `docker-compose`; with Compose as a Docker plugin, pass `DOCKER_COMPOSE="docker compose"`.
 
 To run a subset of the tests:
 

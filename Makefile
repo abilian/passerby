@@ -47,10 +47,11 @@ db-upgrade:
 	uv run --active passerby db upgrade
 
 # A project name per run, so that several runs on one Docker host don't
-# share a database. With Compose as a Docker plugin, set
-# DOCKER_COMPOSE="docker compose".
+# share a database. CI adds compose files through DOCKER_TESTS_EXTRA, and
+# runs Compose as a Docker plugin (DOCKER_COMPOSE="docker compose").
 DOCKER_COMPOSE ?= docker-compose
-DOCKER_TESTS = $(DOCKER_COMPOSE) -p passerby-tests-$$$$ -f tests/docker/compose.yaml
+DOCKER_TESTS = $(DOCKER_COMPOSE) -p passerby-tests-$$$$ \
+	-f tests/docker/compose.yaml $(DOCKER_TESTS_EXTRA)
 
 ## Run the tests on PostgreSQL, all in Docker (tests/docker)
 test-postgres-docker:

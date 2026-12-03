@@ -1,0 +1,12 @@
+# Override for CI (.builds/alpine.yml): on the builds.sr.ht VM, creating a
+# Docker network hangs, so every container, and the image build, uses the
+# host network instead. PostgreSQL then listens on the host's port 5432.
+services:
+  postgresql:
+    network_mode: host
+  tests-postgres:
+    build:
+      network: host
+    network_mode: host
+    environment:
+      TEST_DATABASE_URL: postgresql://passerby:passerby@127.0.0.1/abilian_analytics_test
