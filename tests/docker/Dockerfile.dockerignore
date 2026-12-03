@@ -1,0 +1,12 @@
+# Send only what the test image needs (the repo root holds .venv, data...).
+# Only BuildKit reads this file; the legacy builder sends the whole root.
+# List every COPY.
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!LICENSE
+!alembic.ini
+!src
+!tests
+**/__pycache__

@@ -20,7 +20,7 @@ make run         # http://localhost:5000, reloaded as you edit
 
 ```bash
 make test             # the tests, on SQLite
-make test-postgres    # the same on PostgreSQL (createdb abilian_analytics_test first)
+make test-postgres-docker  # the same on PostgreSQL, in Docker (tests/docker)
 make lint             # Ruff, formatting and type checks
 make format           # fixes the formatting
 ```

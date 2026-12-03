@@ -1,4 +1,4 @@
-.PHONY: all test test-postgres test-oldest build format check lint clean
+.PHONY: all test test-postgres-docker test-oldest build format check lint clean
 .PHONY: run develop install db-upgrade seed-db test-randomly audit doc screenshots diagrams chromium tidy update-deps deploy
 
 PKG=app
@@ -46,9 +46,16 @@ test:
 db-upgrade:
 	uv run --active passerby db upgrade
 
-## Run the tests on PostgreSQL (createdb abilian_analytics_test first)
-test-postgres:
-	TEST_DATABASE_URL=postgresql:///abilian_analytics_test uv run --active pytest
+# A project name per run, so that several runs on one Docker host don't
+# share a database. With Compose as a Docker plugin, set
+# DOCKER_COMPOSE="docker compose".
+DOCKER_COMPOSE ?= docker-compose
+DOCKER_TESTS = $(DOCKER_COMPOSE) -p passerby-tests-$$$$ -f tests/docker/compose.yaml
+
+## Run the tests on PostgreSQL, all in Docker (tests/docker)
+test-postgres-docker:
+	$(DOCKER_TESTS) run --rm --build tests-postgres; status=$$?; \
+	$(DOCKER_TESTS) down -v; exit $$status
 
 ## Run the tests on the oldest Python the app supports (requires-python),
 ## in an environment of its own: what works on ours may not work there.
