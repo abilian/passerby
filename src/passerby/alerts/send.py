@@ -4,9 +4,15 @@ its owners and editors by email. Run by the background jobs (passerby.worker).""
 
 from __future__ import annotations
 
+import base64
+import hmac
+import json
 import logging
+import secrets
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from hashlib import sha256
+from typing import TYPE_CHECKING, Any
+from uuid import uuid4
 
 import httpx
 from sqlalchemy import delete, or_, select
@@ -38,10 +44,13 @@ MAX_ERROR = 300
 
 @dataclass(frozen=True)
 class Alert:
-    """What a project's channels get: a subject (an email's) and a text."""
+    """What a project's channels get: a subject (an email's), a text, and
+    what happened, for the webhooks that read it: a problem's kind
+    ("silence", "drop"…), or a site going "down" or coming back "up"."""
 
     subject: str
     text: str
+    event: str
 
 
 def project_link(settings: Settings, project: Project) -> str:
@@ -101,8 +110,11 @@ class Sender:
 
     async def _post(self, project: Project, alert: Alert) -> bool:
         """A failure is kept in the project's settings, and logged."""
+        url, body = webhook_request(
+            project, alert, project_link(self.settings, project)
+        )
         try:
-            await post(self.client, project.webhook_url, alert.text)
+            await post(self.client, url, body, project.webhook_secret, self.now)
         except httpx.HTTPError as e:
             log.warning("webhook of %s failed: %s", project.name, e)
             project.webhook_error = (str(e) or type(e).__name__)[:MAX_ERROR]
@@ -118,6 +130,7 @@ def problem_alert(project: Project, problem: Problem, link: str) -> Alert:
     return Alert(
         subject=f"{project.name}: {problem.title}",
         text=f"{project.name}: {problem.title}. {problem.detail}.{link}",
+        event=problem.kind,
     )
 
 
@@ -133,13 +146,79 @@ def incident_alert(change: Change, tz: str, link: str) -> Alert:
         assert incident.ended_at is not None  # closed: it has an end
         subject = f"{host} is back up"
         text = f"{host} is back up, after {lasted(incident.ended_at - incident.started_at)}."
-    return Alert(subject=subject, text=text + link)
+    return Alert(
+        subject=subject, text=text + link, event="down" if change.opened else "up"
+    )
 
 
-async def post(client: httpx.AsyncClient, url: str, text: str) -> None:
-    """Post a message as Slack and Mattermost read it; HTTPError if the
-    webhook refuses it or can't be reached."""
-    response = await client.post(url, json={"text": text})
+# The services whose webhooks read a message their own way; any other gets
+# Slack's {"text"}, which Mattermost reads too, with the alert's parts.
+SLACK = "hooks.slack.com"
+DISCORD = {"discord.com", "discordapp.com"}
+PUSHOVER = "api.pushover.net"
+
+
+def webhook_request(
+    project: Project, alert: Alert, link: str
+) -> tuple[httpx.URL, dict[str, Any]]:
+    """Where a project's webhook posts an alert, and what, in the form its
+    service reads. Pushover's address carries the app's token and the
+    user's key (?token=…&user=…): they go in the message instead."""
+    url = httpx.URL(project.webhook_url)
+    if url.host in DISCORD:
+        return url, {"content": alert.text}
+    if url.host == PUSHOVER:
+        body = {
+            "token": url.params.get("token", ""),
+            "user": url.params.get("user", ""),
+            "title": alert.subject,
+            "message": alert.text,
+        }
+        return url.copy_with(query=None), body | ({"url": link} if link else {})
+    if url.host == SLACK:
+        return url, {"text": alert.text}
+    return url, {
+        "text": alert.text,
+        "subject": alert.subject,
+        "event": alert.event,
+        "project": {"id": str(project.id), "name": project.name},
+        "link": link,
+    }
+
+
+def webhook_secret() -> str:
+    """A new signing secret, as Standard Webhooks writes them."""
+    return "whsec_" + base64.b64encode(secrets.token_bytes(24)).decode()
+
+
+def signature(secret: str, body: bytes, now: datetime) -> dict[str, str]:
+    """The headers that sign a post, after Standard Webhooks
+    (https://www.standardwebhooks.com/): the receiver computes the same
+    HMAC with the project's secret, and refuses a post that differs or is
+    old. Its libraries, in many languages, do it."""
+    message_id, timestamp = f"msg_{uuid4().hex}", str(int(now.timestamp()))
+    key = base64.b64decode(secret.removeprefix("whsec_"))
+    signed = f"{message_id}.{timestamp}.".encode() + body
+    digest = base64.b64encode(hmac.new(key, signed, sha256).digest()).decode()
+    return {
+        "webhook-id": message_id,
+        "webhook-timestamp": timestamp,
+        "webhook-signature": f"v1,{digest}",
+    }
+
+
+async def post(
+    client: httpx.AsyncClient,
+    url: httpx.URL,
+    body: dict[str, Any],
+    secret: str,
+    now: datetime,
+) -> None:
+    """Post a message, signed; HTTPError if the webhook refuses it or can't
+    be reached."""
+    content = json.dumps(body).encode()
+    headers = {"content-type": "application/json", **signature(secret, content, now)}
+    response = await client.post(url, content=content, headers=headers)
     response.raise_for_status()
 
 

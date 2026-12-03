@@ -24,6 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession  # noqa: TC002 - Dishka
 from passerby.accounts.models import User  # noqa: TC001 - Dishka
 from passerby.accounts.roles import Permission
 from passerby.alerts.models import PostedAlert, ReportSubscription
+from passerby.alerts.send import webhook_secret
 from passerby.db import utcnow
 from passerby.housekeeping.health import exemption_checks, monitoring
 from passerby.liveness.models import Incident, LivenessCheck
@@ -235,6 +236,7 @@ def apply_alerts(project: Project, form: AlertsForm) -> None:
     project.email_alerts = bool(form.email_alerts)
     if webhook_url != project.webhook_url:  # a new address: its old error is moot
         project.webhook_url, project.webhook_error = webhook_url, ""
+        project.webhook_secret = webhook_secret() if webhook_url else ""
 
 
 # The settings' pages, by their address under /settings/ (the first's is

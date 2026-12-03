@@ -3,15 +3,18 @@ httpx's mock transport: it records what is posted, or refuses it."""
 
 from __future__ import annotations
 
+import base64
+import hmac
 import json
 from datetime import timedelta
+from hashlib import sha256
 
 import httpx
 import pytest
 from sqlalchemy import select
 
 from passerby.alerts.models import PostedAlert
-from passerby.alerts.send import Sender, send_alerts
+from passerby.alerts.send import Sender, send_alerts, webhook_secret
 from passerby.config import Settings
 from passerby.reporting.stats import AsyncStatsService
 from tests.b_integration.conftest import NOW
@@ -26,11 +29,13 @@ class Chat:
 
     def __init__(self) -> None:
         self.received: list[str] = []
+        self.requests: list[httpx.Request] = []
         self.down = False
 
     def handle(self, request: httpx.Request) -> httpx.Response:
         if self.down:
             return httpx.Response(503)
+        self.requests.append(request)
         self.received.append(json.loads(request.content)["text"])
         return httpx.Response(200)
 
@@ -95,3 +100,26 @@ async def test_a_failing_webhook_is_reported_and_retried(world, db_session) -> N
     await run(db_session, chat)
     assert len(chat.received) == 1
     assert project.webhook_error == ""
+
+
+async def test_a_post_is_signed_with_the_projects_secret(world, db_session) -> None:
+    secret = webhook_secret()
+    project = await world.project("Quiet", webhook_url=HOOK, webhook_secret=secret)
+    await world.visit(await world.site(project), NOW - timedelta(days=3))
+    chat = Chat()
+
+    await run(db_session, chat)
+
+    [request] = chat.requests
+    # What the receiver checks: the HMAC of the id, the time and the body.
+    key = base64.b64decode(secret.removeprefix("whsec_"))
+    signed = "{}.{}.".format(
+        *(request.headers[h] for h in ("webhook-id", "webhook-timestamp"))
+    )
+    digest = hmac.new(key, signed.encode() + request.content, sha256).digest()
+    assert (
+        request.headers["webhook-signature"]
+        == f"v1,{base64.b64encode(digest).decode()}"
+    )
+    assert request.headers["webhook-timestamp"] == str(int(NOW.timestamp()))
+    assert json.loads(request.content)["event"] == "silence"

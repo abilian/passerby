@@ -196,3 +196,24 @@ def test_organizations_take_the_projects_over(engine: Engine) -> None:
 
     command.upgrade(config, "head")  # once more: nothing was left behind
     assert len(assignments(engine)) == 6
+
+
+def test_webhooks_already_set_get_a_secret(engine: Engine) -> None:
+    config = alembic_config()
+    command.upgrade(config, BEFORE_ORGANIZATIONS)
+    populated(engine)
+    with engine.begin() as db:
+        db.execute(text("update project set webhook_url = 'https://chat.example/h'"))
+        insert(
+            db, "project", id=uuid4(), name="Quiet", owner_id=ANN, status="active",
+            respect_dnt=True, ignored_ips="", blocked_countries="",
+            created_at=datetime.now(UTC), updated_at=datetime.now(UTC),
+        )  # fmt: skip
+
+    command.upgrade(config, "head")
+
+    with engine.connect() as db:
+        rows = db.execute(text("select name, webhook_secret from project"))
+        secrets = dict(rows.tuples().all())
+    assert secrets["Lab"].startswith("whsec_")
+    assert secrets["Quiet"] == ""

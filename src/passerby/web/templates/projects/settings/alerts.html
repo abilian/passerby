@@ -1,5 +1,6 @@
 {#- A project's settings: where its alerts go. -#}
 {% extends "projects/settings/_page.html" %}
+{% import "_macros.html" as m with context %}
 {% block settings %}
 <div class="abl-stack">
   {# Alerts: the bell's problems, posted to a chat as they appear (passerby.alerts). #}
@@ -10,8 +11,15 @@
       <div class="abl-field">
         <label class="abl-label" for="webhook">Webhook</label>
         <input class="abl-input" id="webhook" name="webhook_url" type="url" value="{{ form.webhook_url }}" placeholder="https://hooks.slack.com/services/…" aria-describedby="webhook-help">
-        <span class="abl-help" id="webhook-help">A Slack or Mattermost incoming webhook, or any address taking JSON. Each problem the bell shows is posted once, when it appears: no traffic for two days, traffic down by half, a surge of left-out visits, a monitored site down, and back up. Leave empty for none.</span>
+        <span class="abl-help" id="webhook-help">A Slack, Mattermost or Discord incoming webhook, Pushover's address with your keys (<code>https://api.pushover.net/1/messages.json?token=…&amp;user=…</code>), or any address taking JSON. Each problem the bell shows is posted once, when it appears: no traffic for two days, traffic down by half, a surge of left-out visits, a monitored site down, and back up. Leave empty for none.</span>
       </div>
+      {% if project.webhook_secret %}
+      <div class="abl-field">
+        <span class="abl-label">Signing secret</span>
+        {{ m.copyable(project.webhook_secret, "Signing secret") }}
+        <span class="abl-help">Each post is signed with it, as <a href="https://www.standardwebhooks.com/">Standard Webhooks</a> says: an address of your own can check that a post comes from here. A new address gets a new secret.</span>
+      </div>
+      {% endif %}
       {% if request.app.state.settings.sends_mail %}
       <label class="abl-switch">
         <input type="checkbox" name="email_alerts"{{ " checked" if form.email_alerts }}>

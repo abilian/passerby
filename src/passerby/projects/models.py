@@ -150,6 +150,11 @@ class Project(UUIDAuditBase):
         String(300), default="", server_default=""
     )
     webhook_failed_at: Mapped[datetime | None] = mapped_column(default=None)
+    # What signs the posts (passerby.alerts.send.signature): a new one with
+    # each new address, none without.
+    webhook_secret: Mapped[str] = mapped_column(
+        String(64), default="", server_default=""
+    )
     # The owners and editors get the alerts by email too, when the instance
     # sends mail.
     email_alerts: Mapped[bool] = mapped_column(default=False, server_default=false())

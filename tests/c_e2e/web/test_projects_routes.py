@@ -243,18 +243,27 @@ async def test_a_webhook_for_alerts(
         )
         db_session.commit()
         failing = await client.get(settings)
+        first_secret = project.webhook_secret
         await client.post(
             settings,
             data={"webhook_url": hook + "y"},
         )
+        db_session.expire_all()
+        project = db_session.get_one(Project, project.id)
+        second_secret = project.webhook_secret
+        await client.post(settings, data={"webhook_url": ""})
 
     assert refused.status_code == 400
     assert "A webhook is an http or https address" in refused.text
     assert f'value="{hook}"' in failing.text
     assert "The last post failed" in failing.text
-    db_session.expire_all()
-    project = db_session.get_one(Project, project.id)
+    # Each address its own secret, shown to sign the posts; none without.
+    assert first_secret.startswith("whsec_")
+    assert first_secret in failing.text
+    assert second_secret not in {first_secret, ""}
     assert (project.webhook_url, project.webhook_error) == (hook + "y", "")
+    db_session.expire_all()
+    assert db_session.get_one(Project, project.id).webhook_secret == ""
 
 
 async def test_report(litestar_app, db_session, owner, owner_cookies) -> None:
