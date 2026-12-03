@@ -6,6 +6,14 @@ Running the instance once it is in production. Commands run on the server as in 
 
 Deploy the new version; migrations run before the app starts. If one stops the start, `hop3 logs --app abilian-analytics` says why: for instance, the migration that lowercases emails stops when two accounts differ only by case, and names them; merge or rename one, then deploy again.
 
+### To 0.9.0
+
+The app is now named Passerby; on Hop3 the app keeps the name `abilian-analytics`. The repository's `hop3.toml` runs the new commands: `passerby db upgrade` before each start, then `passerby serve`. The build now needs Node 18 or later, to minify the tracker (`make tracker`); Hop3's hosts have it. An instance installed with uv swaps the package: `uv tool uninstall abilian-analytics`, `uv tool install passerby`, and the service runs the same two commands ([deploy guide](../get-started/deploy.md#elsewhere)).
+
+The migrations add what the new features keep, and give each existing webhook a signing secret; a receiver that doesn't check signatures sees no change. Going back to 0.8.1 fails once a hostname has sites in two projects: back up first.
+
+Then **Instance health** should find the schema current. The new daily job asks the registries when the monitored sites' domain names expire: a server that may only reach a few hosts needs to reach those too ([deploy guide](../get-started/deploy.md#what-the-server-requests)).
+
 ### To 0.8.0
 
 Back up just before: the backup is the only way back. Once projects belong to organizations, NeoZen refuses to downgrade, so returning to 0.7.0 means restoring the backup and losing what changed since.

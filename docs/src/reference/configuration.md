@@ -8,7 +8,7 @@ Everything is set through environment variables, or a `.env` file in development
 | `HOST`, `PORT` | `127.0.0.1`, `5000` | Where `passerby serve` listens, unless given `--host` and `--port`. `hop3.toml` passes `0.0.0.0` and Hop3's port; `make run` listens on `0.0.0.0`. |
 | `SECRET_KEY` | (required) | Signs and encrypts login cookies. At least 32 random characters; the app refuses to start without it unless `DEBUG` is on. |
 | `DEBUG` | `false` | Development mode. Never in production: it also allows non-HTTPS cookies. |
-| `PUBLIC_URL` | (none) | The app's address as its users reach it, such as `https://stats.example.com`. Alerts link to the report with it; without it, they have no link. An identity provider needs it. |
+| `PUBLIC_URL` | (none) | The app's address as its users reach it, such as `https://stats.example.com`. Alerts link to the report with it; without it, they have no link. Email reports to addresses without an account need it, for the link that stops them. An identity provider needs it. |
 | `SMTP_HOST` | (none) | The SMTP server the app sends mail through: alerts and email reports. Without it, the app sends no mail and offers none. Hop3's email addon sets it. |
 | `SMTP_PORT` | `25` | Its port. The app doesn't authenticate: point it at a local relay, which holds the provider's credentials. |
 | `SMTP_FROM` | (none) | The sender's address, on a domain with SPF, DKIM and DMARC records. Hop3's email addon sets it. |

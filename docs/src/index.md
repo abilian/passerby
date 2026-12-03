@@ -16,13 +16,13 @@ Nothing is stored in visitors' browsers unless they opt out. The server keeps no
 
 ## Each client sees their project
 
-Your team works on all the projects of your organization, as [members](guide/members.md): owners, editors or viewers. A client reads their project and nothing else, with an account or with a [share link](guide/sharing.md) that needs none, which can also embed the report in a page of theirs.
+Your team works on all the projects of your organization, as [members](guide/members.md): owners, editors or viewers. A client reads their project and nothing else, with an account or with a [share link](guide/sharing.md) that needs none. A link can ask for a password, or embed the report in a page of theirs; the report can also come by email.
 
 ![A share link's report: the project's figures and chart, without the app's menu](images/screenshots/share.png)
 
 ## Is the site up?
 
-Every 5 minutes, the app [checks the sites](guide/uptime.md) you choose: whether they answer, how fast, and until when their certificate holds. Outages show on the charts. When a site goes down, an alert goes out by webhook or email.
+Every 5 minutes, the app [checks the sites](guide/uptime.md) you choose: whether they answer, how fast, and until when their certificate holds; once a day, when their domain name expires. Outages show on the charts. When a site goes down, an alert goes out by webhook or email. A public status page and an uptime badge can show the same to your visitors.
 
 ![The Uptime card: a site up now, the share of checks it answered, its response time and its certificate's end](images/screenshots/uptime.png)
 
@@ -34,11 +34,15 @@ Crawlers, AI bots, headless browsers, hosting networks, referrer spam and the co
 
 ## What needs a look
 
-A bell counts [what deserves your attention](guide/reports.md#needs-attention): a tracker gone silent, traffic down by half, a wave of bots, an address not found, a site down, a certificate about to expire. The same alerts can go to Slack, Mattermost or any webhook, and by email.
+A bell counts [what deserves your attention](guide/reports.md#needs-attention): a tracker gone silent, traffic down by half or a spike, a wave of bots, an address not found, a site down, a certificate or a domain name about to expire. The same alerts can go to Slack, Mattermost, Discord, Pushover or any webhook, signed, and by email.
 
 ## Your history comes along
 
 The app imports years of history from [Umami, Matomo or a CSV file](guide/importing.md). Where both tracked the same site, each period is counted once.
+
+## Your scripts and assistants
+
+The [API](reference/api.md) reads every figure of the reports; with a token that writes, it also adds notes to the charts and imports history. AI assistants read the reports through its MCP server.
 
 ## Where to start
 

@@ -82,6 +82,17 @@ Countries and networks come from [DB-IP](https://db-ip.com)'s free "Lite" databa
 
 Without them, visits have no country or network, so blocked countries and hosting networks aren't filtered. **Administration → Instance health** says how old they are.
 
+## What the server requests
+
+The app sends nothing about visitors anywhere. The server itself makes these requests, which a firewall that limits its traffic must allow:
+
+- `download.db-ip.com`, daily, for the GeoIP databases;
+- the monitored sites, every 5 minutes, and their favicons, once;
+- `data.iana.org` and the RDAP servers of the monitored sites' registries, daily, with the domain names alone;
+- the projects' webhooks and the SMTP server, for alerts and email reports.
+
+The checks, the favicons and the webhooks reach public addresses only: never the server's own network.
+
 ## Backups
 
 Everything is in the database. Back it up daily, for instance with `pg_dump --format=custom`, and try a restore once.
