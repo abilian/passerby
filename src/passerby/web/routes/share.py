@@ -3,8 +3,11 @@ its share links. No account, no session: the link is the key."""
 
 from __future__ import annotations
 
+import hmac
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from datetime import timedelta
+from hashlib import sha256
+from typing import TYPE_CHECKING, Annotated, Any
 
 from dishka.integrations.litestar import FromDishka, inject
 from litestar import Controller, Request, get, post
@@ -22,6 +25,7 @@ from passerby.organizations.access import editors, first_timezone
 from passerby.projects.models import Project
 from passerby.reporting.stats import AsyncStatsService  # noqa: TC001 - Dishka
 from passerby.sharing.models import ShareLink
+from passerby.web.forms import PASSWORD_ATTEMPTS, FormBody
 from passerby.web.pages import (
     DETAILS_QUERY,
     REPORT_QUERY,
@@ -53,9 +57,38 @@ class Shared:
     tz: ZoneInfo
 
 
-async def shared(db: AsyncSession, token: str) -> Shared:
+# What says a browser gave a link's password: on its pages alone, for a
+# month, or until the password changes.
+UNLOCKED = "share_unlocked"
+UNLOCKED_FOR = timedelta(days=30)
+
+
+class Locked(Exception):  # noqa: N818 - a state, as NotFound is
+    """A page of a share link that has a password, asked without it."""
+
+    def __init__(self, token: str, *, wrong: bool = False) -> None:
+        super().__init__(token)
+        self.token, self.wrong = token, wrong
+
+
+def unlocked_key(secret_key: str, link: ShareLink) -> str:
+    """The cookie's value for a link: the instance's secret signs the token
+    and the password's hash, so a new password asks everyone again."""
+    message = f"{link.token}:{link.password_hash}".encode()
+    return hmac.new(secret_key.encode(), message, sha256).hexdigest()
+
+
+def is_unlocked(request: Request, link: ShareLink) -> bool:
+    if not link.password_hash:
+        return True
+    given = request.cookies.get(UNLOCKED, "")
+    expected = unlocked_key(request.app.state.settings.secret_key, link)
+    return hmac.compare_digest(given, expected)
+
+
+async def shared(db: AsyncSession, token: str, request: Request) -> Shared:
     """What a share link opens. A revoked or mistyped link is a plain "not
-    found"."""
+    found"; one with a password asks for it (Locked)."""
     found = (
         await db.execute(
             select(Project, ShareLink).join(ShareLink).where(ShareLink.token == token)
@@ -64,6 +97,8 @@ async def shared(db: AsyncSession, token: str) -> Shared:
     if found is None:
         raise NotFoundException(detail="No such link")
     project, link = found
+    if not is_unlocked(request, link):
+        raise Locked(token)
     people = await editors(db, [project.organization_id])
     return Shared(project, link, first_timezone(people[project.organization_id]))
 
@@ -93,9 +128,69 @@ def framed(request: Request, page: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def locked_page(request: Request, exc: Locked) -> Template:
+    """The password form, in place of the page asked for, which it goes on
+    to: as asked, with its trailing slash, which the pages' relative links
+    need, and Litestar's `request.url` drops."""
+    # Up to any query: httpx's test transport puts it there, uvicorn not.
+    asked = request.scope["raw_path"].decode().partition("?")[0]
+    query = f"?{request.url.query}" if request.url.query else ""
+    return Template(
+        "share/locked.html",
+        context={
+            "token": exc.token,
+            "next": asked + query,
+            "wrong": exc.wrong,
+        },
+        status_code=401,
+        headers=PRIVATE_PAGE,
+    )
+
+
+@dataclass
+class UnlockForm:
+    password: str = ""
+    next: str = ""
+
+
 class ShareController(Controller):
     path = "/share"
     include_in_schema = False
+    exception_handlers = {Locked: locked_page}  # noqa: RUF012
+
+    @post(
+        "/{token:str}/unlock",
+        middleware=[PASSWORD_ATTEMPTS.middleware],
+        status_code=200,
+    )
+    @inject
+    async def unlock(
+        self,
+        token: FromPath[str],
+        request: Request,
+        db: FromDishka[AsyncSession],
+        data: Annotated[UnlockForm, FormBody],
+    ) -> Redirect:
+        """Open a link's pages to this browser, given its password; then the
+        page asked for, one of the link's."""
+        link = await db.scalar(select(ShareLink).where(ShareLink.token == token))
+        if link is None:
+            raise NotFoundException(detail="No such link")
+        if link.password_hash and not link.check_password(data.password):
+            raise Locked(token, wrong=True)
+        home = f"/share/{token}/"
+        response = Redirect(path=data.next if data.next.startswith(home) else home)
+        settings = request.app.state.settings
+        response.set_cookie(
+            UNLOCKED,
+            unlocked_key(settings.secret_key, link),
+            path=home,
+            max_age=int(UNLOCKED_FOR.total_seconds()),
+            httponly=True,
+            samesite="lax",
+            secure=not settings.debug,  # plain HTTP in development
+        )
+        return response
 
     @get("/{token:str}/", dependencies=REPORT_QUERY)
     @inject
@@ -109,7 +204,7 @@ class ShareController(Controller):
     ) -> Template | Redirect:
         """The report a share link opens, in its organization's timezone. A revoked
         or mistyped link is a plain "not found"."""
-        opened = await shared(db, token)
+        opened = await shared(db, token, request)
         project = opened.project
         page = await report_page(
             request,
@@ -138,7 +233,7 @@ class ShareController(Controller):
         details_query: NamedDependency[DetailsQuery],
     ) -> Template:
         """One of the shared report's tables in full."""
-        opened = await shared(db, token)
+        opened = await shared(db, token, request)
         project = opened.project
         page = await details_page(
             request,
@@ -165,7 +260,7 @@ class ShareController(Controller):
         details_query: NamedDependency[DetailsQuery],
     ) -> Template:
         """Where a page of the shared report was reached from, and left for."""
-        opened = await shared(db, token)
+        opened = await shared(db, token, request)
         project = opened.project
         page = await flow_page(
             request, project, opened.tz, stats_service, details_query
@@ -188,7 +283,7 @@ class ShareController(Controller):
         details_query: NamedDependency[DetailsQuery],
     ) -> Stream:
         """One of the shared report's tables in full, as CSV."""
-        opened = await shared(db, token)
+        opened = await shared(db, token, request)
         project = opened.project
         page = await details_page(
             request,
@@ -214,7 +309,7 @@ class ShareController(Controller):
         details_query: NamedDependency[DetailsQuery],
     ) -> Stream:
         """A page of the shared report's flow, as CSV."""
-        opened = await shared(db, token)
+        opened = await shared(db, token, request)
         project = opened.project
         page = await flow_page(
             request, project, opened.tz, stats_service, details_query

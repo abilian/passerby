@@ -58,6 +58,19 @@ class EmbedForm:
 
 
 @dataclass
+class PasswordForm:
+    password: str = ""
+
+
+# A share link's password: not an account's, but not guessed in a day.
+MIN_LINK_PASSWORD = 8
+EMBEDDED_LINK = (
+    "A link with a password can't be embedded: a frame on another site can't "
+    "keep it open. Use two links."
+)
+
+
+@dataclass
 class GuestForm:
     email: str = ""
 
@@ -116,13 +129,52 @@ class SharingController(Controller):
         )
         if link is None:
             raise NotFoundException(detail="No such link")
+        embed_on, error = "", ""
         try:
-            link.embed_on = parse_origins(data.sites)
+            embed_on = parse_origins(data.sites)
         except FormError as e:
+            error = str(e)
+        if embed_on and link.password_hash:
+            error = EMBEDDED_LINK
+        if error:
             return await settings_page(
                 db, user, sidebar, project, "sharing",
-                embed_error=str(e), embed_link=str(link.id), status_code=400,
+                embed_error=error, embed_link=str(link.id), status_code=400,
             )  # fmt: skip
+        link.embed_on = embed_on
+        return Redirect(path=settings_url(project, "sharing") + f"#link-{link.id}")
+
+    @post("/{project_id:uuid}/share/{link_id:uuid}/password")
+    @inject
+    async def protect(
+        self,
+        link_id: FromPath[UUID],
+        user: FromDishka[User],
+        sidebar: FromDishka[Sidebar],
+        project: FromDishka[Project],
+        db: FromDishka[AsyncSession],
+        data: Annotated[PasswordForm, FormBody],
+    ) -> Redirect | Template:
+        """The password the link's pages ask for; empty, none. Whoever
+        opened them before gives the new one."""
+        link = await db.scalar(
+            select(ShareLink).where(
+                ShareLink.id == link_id, ShareLink.project_id == project.id
+            )
+        )
+        if link is None:
+            raise NotFoundException(detail="No such link")
+        error = ""
+        if data.password and len(data.password) < MIN_LINK_PASSWORD:
+            error = f"A password has {MIN_LINK_PASSWORD} characters or more."
+        elif data.password and link.embed_on:
+            error = EMBEDDED_LINK
+        if error:
+            return await settings_page(
+                db, user, sidebar, project, "sharing",
+                embed_error=error, embed_link=str(link.id), status_code=400,
+            )  # fmt: skip
+        link.set_password(data.password)
         return Redirect(path=settings_url(project, "sharing") + f"#link-{link.id}")
 
     @post("/{project_id:uuid}/guests/")

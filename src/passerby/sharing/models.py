@@ -8,6 +8,8 @@ from advanced_alchemy.base import UUIDAuditBase
 from sqlalchemy import ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column
 
+from passerby.accounts.models import PASSWORDS
+
 
 class ShareLink(UUIDAuditBase):
     """A secret link to a project's report, for someone without an account.
@@ -23,3 +25,18 @@ class ShareLink(UUIDAuditBase):
     # Content-Security-Policy's frame-ancestors reads them: origins,
     # space-separated. Empty, no page may.
     embed_on: Mapped[str] = mapped_column(default="", server_default="")
+    # The password the link's pages ask for, hashed; empty, they ask none.
+    # A link has one, or is embedded: a frame on another site gets no
+    # cookie to keep it open.
+    password_hash: Mapped[str] = mapped_column(
+        String(200), default="", server_default=""
+    )
+
+    def set_password(self, password: str) -> None:
+        """Ask for this password from now on; empty, ask none."""
+        self.password_hash = PASSWORDS.hash(password) if password else ""
+
+    def check_password(self, password: str) -> bool:
+        return bool(self.password_hash) and PASSWORDS.verify(
+            password, self.password_hash
+        )

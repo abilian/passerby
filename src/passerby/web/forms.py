@@ -88,7 +88,8 @@ async def remember_range(message: Message, scope: Scope) -> None:
             )
 
 
-# Password attempts (signing in, changing it): 10 a minute per address.
+# Password attempts (signing in, changing it, opening a share link): 10 a
+# minute per address.
 PASSWORD_ATTEMPTS = RateLimitConfig(
     rate_limit=("minute", 10), identifier_for_request=client_key, store="passwords"
 )

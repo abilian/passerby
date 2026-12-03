@@ -19,6 +19,12 @@ Whoever opens the link sees the report, read-only: the figures, the chart, the b
 - Revoke the link to close it. Create one per audience, so that each can be revoked alone.
 - The pages a link opens are not indexed by search engines, and don't pass the link on to the sites they link to.
 
+### A password
+
+A link forwarded beyond its audience shows the report to whoever gets it. To keep it to the people you gave it to, give it a **Password** under the link, of 8 characters or more, and send the password apart from the link. Whoever opens the link then gives the password once; their browser keeps the link open for a month. A new password asks everyone again; saving it empty removes it. Ten wrong passwords in a minute from one address are refused for the rest of that minute.
+
+A link with a password can't be embedded: a frame on another site gets no cookie to keep the link open, and would ask at every page. Make two links, one for the frame and one with a password.
+
 ## Embedding a report
 
 A share link's report can appear in a frame on another site, such as a client's intranet. Under the link, in **Allow embedding on**, write the sites whose pages may frame it, space apart: `https://intranet.client.com`. Only the scheme and host count, so all the site's pages may frame it. The settings then give the `<iframe>` to paste into the page.

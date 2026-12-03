@@ -164,3 +164,110 @@ async def test_only_the_owner_embeds(litestar_app, db_session, owner_cookies) ->
 
     assert response.status_code == 404
     assert [link.embed_on for link in links(db_session)] == [""]
+
+
+async def test_a_link_with_a_password(
+    litestar_app, db_session, owner, owner_cookies
+) -> None:
+    """Every page of the link asks for it, its tables as CSV too; given
+    once, it opens them in that browser, until it changes."""
+    project = make_project(db_session, owner, "example.com", name="Lab")
+    add_visit(db_session, project, "example.com", "/pricing")
+    db_session.add(ShareLink(project_id=project.id, token="t0ken", label=""))
+    db_session.commit()
+    [link] = links(db_session)
+    protect = f"/projects/{project.id}/share/{link.id}/password"
+    page = "/share/t0ken/details/pages/?range=7d"
+
+    async with AsyncTestClient(app=litestar_app) as client:
+        as_device(client, owner_cookies)
+        short = await client.post(protect, data={"password": "short"})
+        await client.post(protect, data={"password": "open sesame"})
+        settings = await client.get(f"/projects/{project.id}/settings/sharing/")
+        as_device(client, {})
+        asked = await client.get(page)
+        csv = await client.get("/share/t0ken/details/pages/csv?range=7d")
+        wrong = await client.post(
+            "/share/t0ken/unlock", data={"password": "nope", "next": page}
+        )
+        opened = await client.post(
+            "/share/t0ken/unlock",
+            data={"password": "open sesame", "next": page},
+            follow_redirects=False,
+        )
+        cookie = opened.cookies["share_unlocked"]
+        client.cookies.set("share_unlocked", cookie, path="/share/t0ken/")
+        shown = await client.get(page)
+        elsewhere = await client.post(
+            "/share/t0ken/unlock",
+            data={"password": "open sesame", "next": "https://evil.example/"},
+            follow_redirects=False,
+        )
+        as_device(client, owner_cookies)
+        await client.post(protect, data={"password": "new secret"})
+        as_device(client, {})
+        client.cookies.set("share_unlocked", cookie, path="/share/t0ken/")
+        changed = await client.get(page)
+
+    assert short.status_code == 400
+    assert "8 characters or more" in short.text
+    assert "Save it empty to remove it" in settings.text
+    assert (asked.status_code, csv.status_code) == (401, 401)
+    assert "gave it a password" in asked.text
+    assert "/pricing" not in asked.text + csv.text
+    assert f'name="next" value="{page}"' in asked.text.replace("&amp;", "&")
+    assert wrong.status_code == 401
+    assert "not the password" in wrong.text
+    assert opened.headers["location"] == page
+    set_cookie = opened.headers["set-cookie"]
+    assert "Path=/share/t0ken/" in set_cookie
+    assert "HttpOnly" in set_cookie
+    assert shown.status_code == 200
+    assert "/pricing" in shown.text
+    assert elsewhere.headers["location"] == "/share/t0ken/"
+    assert changed.status_code == 401  # a new password asks again
+
+
+async def test_a_link_has_a_password_or_is_embedded(
+    litestar_app, db_session, owner, owner_cookies
+) -> None:
+    """A frame on another site gets no cookie: the password would be asked
+    at every page."""
+    project = make_project(db_session, owner, "example.com")
+    db_session.add(ShareLink(project_id=project.id, token="t0ken", label=""))
+    db_session.commit()
+    [link] = links(db_session)
+    base = f"/projects/{project.id}/share/{link.id}"
+
+    async with AsyncTestClient(app=litestar_app, cookies=owner_cookies) as client:
+        await client.post(f"{base}/password", data={"password": "open sesame"})
+        embedded = await client.post(
+            f"{base}/embed", data={"sites": "https://a.example"}
+        )
+        await client.post(f"{base}/password", data={"password": ""})
+        await client.post(f"{base}/embed", data={"sites": "https://a.example"})
+        protected = await client.post(
+            f"{base}/password", data={"password": "open sesame"}
+        )
+
+    assert embedded.status_code == protected.status_code == 400
+    assert "be embedded: a frame on another site" in embedded.text
+    [link] = links(db_session)
+    assert (link.embed_on, link.password_hash) == ("https://a.example", "")
+
+
+async def test_only_the_owner_sets_a_password(litestar_app, db_session, owner) -> None:
+    project = make_project(db_session, owner, "example.com")
+    db_session.add(ShareLink(project_id=project.id, token="t0ken", label=""))
+    db_session.commit()
+    [link] = links(db_session)
+
+    async with AsyncTestClient(app=litestar_app) as client:
+        anonymous = await client.post(
+            f"/projects/{project.id}/share/{link.id}/password",
+            data={"password": "open sesame"},
+            follow_redirects=False,
+        )
+
+    assert anonymous.status_code in {302, 303, 401}
+    assert links(db_session)[0].password_hash == ""

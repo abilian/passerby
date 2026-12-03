@@ -13,6 +13,7 @@ Three things may stop working. A site watched on an address of the server's netw
 
 ### Added
 
+- **A password on a share link**: whoever opens the link gives it once. Their browser then keeps the link open for a month, until the password changes. The tables as CSV ask for it too.
 - **Email reports to addresses without an account**: a client gets the project's week or month by email, as a share link shows it, with a link that stops it. On the **Sharing** page of the project's settings, on an instance that sends mail and sets `PUBLIC_URL`.
 - **A spike of traffic** shows on the bell, and goes to the project's alerts: 50 visits or more in the last 24 hours, three times a day of the week before or more.
 - **Signed webhooks**: each post is signed, after Standard Webhooks, with a secret the alerts' settings show, so that a receiver you wrote can check that a post comes from your instance. Discord and Pushover now get alerts in the form they read; any other address gets the alert's parts besides its text: what happened, the project and the link.

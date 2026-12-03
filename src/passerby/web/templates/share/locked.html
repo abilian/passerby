@@ -1,0 +1,20 @@
+{#- The form a share link with a password shows in place of its pages; it
+    goes on to `next`, or says the password was `wrong`. -#}
+{% extends "public.html" %}
+{% block title %}Shared report · Passerby{% endblock %}
+{% block head %}<meta name="robots" content="noindex">{% endblock %}
+{% block body %}
+<form class="abl-card" method="post" action="/share/{{ token }}/unlock">
+  <div class="abl-card__body abl-stack">
+    <h1 class="abl-card__title">Shared report</h1>
+    <p class="abl-muted">Whoever shared this report gave it a password.</p>
+    {% if wrong %}<div class="abl-alert abl-tone-danger" role="alert"><div class="abl-alert__desc">That's not the password.</div></div>{% endif %}
+    <div class="abl-field">
+      <label class="abl-label" for="password">Password</label>
+      <input class="abl-input" id="password" name="password" type="password" required autofocus autocomplete="current-password">
+    </div>
+    <input type="hidden" name="next" value="{{ next }}">
+    <div><button class="abl-btn abl-btn--primary">{{ icon("lock") }} Open the report</button></div>
+  </div>
+</form>
+{% endblock %}
