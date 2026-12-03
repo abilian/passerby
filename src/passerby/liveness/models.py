@@ -34,7 +34,8 @@ class LivenessCheck(UUIDAuditBase):
 
 class Incident(UUIDAuditBase):
     """A site down: opened by two failed checks in a row, from the first
-    one; closed by the first success. Kept for good."""
+    one; closed by the first success, or when the site is no longer checked.
+    Kept for good."""
 
     site_id: Mapped[UUID] = mapped_column(ForeignKey("site.id"), index=True)
     started_at: Mapped[datetime]

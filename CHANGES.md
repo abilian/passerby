@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 **Upgrading**: `passerby db upgrade` lets two projects each have a site of the same hostname; Hop3 runs it on release. Going back to 0.8.1 fails while a hostname has sites in two projects.
 
-**Abilian Analytics is now Passerby.** The command `abilian-analytics`, the package on PyPI and the Python package `app` are now all named `passerby`. The commands that start the app change too, as its layout moved into the package: `passerby db upgrade` replaces `alembic upgrade head` and `myxo migrate layout.toml`, and `passerby serve` replaces `myxo serve layout.toml`. The repository's `hop3.toml` uses them; a service of your own needs them too.
+**Abilian Analytics is now Passerby.** The command `abilian-analytics`, the package on PyPI and the Python package `app` are now all named `passerby`. The commands that start the app change too, as the layout moved into the package: `passerby db upgrade` replaces `alembic upgrade head` and `myxo migrate layout.toml`, and `passerby serve` replaces `myxo serve layout.toml`. The repository's `hop3.toml` uses them; a service of your own needs them too.
 
 Three things may stop working. A site watched on an address of the server's network fails the checks, and shows as down. A webhook on such an address fails; the project's settings say why. An app run by uvicorn alone, without the background jobs, no longer deletes expired data: `passerby serve` runs both.
 
@@ -31,7 +31,8 @@ Three things may stop working. A site watched on an address of the server's netw
 - **On PostgreSQL, hits failed for a while each day**: the first hit of the day ran the purge, and those arriving meanwhile waited on it. The purge is now a daily background job. A visitor's hits are also recorded one after the other, so two at once don't make two visits.
 - **A heartbeat from a tab hidden for long** started a new visit, with no page viewed. The tracker marks its heartbeats: the app drops a late one.
 - **The webhooks, the site checks and the certificate reads** request public addresses only, as the favicon fetcher did: no loopback, private network or cloud metadata service. A watched address that the checks couldn't read stopped all the checks.
-- **A site no longer watched while it was down** stayed down on the bell for good. A certificate's warning no longer vanishes, then comes back as a new alert, when a check fails to read the certificate.
+- **A site no longer watched while it was down** stayed down on the bell for good, and on the report's chart. The incident now ends at the next round of checks. A site watched again no longer opens one on a single failure, dated from before the pause. A certificate's warning no longer vanishes, then comes back as a new alert, when a check fails to read the certificate.
+- **Deleting a project with a monitored site** could fail on PostgreSQL when the checks ran meanwhile, and that round of checks then failed for every site. Each now waits for the other.
 - **Consent-exempt projects** showed counts of fewer than 10 visits that the report holds back: a filtered table's total, a page's flow, a site's visits on the overview, and who is online.
 - **Rate limits could be dodged** by a client reaching the app without a proxy, by sending its own `X-Forwarded-For`. The app now reads that header from private and loopback addresses only. Invitations are limited per account.
 - **Shortening a project's retention** deletes the older visits at the next purge, as deleting the project would: owners alone can now do it. Editors can still keep visits longer.

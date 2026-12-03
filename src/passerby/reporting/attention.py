@@ -231,7 +231,8 @@ async def site_problems(
     """The watched sites that are down, or whose certificate expires within
     CERT_WARNING, as their latest check found (passerby.liveness)."""
     projects = {project.id: project for project in owned}
-    # The sites the worker checks: one no longer watched keeps its incident.
+    # The sites the worker checks: one no longer watched keeps its incident
+    # until the next round of checks ends it.
     watched = (
         Site.project_id.in_(projects),
         Site.liveness_url != "",

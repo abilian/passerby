@@ -4,7 +4,7 @@ Besides counting visits, the app can check that a site answers: every 5 minutes,
 
 ## Monitoring a site
 
-The **Monitoring** page of the project's settings lists its sites. **Start monitoring** checks a site at the address next to it, its home page unless you change it: give another address of the same site if the home page is slow or redirects, such as a health page. The address must be on the site's own hostname, and public: the app requests nothing on its own network. The page then shows whether the site is up, the share of checks it answered over 30 days, its response time and its certificate's end. **Stop monitoring** ends it; the incidents stay. A site stays at "Waiting for the first check" until the next round of checks, within 5 minutes; if no check comes, the page says so.
+The **Monitoring** page of the project's settings lists its sites. **Start monitoring** checks a site at the address next to it, its home page unless you change it: give another address of the same site if the home page is slow or redirects, such as a health page. The address must be on the site's own hostname, and public: the app requests nothing on its own network. The page then shows whether the site is up, the share of checks it answered over 30 days, its response time and its certificate's end. **Stop monitoring** ends it and keeps its incidents: one still open ends at the next round of checks. A site stays at "Waiting for the first check" until the next round of checks, within 5 minutes; if no check comes, the page says so.
 
 A check fails when the site doesn't answer within 10 seconds, or answers with an error (a status of 400 or more). Redirects are followed.
 

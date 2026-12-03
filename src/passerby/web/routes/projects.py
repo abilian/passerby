@@ -377,8 +377,9 @@ async def share_links(db: AsyncSession, project: Project) -> list[ShareLink]:
 
 async def delete_project(db: AsyncSession, members: Members, project: Project) -> None:
     """Delete a project and all its data, children first."""
-    # Hits wait until this commits: one committed between the deletes would
-    # leave its event without its visit or project.
+    # Hits and the liveness checks (passerby.liveness.checks) wait until this
+    # commits: a row committed between the deletes would be left without its
+    # visit, site or project, or fail the delete of its parent.
     await db.execute(
         select(Project.id).where(Project.id == project.id).with_for_update()
     )

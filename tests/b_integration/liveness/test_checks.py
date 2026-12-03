@@ -3,22 +3,29 @@ mock transport: each answers, fails, or doesn't answer, as a test sets."""
 
 from __future__ import annotations
 
+import asyncio
 import json
+import os
 from datetime import timedelta
 
 import httpx
 import pytest
-from sqlalchemy import select
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from passerby.alerts.send import Sender, send_incidents
 from passerby.config import Settings
 from passerby.liveness.checks import CHECKS_KEPT, check_sites
 from passerby.liveness.models import Incident, LivenessCheck
 from passerby.liveness.status import uptimes
-from passerby.projects.models import StatusEnum
+from passerby.organizations.members import Members
+from passerby.projects.models import Project, StatusEnum
 from passerby.reporting.attention import site_problems
 from passerby.text import when
-from tests.b_integration.conftest import NOW
+from passerby.web.routes.projects import delete_project
+from tests.b_integration.conftest import NOW, World
+
+SETTINGS = Settings(DATABASE_URL="sqlite://", DEBUG=True)
 
 pytestmark = pytest.mark.anyio
 
@@ -185,7 +192,8 @@ async def test_a_certificate_read_once_stays_until_read_again(
 
 
 async def test_a_site_no_longer_watched_is_not_down(world, db_session) -> None:
-    """Its incident stays open, since nothing checks it any more."""
+    """Its incident ends at the next round, unannounced: nothing checks it
+    any more, so the report doesn't show it down for good."""
     project, site = await watched(world)
     web = Web()
     web.status["www.example.com"] = 500
@@ -194,6 +202,110 @@ async def test_a_site_no_longer_watched_is_not_down(world, db_session) -> None:
 
     site.liveness_url = ""
     await db_session.flush()
-
     assert await site_problems(db_session, [project], NOW, "UTC") == []
-    assert await db_session.scalar(select(Incident.ended_at)) is None
+    assert await check(db_session, web, NOW + 2 * FIVE_MINUTES) == []
+
+    assert await db_session.scalar(select(Incident.ended_at)) == (
+        NOW + 2 * FIVE_MINUTES
+    )
+
+
+async def test_a_failure_from_before_a_pause_is_not_the_first_of_two(
+    world, db_session
+) -> None:
+    """Watched again after a spell, a site's first failure opens nothing:
+    the one before the spell doesn't count."""
+    _, site = await watched(world)
+    web = Web()
+    web.status["www.example.com"] = 500
+    await check(db_session, web, NOW)
+    site.liveness_url = ""
+    await db_session.flush()
+    await check(db_session, web, NOW + FIVE_MINUTES)
+    site.liveness_url = "http://www.example.com/"
+    await db_session.flush()
+
+    later = NOW + 3 * FIVE_MINUTES
+    assert await check(db_session, web, later) == []
+    [opened] = await check(db_session, web, later + FIVE_MINUTES)
+
+    assert opened.incident.started_at == later
+
+
+POSTGRESQL_ONLY = pytest.mark.skipif(
+    not os.environ.get("TEST_DATABASE_URL", "").startswith("postgresql"),
+    reason="SQLite has one writer at a time: the race is PostgreSQL's",
+)
+
+
+async def committed_project(engine) -> Project:
+    async with async_sessionmaker(engine, expire_on_commit=False)() as db:
+        project, _ = await watched(await World.of(db))
+        await db.commit()
+    return project
+
+
+async def delete(db, project: Project) -> None:
+    await delete_project(
+        db, Members(db, SETTINGS), await db.get_one(Project, project.id)
+    )
+
+
+async def left(engine, project: Project) -> tuple[int, Project | None]:
+    async with async_sessionmaker(engine)() as db:
+        checks = await db.scalar(select(func.count()).select_from(LivenessCheck))
+        return checks or 0, await db.get(Project, project.id)
+
+
+@POSTGRESQL_ONLY
+async def test_a_project_deleted_during_a_round_of_checks(engine) -> None:
+    """The deletion waits for the round, then deletes its checks too: they
+    don't slip in between the deletes and fail the site's."""
+    project = await committed_project(engine)
+    asked, release = asyncio.Event(), asyncio.Event()
+
+    async def held(request: httpx.Request) -> httpx.Response:
+        asked.set()
+        await release.wait()
+        return httpx.Response(503)
+
+    session = async_sessionmaker(engine, expire_on_commit=False)
+    async with (
+        session() as checking,
+        session() as deleting,
+        httpx.AsyncClient(transport=httpx.MockTransport(held)) as client,
+    ):
+        checks = asyncio.create_task(check_sites(checking, client, NOW))
+        await asyncio.wait_for(asked.wait(), 5)
+        deletion = asyncio.create_task(delete(deleting, project))
+        waiting = not (await asyncio.wait([deletion], timeout=0.5))[0]
+        release.set()
+        # Without the locks, the round's checks would wait for the deletion
+        # of their site, which waits to commit: a timeout, not a hang.
+        await asyncio.wait_for(checks, 5)
+        await checking.commit()
+        await deletion
+        await deleting.commit()
+
+    assert waiting
+    assert await left(engine, project) == (0, None)
+
+
+@POSTGRESQL_ONLY
+async def test_a_round_of_checks_during_a_project_deletion(engine) -> None:
+    """The round waits for the deletion, then leaves the project's sites out."""
+    project = await committed_project(engine)
+    web = Web()
+
+    session = async_sessionmaker(engine, expire_on_commit=False)
+    async with session() as checking, session() as deleting, web.client() as client:
+        await delete(deleting, project)
+        checks = asyncio.create_task(check_sites(checking, client, NOW))
+        waiting = not (await asyncio.wait([checks], timeout=0.5))[0]
+        await deleting.commit()
+        assert await checks == []
+        await checking.commit()
+
+    assert waiting
+    assert web.requested == []
+    assert await left(engine, project) == (0, None)

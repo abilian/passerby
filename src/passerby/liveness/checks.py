@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
 import httpx
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 
 from passerby.liveness.models import MAX_REASON, Incident, LivenessCheck
 from passerby.net import NotPublic, public_address, resolve
@@ -26,6 +26,9 @@ if TYPE_CHECKING:
 
 # Each watched site is checked this often (passerby.worker's schedule).
 CHECK_EVERY = timedelta(minutes=5)
+# A failed check is the first of two in a row when it's this recent: the
+# previous round's, not one from before the site was last watched.
+IN_A_ROW = 2 * CHECK_EVERY
 # Checks are deleted after this long: enough for 30 days' availability.
 CHECKS_KEPT = timedelta(days=30)
 # What a site gets to answer, in seconds.
@@ -126,9 +129,22 @@ async def check_sites(
     db: AsyncSession, client: httpx.AsyncClient, now: datetime
 ) -> list[Change]:
     """Check every watched site of the active projects, all at once; record
-    what each answered, and the incidents opened or closed. Checks older than
-    CHECKS_KEPT go."""
-    sites = list(await db.scalars(monitored_sites()))
+    what each answered, and the incidents opened or closed. An incident of a
+    site no longer checked ends, unannounced. Checks older than CHECKS_KEPT go.
+
+    The sites and their projects are locked against deletion until the
+    commit. A project's deletion (web.routes.projects.delete_project) that
+    comes second waits for the round's checks; a round that comes second
+    waits for the deletion, then leaves the project's sites out."""
+    sites = list(await db.scalars(monitored_sites().with_for_update(key_share=True)))
+    await db.execute(
+        update(Incident)
+        .where(
+            Incident.ended_at.is_(None),
+            Incident.site_id.not_in([site.id for site in sites]),
+        )
+        .values(ended_at=now)
+    )
     probes = await asyncio.gather(*(probe(client, s.liveness_url) for s in sites))
     changes = []
     for site, found in zip(sites, probes, strict=True):
@@ -143,7 +159,10 @@ async def check_sites(
         elif incident is None and not found.ok:
             last = await db.scalar(
                 select(LivenessCheck)
-                .where(LivenessCheck.site_id == site.id)
+                .where(
+                    LivenessCheck.site_id == site.id,
+                    LivenessCheck.checked_at >= now - IN_A_ROW,
+                )
                 .order_by(LivenessCheck.checked_at.desc())
                 .limit(1)
             )
