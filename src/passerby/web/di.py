@@ -23,6 +23,7 @@ from passerby.accounts.models import User  # noqa: TC001 - Dishka resolves this 
 from passerby.accounts.oidc import Identities, IdentityProvider
 from passerby.accounts.roles import Permission
 from passerby.accounts.sessions import Sessions
+from passerby.alerts.send import Sender, WebhookClient, webhook_client
 from passerby.config import Settings
 from passerby.db import utcnow
 from passerby.organizations.access import Access
@@ -89,6 +90,12 @@ class CoreProvider(Provider):
         """The favicon fetcher, and the HTTP client it keeps open."""
         async with icon_client() as client:
             yield IconFetcher(client)
+
+    @provide
+    async def webhooks(self) -> AsyncIterator[WebhookClient]:
+        """The client alerts are posted with, from the settings' tests."""
+        async with webhook_client() as client:
+            yield client
 
     @provide
     async def identity_provider(
@@ -251,6 +258,10 @@ class ServiceProvider(Provider):
     @provide
     def stats_service(self, session: AsyncSession) -> AsyncStatsService:
         return AsyncStatsService(session, utcnow())
+
+    @provide
+    def sender(self, client: WebhookClient, settings: Settings) -> Sender:
+        return Sender(client, settings, utcnow())
 
 
 def get_providers() -> list[Provider]:

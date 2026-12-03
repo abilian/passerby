@@ -11,7 +11,7 @@ import logging
 import secrets
 from dataclasses import dataclass
 from hashlib import sha256
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, NewType
 from uuid import uuid4
 
 import httpx
@@ -19,6 +19,7 @@ from sqlalchemy import delete, or_, select
 
 from passerby.alerts.models import Channel, PostedAlert
 from passerby.mail import message as mail_message, send as send_mail
+from passerby.net import PublicOnly
 from passerby.organizations.access import editors, first_timezone
 from passerby.projects.models import Project, StatusEnum
 from passerby.reporting.attention import WATCHED, Problem, project_problems
@@ -40,6 +41,18 @@ log = logging.getLogger(__name__)
 
 # The longest error kept from a failed post (Project.webhook_error).
 MAX_ERROR = 300
+# What a webhook gets to answer, in seconds.
+WEBHOOK_TIMEOUT = 10
+
+# The client alerts are posted with: to public addresses only.
+WebhookClient = NewType("WebhookClient", httpx.AsyncClient)
+
+
+def webhook_client(transport: httpx.AsyncBaseTransport | None = None) -> WebhookClient:
+    """Tests pass a transport."""
+    return WebhookClient(
+        httpx.AsyncClient(timeout=WEBHOOK_TIMEOUT, transport=transport or PublicOnly())
+    )
 
 
 @dataclass(frozen=True)
@@ -92,6 +105,31 @@ class Sender:
         """The report's address, to end a message with; empty without one."""
         link = project_link(self.settings, project)
         return f" {link}" if link else ""
+
+    async def try_channels(self, project: Project, user: User) -> dict[Channel, str]:
+        """Send a test alert on each of the project's channels, its email to
+        `user` alone: why each failed, or "" where it went. Unlike an
+        alert's failure, a test's isn't kept in the project."""
+        alert = Alert(
+            subject=f"{project.name}: a test",
+            text=f"{project.name}: a test, sent from its settings. "
+            f"Alerts come here.{self.link(project)}",
+            event="test",
+        )
+        found: dict[Channel, str] = {}
+        if project.webhook_url:
+            url, body = webhook_request(
+                project, alert, project_link(self.settings, project)
+            )
+            try:
+                await post(self.client, url, body, project.webhook_secret, self.now)
+                found[Channel.WEBHOOK] = ""
+            except httpx.HTTPError as e:
+                found[Channel.WEBHOOK] = (str(e) or type(e).__name__)[:MAX_ERROR]
+        if Channel.EMAIL in self.channels(project):
+            went = await mail_to(self.settings, user.email, alert.subject, alert.text)
+            found[Channel.EMAIL] = "" if went else "the mail server refused it"
+        return found
 
     def channels(self, project: Project) -> list[Channel]:
         found = [Channel.WEBHOOK] if project.webhook_url else []

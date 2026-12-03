@@ -22,6 +22,7 @@ from passerby.reporting.models import Annotation, Funnel, Goal, GoalKind, Segmen
 from passerby.sharing.models import ShareLink
 from passerby.tracking.models import Event, Visit
 from tests.c_e2e.conftest import (
+    REFUSING_HOOK,
     E2ETestSettings,
     add_user,
     add_visit,
@@ -231,6 +232,29 @@ async def test_failed_update_changes_nothing(
     db_session.expire_all()
     project = db_session.get_one(Project, project.id)
     assert (project.respect_dnt, project.retention_days) == (True, None)
+
+
+async def test_a_test_of_the_alerts(
+    litestar_app, db_session, owner, owner_cookies
+) -> None:
+    """Sent to the channels saved; a webhook's refusal is shown, not kept."""
+    project = make_project(db_session, owner, "example.com")
+    project.webhook_url = "https://hooks.example.com/x"
+    db_session.commit()
+    settings = f"/projects/{project.id}/settings/alerts/"
+
+    async with AsyncTestClient(app=litestar_app, cookies=owner_cookies) as client:
+        page = await client.get(settings)
+        went = await client.post(settings + "test")
+        project.webhook_url = f"https://{REFUSING_HOOK}/x"
+        db_session.commit()
+        refused = await client.post(settings + "test")
+
+    assert "Send a test" in page.text
+    assert "The test went to the webhook." in went.text
+    assert "The test didn't reach the webhook: Server error &#39;500" in refused.text
+    db_session.expire_all()
+    assert db_session.get_one(Project, project.id).webhook_error == ""
 
 
 async def test_a_webhook_for_alerts(

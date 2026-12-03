@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Last month, this year and last year**, in the period menu, in your timezone.
 - **Ignored paths**: a project's privacy settings take paths, with `*`, whose page views and events aren't recorded at all: `/admin/*`, `/preview/*`.
 - **Plausible's export** imports as it is, the zip file: the page views per page and day.
+- **Send a test**, on a project's Alerts settings: a test alert to the webhook, and by email to you, saying whether each got it.
 
 ### Changed
 

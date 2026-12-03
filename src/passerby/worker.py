@@ -22,7 +22,13 @@ from myxo.schedule import scheduled
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from passerby.alerts.reports import send_reports
-from passerby.alerts.send import Sender, incident_alert, send_alerts, send_incidents
+from passerby.alerts.send import (
+    Sender,
+    incident_alert,
+    send_alerts,
+    send_incidents,
+    webhook_client,
+)
 from passerby.config import get_settings
 from passerby.db import utcnow
 from passerby.demo.traffic import announcement, tick
@@ -71,8 +77,6 @@ REPORTS_EVERY = timedelta(minutes=15)
 # A demo instance gets its made-up visits this often (DEMO); the first
 # time, its projects and their history.
 DEMO_EVERY = timedelta(minutes=1)
-# What a webhook gets to answer.
-WEBHOOK_TIMEOUT = 10
 # Domain names expire in months: asked of their registries daily.
 DOMAINS_EVERY = timedelta(days=1)
 UP_TO_DATE = "up to date"
@@ -147,9 +151,7 @@ class Worker(Service):
         now = utcnow()
         async with (
             transaction() as session,
-            httpx.AsyncClient(
-                timeout=WEBHOOK_TIMEOUT, transport=PublicOnly()
-            ) as client,
+            webhook_client() as client,
         ):
             sender = Sender(client, get_settings(), now)
             await send_alerts(AsyncStatsService(session, now), sender)
@@ -165,7 +167,7 @@ class Worker(Service):
                 headers={"user-agent": "Passerby liveness check"},
                 transport=PublicOnly(own=get_settings().public_url),
             ) as sites,
-            httpx.AsyncClient(timeout=WEBHOOK_TIMEOUT, transport=PublicOnly()) as hooks,
+            webhook_client() as hooks,
         ):
             changes = await check_sites(session, sites, now)
             await session.commit()  # the checks stay, should a message fail

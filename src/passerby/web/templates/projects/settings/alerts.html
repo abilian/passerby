@@ -7,6 +7,11 @@
   <form class="abl-card" method="post" action="{{ report }}settings/alerts/">
     <div class="abl-card__head"><h2 class="abl-card__title">Alerts</h2></div>
     <div class="abl-card__body abl-stack">
+      {% for channel, error in (tried or {}).items() %}
+      {% set where = "the webhook" if channel == "webhook" else "you by email" %}
+      {% if error %}<div class="abl-alert abl-tone-danger" role="status"><div class="abl-alert__desc">The test didn't reach {{ where }}: {{ error }}.</div></div>
+      {% else %}<div class="abl-alert abl-tone-success" role="status"><div class="abl-alert__desc">The test went to {{ where }}.</div></div>{% endif %}
+      {% endfor %}
       {% if project.webhook_error %}<div class="abl-alert abl-tone-danger" role="status"><div class="abl-alert__desc">The last post failed, {{ when(project.webhook_failed_at, user.timezone) }}: {{ project.webhook_error }}. It is tried again within minutes.</div></div>{% endif %}
       <div class="abl-field">
         <label class="abl-label" for="webhook">Webhook</label>
@@ -30,5 +35,11 @@
     </div>
     {{ fields.buttons(request.url.path) }}
   </form>
+  {% if project.webhook_url or (project.email_alerts and request.app.state.settings.sends_mail) %}
+  <form method="post" action="{{ report }}settings/alerts/test">
+    <button class="abl-btn">{{ icon("send") }} Send a test</button>
+    <span class="abl-help">To the channels saved above; by email, to you alone.</span>
+  </form>
+  {% endif %}
 </div>
 {% endblock %}

@@ -32,6 +32,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from passerby.accounts.models import User
 from passerby.accounts.oidc import IdentityProvider
 from passerby.accounts.roles import Role
+from passerby.alerts.send import WebhookClient, webhook_client
 from passerby.config import Settings
 from passerby.db import utcnow
 from passerby.projects.icons import IconFetcher, icon_client
@@ -130,6 +131,21 @@ class TestCoreProvider(CoreProvider):
         transport = httpx.MockTransport(lambda _request: httpx.Response(404))
         async with icon_client(transport) as client:
             yield IconFetcher(client, resolver=public_address)
+
+    @provide
+    async def webhooks(self) -> AsyncIterator[WebhookClient]:
+        """No network in tests: every webhook takes the post, but those of
+        REFUSING_HOOK."""
+        transport = httpx.MockTransport(
+            lambda request: httpx.Response(
+                500 if request.url.host == REFUSING_HOOK else 200
+            )
+        )
+        async with webhook_client(transport) as client:
+            yield client
+
+
+REFUSING_HOOK = "refuses.example.com"
 
 
 async def public_address(hostname: str) -> list[str]:

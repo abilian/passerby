@@ -24,7 +24,10 @@ from sqlalchemy.ext.asyncio import AsyncSession  # noqa: TC002 - Dishka
 from passerby.accounts.models import User  # noqa: TC001 - Dishka
 from passerby.accounts.roles import Permission
 from passerby.alerts.models import PostedAlert, ReportRecipient, ReportSubscription
-from passerby.alerts.send import webhook_secret
+from passerby.alerts.send import (
+    Sender,
+    webhook_secret,
+)
 from passerby.db import utcnow
 from passerby.housekeeping.health import exemption_checks, monitoring
 from passerby.imports.base import DumpError
@@ -300,7 +303,8 @@ async def settings_page(
     """One page of the project's settings, with its form as given (or as
     saved), and what went wrong or was refused (`error`, `icon_error`,
     `guest_error`, `embed_error` with its `embed_link`, `recipient_error`,
-    `goal_error`, `funnel_error`, `import_error`), or done (`import_report`)."""
+    `goal_error`, `funnel_error`, `import_error`), or done (`import_report`,
+    `tried`: the alerts' test)."""
     # ponytail: each page loads what any page shows; a few small queries.
     sites = await project_sites(db, project)
     context = {
@@ -716,6 +720,20 @@ class ProjectsController(Controller):
                 error=str(e), status_code=400,
             )  # fmt: skip
         return saved(project, "alerts")
+
+    @post("/{project_id:uuid}/settings/alerts/test")
+    @inject
+    async def try_alerts(
+        self,
+        sidebar: FromDishka[Sidebar],
+        user: FromDishka[User],
+        project: FromDishka[Project],
+        db: FromDishka[AsyncSession],
+        sender: FromDishka[Sender],
+    ) -> Template:
+        """A test alert on the channels saved: whether each got it."""
+        tried = await sender.try_channels(project, user)
+        return await settings_page(db, user, sidebar, project, "alerts", tried=tried)
 
     @get("/{project_id:uuid}/icon/{version:str}")
     @inject
