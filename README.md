@@ -2,7 +2,7 @@
 
 Passerby measures the audience of many sites at once, for those who run them: agencies, research labs, public bodies. It runs on your server, without cookies, and needs no consent banner.[^consent]
 
-![The overview: three projects with their visits, the change on the week before, the visits per day over 30 days, and their alerts](docs/src/images/screenshots/overview.png)
+![The overview: three projects with their visits, the change on the week before, the visits per day over 30 days, and their alerts](https://analytics.lab.abilian.com/images/screenshots/overview.png)
 
 **See it working:** [the demo](https://analytics-demo.hop3.abilian.com/share/northwind-coffee/), a made-up coffee roaster's shop, with visits coming in as you look.
 

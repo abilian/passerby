@@ -5,7 +5,9 @@ description = "Privacy-friendly, cookie-free web analytics powered by Litestar."
 authors = [
     {name = "S. Fermigier", email = "sf@abilian.com"},
 ]
-license = {text = "Apache-2.0"}
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+readme = "README.md"
 requires-python = "<4.0,>=3.12.4"
 dependencies = [
     # Litestar stack
@@ -75,11 +77,18 @@ passerby = "passerby.cli:main"
 web = "passerby.web.service:Web"
 jobs = "passerby.worker:Worker"
 
-[tool.pdm.build]
-includes = ["src/passerby"]
+[project.urls]
+Documentation = "https://analytics.lab.abilian.com/"
+Changelog = "https://analytics.lab.abilian.com/reference/changelog/"
+
 [build-system]
-requires = ["pdm-backend"]
-build-backend = "pdm.backend"
+requires = ["uv_build>=0.13,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+source-include = ["tests/**"]
+# uv_build reads no .gitignore: Finder's files would ship.
+source-exclude = ["**/.DS_Store"]
 
 #
 # QA tools
