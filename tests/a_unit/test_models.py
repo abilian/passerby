@@ -263,8 +263,8 @@ class TestRoles:
         assert user.is_staff
         assert len(user.role_assignments) == 1
 
-    def test_a_role_in_a_team_isnt_the_instances(self) -> None:
+    def test_a_role_in_an_organization_isnt_the_instances(self) -> None:
         user = User.new("u@example.com", "u", roles=(Role.STAFF,))
-        user.role_assignments[0].scope_type = ScopeType.TEAM
+        user.role_assignments[0].scope_type = ScopeType.ORGANIZATION
 
         assert not user.is_staff
