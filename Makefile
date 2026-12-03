@@ -1,4 +1,4 @@
-.PHONY: all test test-postgres-docker test-oldest build format check lint clean
+.PHONY: all test test-postgres-docker test-oldest build format check lint clean tracker
 .PHONY: run develop install db-upgrade seed-db test-randomly audit doc screenshots diagrams chromium tidy update-deps deploy
 
 PKG=app
@@ -13,6 +13,19 @@ run: export DEBUG ?= true
 run: export HOST ?= 0.0.0.0
 
 all: test lint
+
+# The tracker the app serves at /t.js: static/t.js minified, by esbuild at a
+# pinned version (Node 18 or later). Not committed: the app doesn't start
+# without it. Built here, by Hop3's before-build and in the test image.
+TRACKER = src/passerby/web/static/t
+ESBUILD = npx --yes esbuild@0.28.2
+
+## Minify the tracker, when its source has changed
+tracker: $(TRACKER).min.js
+
+$(TRACKER).min.js: $(TRACKER).js
+	$(ESBUILD) $< --minify --log-level=warning --outfile=$@ \
+		--banner:js="// Passerby's tracker, minified. Its source says what it sends: /static/t.js"
 
 check: lint
 
@@ -39,7 +52,7 @@ format:
 	uv run --active ruff check src tests --fix
 	uv run --active ruff format src tests
 
-test:
+test: tracker
 	uv run --active pytest
 
 ## Apply database migrations
@@ -61,10 +74,10 @@ test-postgres-docker:
 ## Run the tests on the oldest Python the app supports (requires-python),
 ## in an environment of its own: what works on ours may not work there.
 ## CI does the same through nox (noxfile.py), on each Python it lists
-test-oldest:
+test-oldest: tracker
 	UV_PROJECT_ENVIRONMENT=.venv-oldest uv run --python 3.12.4 pytest
 
-test-cov:
+test-cov: tracker
 	uv run --active pytest --cov=$(PKG) --cov-report=html --cov-report=term tests
 
 clean:
@@ -73,7 +86,7 @@ clean:
 	rm -rf docs/site
 	adt clean
 
-build: clean
+build: clean tracker
 	uv build
 
 publish: build
@@ -85,11 +98,11 @@ publish: build
 
 ## Run the development server: the web app and the background jobs, in one
 ## process, restarted when a file under src/ changes
-run: db-upgrade
+run: db-upgrade tracker
 	uv run watchfiles --filter python "passerby serve" src
 
 ## Install development dependencies and pre-commit hook
-develop: install-deps activate-pre-commit configure-git
+develop: install-deps tracker activate-pre-commit configure-git
 
 install-deps:
 	@echo "--> Installing dependencies"
@@ -112,7 +125,7 @@ seed-db:
 	uv run python scripts/seed_db.py
 
 ## Run python tests in random order
-test-randomly:
+test-randomly: tracker
 	@echo "--> Running Python tests in random order"
 	uv run pytest
 	@echo ""

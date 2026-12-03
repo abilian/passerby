@@ -20,6 +20,7 @@ Three things may stop working. A site watched on an address of the server's netw
 
 - **The name and the logo**: Passerby, by Abilian. Its mark draws a chart's rising bars and a passer-by, in Abilian's colours.
 - **Installing needs no C compiler or PostgreSQL headers**: the app no longer requires psycopg2, which PyPI has as source only. It connects through asyncpg, as it did.
+- **The tracker is minified**: 2.5 KB compressed, half the size. The readable source stays at `/static/t.js`. Running the app from a checkout needs Node 18 or later, to build it (`make tracker`); Hop3 does it on deploy, with the host's Node. An installed package has it built already.
 - **`passerby db upgrade`** creates Myxo's tables too, where the jobs' schedules record their runs.
 
 ### Fixed

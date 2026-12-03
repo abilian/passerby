@@ -1,14 +1,14 @@
 // Passerby tracker: privacy-friendly, self-hosted web analytics.
 //
-// Deliberately not minified, so you can check everything it does:
-// for each page view it sends the page URL, the referrer, the page load
-// time, whether the browser is automated, the screen's width as a class
-// (phone, tablet, laptop or desktop: never the width itself) and the
-// browser's language (its first part: "fr", not "fr-CA"). Then a heartbeat
-// every 15 seconds while the page is visible, and one when it is hidden
-// (to measure time on page), with how far down the page was scrolled and
-// the Core Web Vitals measured so far (LCP, INP and CLS: how fast the page
-// showed, answered and settled).
+// Served minified at /t.js; this, its source, is at /static/t.js, so you
+// can check everything it does: for each page view it sends the page URL,
+// the referrer, the page load time, whether the browser is automated, the
+// screen's width as a class (phone, tablet, laptop or desktop: never the
+// width itself) and the browser's language (its first part: "fr", not
+// "fr-CA"). Then a heartbeat every 15 seconds while the page is visible,
+// and one when it is hidden (to measure time on page), with how far down
+// the page was scrolled and the Core Web Vitals measured so far (LCP, INP
+// and CLS: how fast the page showed, answered and settled).
 //
 // Not-found pages: add data-404 to their <html> or <body>, or call
 // window.abilianAnalytics.notFound(), and they are counted as such.

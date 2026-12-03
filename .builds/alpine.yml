@@ -3,6 +3,9 @@ packages:
   - uv
   - gcc
   - python3-dev
+  # The tracker's minifier (make tracker)
+  - nodejs
+  - npm
   # The PostgreSQL tests (tests/docker/)
   - docker
   - docker-cli-compose
@@ -18,6 +21,7 @@ tasks:
   - install: |
       cd abilian-analytics*
       uv sync -q
+      make tracker
       # Each task is a new login, so the group applies from the next task on.
       sudo addgroup build docker
       sudo service docker start

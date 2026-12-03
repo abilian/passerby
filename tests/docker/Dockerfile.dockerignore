@@ -7,6 +7,7 @@
 !README.md
 !LICENSE
 !alembic.ini
+!Makefile
 !src
 !tests
 **/__pycache__

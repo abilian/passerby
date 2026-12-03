@@ -21,3 +21,4 @@
 
 # The demo run on this machine (demo/Makefile)
 /demo/data/
+/src/passerby/web/static/t.min.js

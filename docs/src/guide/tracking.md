@@ -8,7 +8,7 @@ One line on every page of every site measures the visits: pages, sources, time o
 
 Every site uses this same snippet: the server assigns each hit to the [project](projects.md) that claims the page's hostname. The **Tracking** page of each project's settings shows it too.
 
-The script is short and readable. On each page view it sends the URL, the referrer, the page load time, whether the browser is automated, the screen's width as a class (phone, tablet, laptop or desktop, never the width itself) and the browser's language (`fr`, not `fr-CA`). Heartbeats follow every 15 seconds while the page is visible, plus one when it is hidden: they measure time on page. Each heartbeat sends how far down the page was scrolled. It also sends the Core Web Vitals measured so far, LCP, INP and CLS: how fast the page showed, answered and settled. It stores nothing in the browser, except the objection of a visitor who [opts out](#letting-visitors-opt-out).
+The script is small. Anyone can read the source, at `/static/t.js` on your server. On each page view it sends the URL, the referrer, the page load time, whether the browser is automated, the screen's width as a class (phone, tablet, laptop or desktop, never the width itself) and the browser's language (`fr`, not `fr-CA`). Heartbeats follow every 15 seconds while the page is visible, plus one when it is hidden: they measure time on page. Each heartbeat sends how far down the page was scrolled. It also sends the Core Web Vitals measured so far, LCP, INP and CLS: how fast the page showed, answered and settled. It stores nothing in the browser, except the objection of a visitor who [opts out](#letting-visitors-opt-out).
 
 ## From a hit to a visit
 

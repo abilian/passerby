@@ -11,8 +11,9 @@ packages:
   # Python is 3.12
   - python3-dev
   - python3-pip
-  # Extra
+  # The tracker's minifier (make tracker)
   - nodejs
+  - npm
 
 # The repository is private: the SSH key to clone it.
 secrets:
@@ -27,6 +28,7 @@ tasks:
       sudo pip install -q --break-system-packages -U uv nox
       cd abilian-analytics*
       uv sync -q
+      make tracker
 
   - test: |
       cd abilian-analytics*

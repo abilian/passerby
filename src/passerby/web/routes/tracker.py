@@ -30,8 +30,10 @@ from passerby.web.static_files import StaticFile
 
 log = logging.getLogger(__name__)
 
-# An hour of caching: tracker updates reach browsers within the hour.
-TRACKER_JS = StaticFile.load("t.js", "application/javascript", max_age=3600)
+# static/t.js minified (`make tracker`): the app doesn't start without it,
+# rather than serve a tracker twice the size. An hour of caching: tracker
+# updates reach browsers within the hour.
+TRACKER_JS = StaticFile.load("t.min.js", "application/javascript", max_age=3600)
 
 # 1x1 transparent GIF
 PIXEL_GIF = base64.b64decode("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7")
