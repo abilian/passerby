@@ -16,9 +16,20 @@ from litestar.response import Redirect, Template
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession  # noqa: TC002 - Dishka
 
-from passerby.accounts.models import User, normalize_email, user_with_email
+from passerby.accounts.models import (
+    User,
+    normalize_email,
+    parse_email,
+    user_with_email,
+)
 from passerby.accounts.roles import Permission
-from passerby.organizations.access import Access  # noqa: TC001 - Dishka
+from passerby.alerts.models import Frequency, ReportRecipient
+from passerby.db import utcnow
+from passerby.organizations.access import (
+    Access,
+    editors,
+    first_timezone,
+)
 from passerby.organizations.members import Members  # noqa: TC001 - Dishka
 from passerby.projects.models import (
     Project,  # noqa: TC001 - Dishka
@@ -49,6 +60,17 @@ class EmbedForm:
 @dataclass
 class GuestForm:
     email: str = ""
+
+
+@dataclass
+class RecipientForm:
+    email: str = ""
+    frequency: str = ""
+
+
+# The addresses without an account a project's report may go to: enough
+# for a client's team, not a mailing list.
+MAX_RECIPIENTS = 20
 
 
 class SharingController(Controller):
@@ -164,3 +186,71 @@ class SharingController(Controller):
             )
         )
         return Redirect(path=settings_url(project, "sharing") + "#sharing")
+
+    @post("/{project_id:uuid}/recipients/")
+    @inject
+    async def add_recipient(
+        self,
+        user: FromDishka[User],
+        sidebar: FromDishka[Sidebar],
+        project: FromDishka[Project],
+        db: FromDishka[AsyncSession],
+        data: Annotated[RecipientForm, FormBody],
+    ) -> Redirect | Template:
+        """Send the project's email report to an address without an
+        account. Its first goes on the next Monday, or 1st: the day it is
+        asked for counts as sent. An address that gets it already changes
+        frequency."""
+        try:
+            email = parse_email(data.email)
+            frequency = Frequency(data.frequency)
+        except ValueError:
+            return await settings_page(
+                db, user, sidebar, project, "sharing",
+                recipient_error="An email address, and weekly or monthly.",
+                status_code=400,
+            )  # fmt: skip
+        recipients = list(
+            await db.scalars(
+                select(ReportRecipient).where(ReportRecipient.project_id == project.id)
+            )
+        )
+        found = next((r for r in recipients if r.email == email), None)
+        if found is not None:
+            found.frequency = frequency
+        elif len(recipients) >= MAX_RECIPIENTS:
+            return await settings_page(
+                db, user, sidebar, project, "sharing",
+                recipient_error=f"A report goes to {MAX_RECIPIENTS} addresses at most.",
+                status_code=400,
+            )  # fmt: skip
+        else:
+            people = await editors(db, [project.organization_id])
+            tz = first_timezone(people[project.organization_id])
+            db.add(
+                ReportRecipient(
+                    project_id=project.id,
+                    email=email,
+                    frequency=frequency,
+                    last_sent_on=utcnow().astimezone(tz).date(),
+                    token=secrets.token_urlsafe(24),
+                )
+            )
+        return Redirect(path=settings_url(project, "sharing") + "#reports")
+
+    @post("/{project_id:uuid}/recipients/{recipient_id:uuid}/delete")
+    @inject
+    async def remove_recipient(
+        self,
+        recipient_id: FromPath[UUID],
+        project: FromDishka[Project],
+        db: FromDishka[AsyncSession],
+    ) -> Redirect:
+        """Stop sending the report to an address."""
+        await db.execute(
+            delete(ReportRecipient).where(
+                ReportRecipient.id == recipient_id,
+                ReportRecipient.project_id == project.id,
+            )
+        )
+        return Redirect(path=settings_url(project, "sharing") + "#reports")

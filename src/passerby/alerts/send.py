@@ -59,10 +59,20 @@ def project_link(settings: Settings, project: Project) -> str:
     return f"{url.rstrip('/')}/projects/{project.id}/" if url else ""
 
 
-async def mail_to(settings: Settings, email: str, subject: str, text: str) -> bool:
-    """Send a mail; whether it went. A failure is logged."""
+async def mail_to(
+    settings: Settings,
+    email: str,
+    subject: str,
+    text: str,
+    headers: dict[str, str] | None = None,
+) -> bool:
+    """Send a mail, with any other `headers`; whether it went. A failure is
+    logged."""
+    mail = mail_message(settings, email, subject, text)
+    for name, value in (headers or {}).items():
+        mail[name] = value
     try:
-        await send_mail(settings, mail_message(settings, email, subject, text))
+        await send_mail(settings, mail)
     except OSError as e:  # smtplib's errors, and the relay unreachable
         log.warning("mail to %s failed: %s", email, e)
         return False

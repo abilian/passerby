@@ -14,7 +14,13 @@ from sqlalchemy import delete, select
 
 from passerby.accounts.models import User
 from passerby.alerts import send
-from passerby.alerts.models import Channel, Frequency, PostedAlert, ReportSubscription
+from passerby.alerts.models import (
+    Channel,
+    Frequency,
+    PostedAlert,
+    ReportRecipient,
+    ReportSubscription,
+)
 from passerby.alerts.reports import send_reports
 from passerby.alerts.send import Sender, send_alerts
 from passerby.config import Settings
@@ -263,3 +269,56 @@ async def test_a_readers_report_leaves_out_what_needs_a_look(
 
     told = {m["To"]: "Needs a look" in text(m) for m in relay.received}
     assert told == {"u@example.com": True, "v@example.com": False}
+
+
+async def test_a_report_to_an_address_without_an_account(
+    world, db_session, relay
+) -> None:
+    """What a share link shows, with the link that stops it, once."""
+    project = await world.project("Quiet")
+    await world.visit(await world.site(project), NOW - timedelta(days=4))
+    db_session.add(
+        ReportRecipient(
+            project_id=project.id,
+            email="board@client.example",
+            frequency=Frequency.WEEKLY,
+            last_sent_on=date(2026, 6, 10),
+            token="t0k3n",
+        )
+    )
+    await db_session.flush()
+
+    await report(db_session)
+    await report(db_session, NOW + timedelta(hours=1))
+
+    [mail] = relay.received
+    body = text(mail)
+    assert mail["To"] == "board@client.example"
+    assert mail["List-Unsubscribe"] == "<https://stats/reports/stop/t0k3n>"
+    assert mail["List-Unsubscribe-Post"] == "List-Unsubscribe=One-Click"
+    assert "this link stops it: https://stats/reports/stop/t0k3n" in body
+    assert "Needs a look" not in body  # for whoever sets the project up
+    assert "/projects/" not in body  # a page they couldn't open
+    recipient = (await db_session.scalars(select(ReportRecipient))).one()
+    assert recipient.last_sent_on == date(2026, 6, 15)
+
+
+async def test_no_report_to_an_address_without_public_url(
+    world, db_session, relay
+) -> None:
+    project = await world.project("Quiet")
+    db_session.add(
+        ReportRecipient(
+            project_id=project.id,
+            email="board@client.example",
+            frequency=Frequency.WEEKLY,
+            last_sent_on=date(2026, 6, 10),
+            token="t0k3n",
+        )
+    )
+    await db_session.flush()
+
+    unknown = SETTINGS.model_copy(update={"public_url": ""})
+    await send_reports(AsyncStatsService(db_session, NOW), unknown)
+
+    assert relay.received == []

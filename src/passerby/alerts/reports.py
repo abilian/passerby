@@ -12,9 +12,9 @@ from sqlalchemy import delete, select, update
 
 from passerby.accounts.models import Subject, User
 from passerby.accounts.roles import Permission
-from passerby.alerts.models import Frequency, ReportSubscription
+from passerby.alerts.models import Frequency, ReportRecipient, ReportSubscription
 from passerby.alerts.send import mail_to, project_link
-from passerby.organizations.access import Access
+from passerby.organizations.access import Access, editors, first_timezone
 from passerby.projects.models import Project, StatusEnum
 from passerby.reporting.attention import find_attention
 from passerby.reporting.periods import Period, local_midnight
@@ -52,6 +52,26 @@ def covered(frequency: Frequency, day: date) -> tuple[date, date]:
     return last.replace(day=1), last
 
 
+def due(
+    frequency: Frequency, last_sent_on: date, now: datetime, tz: ZoneInfo
+) -> tuple[date, tuple[date, date], Period] | None:
+    """The report due, if one is: the day it was due, the local days it
+    covers, and that period; None if it went already."""
+    day = due_day(frequency, now.astimezone(tz))
+    if last_sent_on >= day:
+        return None
+    first, last = covered(frequency, day)
+    period = Period(
+        local_midnight(first, tz), local_midnight(last + timedelta(days=1), tz)
+    )
+    return day, (first, last), period
+
+
+def stop_link(settings: Settings, recipient: ReportRecipient) -> str:
+    """The address that stops a recipient's reports."""
+    return f"{settings.public_url.rstrip('/')}/reports/stop/{recipient.token}"
+
+
 def change(current: float, previous: float, unit: str) -> str:
     """How a figure moved: "+12% on the week before"."""
     if not previous:
@@ -67,9 +87,10 @@ def report_text(
     report: Report,
     problems: list[Problem],
     link: str,
+    stop: str = "your account page changes that",
 ) -> tuple[str, str]:
     """A report's subject and body, in plain text: it reads the same in every
-    mail client."""
+    mail client. It ends with how to `stop` it."""
     first, last = days
     unit = "week" if frequency is Frequency.WEEKLY else "month"
     span = f"{first.day} {first:%b} to {last.day} {last:%b %Y}"
@@ -112,7 +133,7 @@ def report_text(
         lines += ["", f"The full report: {link}{query}"]
     lines += [
         "",
-        f"You get this report every {unit}; your account page changes that.",
+        f"You get this report every {unit}; {stop}.",
     ]
     return f"{project.name}: your {unit}, {span}", "\n".join(lines) + "\n"
 
@@ -140,13 +161,10 @@ async def send_reports(stats: AsyncStatsService, settings: Settings) -> None:
             )
             continue
         tz = ZoneInfo(user.timezone)
-        day = due_day(subscription.frequency, now.astimezone(tz))
-        if subscription.last_sent_on >= day:
+        report_due = due(subscription.frequency, subscription.last_sent_on, now, tz)
+        if report_due is None:
             continue
-        first, last = covered(subscription.frequency, day)
-        period = Period(
-            local_midnight(first, tz), local_midnight(last + timedelta(days=1), tz)
-        )
+        day, (first, last), period = report_due
         report = await stats.get_stats(project, period, tz)
         # For those who set it up to act on.
         problems = (
@@ -175,6 +193,48 @@ async def send_reports(stats: AsyncStatsService, settings: Settings) -> None:
         await db.execute(
             update(ReportSubscription)
             .where(ReportSubscription.id == subscription.id)
+            .values(last_sent_on=day)
+        )
+        await db.commit()
+    await send_to_recipients(stats, settings)
+
+
+async def send_to_recipients(stats: AsyncStatsService, settings: Settings) -> None:
+    """Send each report due to an address without an account, in the
+    timezone of the project's organization: what a share link shows, and
+    the link that stops it, with the headers that let a mail client offer
+    it (RFC 8058). Without PUBLIC_URL, none goes: there would be no link."""
+    if not settings.public_url:
+        return
+    db, now = stats.session, stats.now
+    rows = await db.execute(
+        select(ReportRecipient, Project)
+        .join(Project, Project.id == ReportRecipient.project_id)
+        .where(Project.status == StatusEnum.ACTIVE)
+    )
+    for recipient, project in rows.tuples():
+        people = await editors(db, [project.organization_id])
+        tz = first_timezone(people[project.organization_id])
+        report_due = due(recipient.frequency, recipient.last_sent_on, now, tz)
+        if report_due is None:
+            continue
+        day, days, period = report_due
+        report = await stats.get_stats(project, period, tz)
+        stop = stop_link(settings, recipient)
+        subject, text = report_text(
+            project, recipient.frequency, days, report, [], "",
+            stop=f"this link stops it: {stop}",
+        )  # fmt: skip
+        headers = {
+            "List-Unsubscribe": f"<{stop}>",
+            "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+        }
+        if not await mail_to(settings, recipient.email, subject, text, headers):
+            continue
+        log.info("report sent to %s: %s", recipient.email, subject)
+        await db.execute(
+            update(ReportRecipient)
+            .where(ReportRecipient.id == recipient.id)
             .values(last_sent_on=day)
         )
         await db.commit()

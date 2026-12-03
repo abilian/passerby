@@ -23,7 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession  # noqa: TC002 - Dishka
 
 from passerby.accounts.models import User  # noqa: TC001 - Dishka
 from passerby.accounts.roles import Permission
-from passerby.alerts.models import PostedAlert, ReportSubscription
+from passerby.alerts.models import PostedAlert, ReportRecipient, ReportSubscription
 from passerby.alerts.send import webhook_secret
 from passerby.db import utcnow
 from passerby.housekeeping.health import exemption_checks, monitoring
@@ -292,8 +292,8 @@ async def settings_page(
 ) -> Template:
     """One page of the project's settings, with its form as given (or as
     saved), and what went wrong or was refused (`error`, `icon_error`,
-    `guest_error`, `embed_error` with its `embed_link`, `goal_error`,
-    `funnel_error`)."""
+    `guest_error`, `embed_error` with its `embed_link`, `recipient_error`,
+    `goal_error`, `funnel_error`)."""
     # ponytail: each page loads what any page shows; a few small queries.
     sites = await project_sites(db, project)
     context = {
@@ -311,6 +311,13 @@ async def settings_page(
         "monitoring": await monitoring(db, utcnow()),
         "exemption": exemption_checks(project, sites),
         "share_links": await share_links(db, project),
+        "recipients": list(
+            await db.scalars(
+                select(ReportRecipient)
+                .where(ReportRecipient.project_id == project.id)
+                .order_by(ReportRecipient.email)
+            )
+        ),
         "guests": await guests(db, project),
         "may_delete": await Access(db).may(user, Permission.DELETE, project),
         "goals": list(
@@ -403,6 +410,7 @@ async def delete_project(db: AsyncSession, members: Members, project: Project) -
         Annotation,
         PostedAlert,
         ReportSubscription,
+        ReportRecipient,
     ):
         await db.execute(delete(model).where(model.project_id == project.id))
     await db.delete(project)

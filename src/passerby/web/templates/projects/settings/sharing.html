@@ -60,5 +60,32 @@
         </form>
       </div>
     </div>
+    {# Email reports to addresses without an account (passerby.alerts.reports). #}
+    {% set settings = request.app.state.settings %}
+    {% if settings.sends_mail and settings.public_url %}
+    <div class="abl-card" id="reports">
+      <div class="abl-card__head"><h2 class="abl-card__title">Email reports</h2></div>
+      <div class="abl-card__body abl-stack abl-gap-sm">
+        <p class="abl-muted">The week's or the month's figures, by email, for people without an account: what a share link shows, with a link to stop them. People with an account choose theirs on their account page.</p>
+        {% if recipient_error %}<div class="abl-alert abl-tone-danger" role="alert"><div class="abl-alert__desc">{{ recipient_error }}</div></div>{% endif %}
+        {% for recipient in recipients %}
+        <div class="abl-spread">
+          <span>{{ recipient.email }} <span class="abl-muted">{{ recipient.frequency.value }}</span></span>
+          <form method="post" action="/projects/{{ project.id }}/recipients/{{ recipient.id }}/delete">
+            <button class="abl-btn abl-btn--ghost abl-btn--sm" aria-label="Stop the reports to {{ recipient.email }}">Remove</button>
+          </form>
+        </div>
+        {% endfor %}
+        <form class="abl-cluster abl-gap-sm aa-inline-form" method="post" action="/projects/{{ project.id }}/recipients/">
+          <input class="abl-input" name="email" type="email" required placeholder="Their email" aria-label="Email to send the report to">
+          <select class="abl-select" name="frequency" aria-label="How often">
+            <option value="weekly">Weekly</option>
+            <option value="monthly">Monthly</option>
+          </select>
+          <button class="abl-btn abl-btn--sm">{{ icon("mail") }} Send reports</button>
+        </form>
+      </div>
+    </div>
+    {% endif %}
 </div>
 {% endblock %}

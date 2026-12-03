@@ -1,5 +1,6 @@
 """What the app remembers of what it sends: the problems already sent, on
-each channel, and who gets an email report of which project."""
+each channel, and who gets an email report of which project: users, and
+addresses without an account."""
 
 from __future__ import annotations
 
@@ -50,3 +51,19 @@ class ReportSubscription(UUIDAuditBase):
     # The user's local day the last report went out (or the subscription
     # began): the next is due on the first Monday, or 1st, after it.
     last_sent_on: Mapped[date]
+
+
+class ReportRecipient(UUIDAuditBase):
+    """An address without an account that gets a project's email report, as
+    its owners or editors set up: a client's, a board's. It reads what a
+    share link shows; the link in each report stops it."""
+
+    __table_args__ = (UniqueConstraint("project_id", "email"),)
+
+    project_id: Mapped[UUID] = mapped_column(ForeignKey("project.id"), index=True)
+    email: Mapped[str] = mapped_column(String(320))
+    frequency: Mapped[Frequency] = mapped_column(string_enum(Frequency))
+    # As ReportSubscription's, in the timezone of the project's organization.
+    last_sent_on: Mapped[date]
+    # In the link that stops the reports: whoever holds the email holds it.
+    token: Mapped[str] = mapped_column(String(64), unique=True)

@@ -1,0 +1,17 @@
+{#- The page a report's stop link opens: the `recipient` and its `project`,
+    then, once posted, `stopped`; neither, a link that stops nothing. -#}
+{% extends "public.html" %}
+{% block title %}Email reports · Passerby{% endblock %}
+{% block body %}
+<div class="abl-card"><div class="abl-card__body abl-stack">
+  <h1 class="abl-card__title">Email reports</h1>
+  {% if stopped %}
+  <p>You will get no more of these reports.</p>
+  {% elif recipient %}
+  <p><strong>{{ recipient.email }}</strong> gets the {{ recipient.frequency.value }} report of <strong>{{ project.name }}</strong>.</p>
+  <form method="post" action="/reports/stop/{{ token }}/"><button class="abl-btn abl-btn--primary">Stop these reports</button></form>
+  {% else %}
+  <p>These reports were stopped already.</p>
+  {% endif %}
+</div></div>
+{% endblock %}

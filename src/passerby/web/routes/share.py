@@ -7,16 +7,17 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from dishka.integrations.litestar import FromDishka, inject
-from litestar import Controller, Request, get
+from litestar import Controller, Request, get, post
 from litestar.di import NamedDependency  # noqa: TC002 - Litestar reads it
 from litestar.exceptions import NotFoundException
 from litestar.params import (  # noqa: TC002 - Litestar reads them at runtime
     FromPath,
 )
 from litestar.response import Redirect, Stream, Template
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession  # noqa: TC002 - Dishka
 
+from passerby.alerts.models import ReportRecipient
 from passerby.organizations.access import editors, first_timezone
 from passerby.projects.models import Project
 from passerby.reporting.stats import AsyncStatsService  # noqa: TC001 - Dishka
@@ -221,3 +222,45 @@ class ShareController(Controller):
         csv = flow_csv(project, page)
         csv.headers.update(PRIVATE_PAGE)
         return csv
+
+
+class ReportStopController(Controller):
+    """The link at the foot of a report sent to an address without an
+    account: opened, it asks; posted, from the page or by a mail client's
+    unsubscribe button (RFC 8058), it stops the reports. Mail scanners open
+    links: a visit alone stops nothing."""
+
+    path = "/reports/stop/{token:str}"
+    include_in_schema = False
+
+    @get("/")
+    @inject
+    async def ask(self, token: FromPath[str], db: FromDishka[AsyncSession]) -> Template:
+        found = (
+            await db.execute(
+                select(ReportRecipient, Project)
+                .join(Project, Project.id == ReportRecipient.project_id)
+                .where(ReportRecipient.token == token)
+            )
+        ).one_or_none()
+        context = {"token": token, "recipient": None, "project": None}
+        if found is not None:
+            context["recipient"], context["project"] = found
+        return Template(
+            "report_stop.html",
+            context=context,
+            status_code=200 if found else 404,
+            headers=PRIVATE_PAGE,
+        )
+
+    @post("/", status_code=200)
+    @inject
+    async def stop(
+        self, token: FromPath[str], db: FromDishka[AsyncSession]
+    ) -> Template:
+        """Done, whether it was still sent or not: a second click, or the
+        mail client's and the page's, says the same."""
+        await db.execute(delete(ReportRecipient).where(ReportRecipient.token == token))
+        return Template(
+            "report_stop.html", context={"stopped": True}, headers=PRIVATE_PAGE
+        )
