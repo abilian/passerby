@@ -615,6 +615,27 @@ async def test_filters_in_the_report(
     assert 'href="?range=7d&amp;page=%2Ffrom-a&amp;site=a.example.com"' in page
 
 
+async def test_referrals_of_ai_assistants(
+    litestar_app, db_session, owner, owner_cookies
+) -> None:
+    project = make_project(db_session, owner, "*.example.com")
+    add_visit(db_session, project, "a.example.com", "/", referrer_host="chatgpt.com")
+    add_visit(
+        db_session, project, "b.example.com", "/", referrer_host="ref.example.org"
+    )
+    report = f"/projects/{project.id}/?range=7d"
+
+    async with AsyncTestClient(app=litestar_app, cookies=owner_cookies) as client:
+        page = await client.get(report)
+        filtered = await client.get(report + "&referrer=AI+assistants")
+
+    assert (
+        'href="?range=7d&amp;referrer=AI+assistants">From AI assistants<' in page.text
+    )
+    assert "Links from AI assistants" in filtered.text
+    assert "ref.example.org" not in filtered.text
+
+
 PNG = image(16)
 
 

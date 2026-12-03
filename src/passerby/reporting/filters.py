@@ -19,6 +19,28 @@ if TYPE_CHECKING:
     from sqlalchemy.sql import ColumnElement
 
 
+# The referrer filter's value for every AI assistant's referrals at once,
+# and their hosts: those people follow a link from, after asking. Kept as
+# referrer_host is, without www.
+AI_ASSISTANTS = "AI assistants"
+AI_ASSISTANT_HOSTS = frozenset(
+    {
+        "chatgpt.com",
+        "chat.openai.com",
+        "perplexity.ai",
+        "claude.ai",
+        "gemini.google.com",
+        "copilot.microsoft.com",
+        "chat.mistral.ai",
+        "chat.deepseek.com",
+        "grok.com",
+        "meta.ai",
+        "you.com",
+        "phind.com",
+    }
+)
+
+
 @dataclass(frozen=True)
 class Filters:
     """What a report is narrowed to. Empty fields don't filter.
@@ -59,7 +81,9 @@ class Filters:
             conditions.append(Event.site_id.in_(sites))
         if self.page:
             conditions.append(page_matches(self.page))
-        if self.referrer:
+        if self.referrer == AI_ASSISTANTS:
+            conditions.append(Event.referrer_host.in_(AI_ASSISTANT_HOSTS))
+        elif self.referrer:
             conditions.append(Event.referrer_host == self.referrer)
         return conditions
 

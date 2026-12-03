@@ -11,7 +11,7 @@ from advanced_alchemy.filters import LimitOffset
 from sqlalchemy import update
 
 from passerby.filtering.models import ExcludedReason
-from passerby.reporting.filters import Filters
+from passerby.reporting.filters import AI_ASSISTANTS, Filters
 from passerby.reporting.models import Funnel, Goal, GoalKind
 from passerby.reporting.periods import Period, choose_range
 from passerby.reporting.stats import (
@@ -570,6 +570,24 @@ async def test_filters(
 
     assert (result.visits, result.pageviews) == (visits, pageviews)
     assert sum(result.chart["visits"]) == visits
+
+
+async def test_referrals_of_ai_assistants(world, stats) -> None:
+    """One filter for them all; their links listed as any referrer's."""
+    project = await world.project()
+    site = await world.site(project, "a.example.com")
+    for host in ("chatgpt.com", "perplexity.ai", "ref.example.org"):
+        await world.visit(site, NOW - timedelta(days=1), "/x", referrer_host=host)
+
+    result = await stats.get_stats(
+        project, WEEK, filters=Filters(referrer=AI_ASSISTANTS)
+    )
+
+    assert result.visits == 2
+    assert {row["value"] for row in result.referrer_urls} == {
+        "https://www.chatgpt.com/a",
+        "https://www.perplexity.ai/a",
+    }
 
 
 async def test_referrer_filter_lists_full_urls(filtered_world, stats) -> None:

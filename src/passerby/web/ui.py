@@ -23,6 +23,7 @@ import pycountry
 from markupsafe import Markup
 
 from passerby.filtering.models import ExcludedReason
+from passerby.reporting.filters import AI_ASSISTANTS
 from passerby.reporting.models import MAX_NOTE
 from passerby.reporting.stats import MIN_VISITS
 from passerby.text import duration, lasted, num, when
@@ -698,4 +699,5 @@ GLOBALS = {
     "lasted": lasted,
     "chart_ticks": chart_ticks,
     "reasons": REASONS,
+    "ai_assistants": AI_ASSISTANTS,
 }

@@ -184,7 +184,8 @@
 
 {# The way to a table's page of details (relative: it works for share links too). #}
 {% macro all_rows(rows, details, title) %}
-{% if details and rows %}<div class="abl-card__foot"><a href="details/{{ details }}/{{ url_with() }}">All {{ title | lower }}</a></div>{% endif %}
+{% if details and rows %}<div class="abl-card__foot abl-cluster"><a href="details/{{ details }}/{{ url_with() }}">All {{ title | lower }}</a>
+{%- if details == "referrers" %}<a href="{{ url_with(referrer=ai_assistants) }}">From AI assistants</a>{% endif %}</div>{% endif %}
 {% endmacro %}
 
 {# Uptime: the watched sites, as the worker's checks of the last 30 days found them. #}

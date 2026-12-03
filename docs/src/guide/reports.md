@@ -52,7 +52,7 @@ Point at the chart to read the figures of a day (or an hour, or a month), with t
 
 Above the countries, a map shades each country by the visits from it; hover over a country for the figure, click it to filter the report. The map comes from [Natural Earth](https://www.naturalearthdata.com)'s public-domain data, served by the app itself; very small countries, too small at its scale, appear in the table only.
 
-The pages come in three tabs: **Pages** counts page views; **Entry pages** and **Exit pages** count visits by the page they started on and the page they ended on. Campaigns, next to the referrers, are read from the page each visit started on.
+The pages come in three tabs: **Pages** counts page views; **Entry pages** and **Exit pages** count visits by the page they started on and the page they ended on. Campaigns, next to the referrers, are read from the page each visit started on. **From AI assistants**, under the referrers, keeps the visits that followed a link from ChatGPT, Perplexity, Claude, Gemini, Copilot, Le Chat and the like, as one referrer.
 
 **Referrers** are grouped by domain (`google.com`, not every search URL). **Campaigns** come from the `utm_campaign` and `utm_source` of the page each visit started on. When there are campaigns, a card lists the visits by the three other parameters: **Mediums** (`utm_medium`), **Terms** (`utm_term`) and **Contents** (`utm_content`).
 
