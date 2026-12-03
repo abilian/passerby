@@ -72,10 +72,10 @@ test-postgres-docker:
 	$(DOCKER_TESTS) down -v; exit $$status
 
 ## Run the tests on the oldest Python the app supports (requires-python),
-## in an environment of its own: what works on ours may not work there.
-## CI does the same through nox (noxfile.py), on each Python it lists
+## through nox, in an environment of its own: what works on ours may not
+## work there. `uv run nox` runs them on every Python noxfile.py lists, as CI
 test-oldest: tracker
-	UV_PROJECT_ENVIRONMENT=.venv-oldest uv run --python 3.12.4 pytest
+	uv run nox -s "tests(version='3.12')"
 
 test-cov: tracker
 	uv run --active pytest --cov=$(PKG) --cov-report=html --cov-report=term tests

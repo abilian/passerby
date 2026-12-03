@@ -40,7 +40,7 @@ contains = '"status":"ok"'
 # The tracker, minified (static/t.min.js), with the host's Node.
 before-build = ["make tracker"]
 # `hop3 deploy` doesn't read .gitignore: local secrets and data stay here.
-ignore = ["/.venv/", "/.venv-oldest/", "/.env", "/.envrc", "/data/", "/tmp/", "/sandbox/", "/.mypy_cache/", "/docs/"]
+ignore = ["/.venv/", "/.nox/", "/.env", "/.envrc", "/data/", "/tmp/", "/sandbox/", "/.mypy_cache/", "/docs/"]
 
 [domains]
 list = ["stats.hop3.abilian.com"]
