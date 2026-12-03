@@ -60,6 +60,22 @@ window.abilianAnalytics.track("Signup", {plan: "pro"})
 
 An event keeps its name (64 characters) and up to 10 properties, each a short string; never put anything personal in them. A visit that sends an event is not a bounce.
 
+## Addresses with something personal
+
+An address can name a person or their order: `/orders/8812`, `/users/jane`. The server keeps the path, so change it in the browser, before it is sent: give the script tag `data-before-send` with the name of a function of the page. The function gets each address, and returns it, changed or not, or nothing for the hit not to be sent at all:
+
+```html
+<script>
+  function analyticsUrl(url) {
+    if (url.includes("/account/")) return null;      // not counted
+    return url.replace(/\/orders\/\d+/, "/orders/:id"); // one page for all orders
+  }
+</script>
+<script defer src="https://analytics.example.com/t.js" data-before-send="analyticsUrl"></script>
+```
+
+To leave pages out without code, the project's **Ignored paths** setting drops them on the server.
+
 ## Letting visitors opt out
 
 Visitors must be able to object to being counted, and be told so. The **Privacy** page of the project's settings offers a **privacy notice**, in English and French, to paste into your privacy page: what is measured, how long visits are kept and how to object, filled from the project's settings, with the switch below. Or put the switch alone on your privacy page, where the snippet already loads:

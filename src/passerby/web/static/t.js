@@ -31,6 +31,11 @@
 // "File download" events, with the address, less its query string, as their
 // `url`. Add data-outbound="off" to the script tag to count neither.
 //
+// Addresses with something personal in their path (/orders/8812): add
+// data-before-send="fixUrl" to the script tag, fixUrl being a function of
+// the page that gets each address before it is sent and returns it, changed
+// or not ("/orders/:id"), or nothing for the hit not to be sent at all.
+//
 // Opting out: put <div data-aa-optout></div> on the privacy page. The
 // tracker fills it with a checkbox; unticking it stores the visitor's
 // objection, and this browser then sends nothing to the server. A site's
@@ -48,6 +53,7 @@
   var FILE = /\.(pdf|zip|docx?|xlsx?|pptx?|od[tsp]|csv|mp3|mp4|dmg|exe)$/i;
   var MAX_PROPERTY = 128; // the server keeps no more of a property
   var OPT_OUT = "abilian-analytics:opt-out"; // the local storage key
+  var BEFORE_SEND = script.getAttribute("data-before-send"); // a function's name
   var TEXTS = {
     en: {
       label: "My visits are counted in this site's audience measurement (visit statistics, no cookie).",
@@ -195,6 +201,10 @@
   // stops even the heartbeats of the page already open.
   function post(body) {
     if (optedOut()) return;
+    if (BEFORE_SEND) {
+      body.url = window[BEFORE_SEND](body.url);
+      if (!body.url) return;
+    }
     fetch(ENDPOINT, {
       method: "POST",
       // text/plain keeps this a "simple" request: no CORS preflight.
