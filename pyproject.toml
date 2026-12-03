@@ -86,7 +86,7 @@ requires = ["uv_build>=0.13,<0.14"]
 build-backend = "uv_build"
 
 [tool.uv.build-backend]
-source-include = ["tests/**"]
+# source-include = ["tests/**"]
 # uv_build reads no .gitignore: Finder's files would ship.
 source-exclude = ["**/.DS_Store"]
 
