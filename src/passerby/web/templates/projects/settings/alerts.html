@@ -11,7 +11,7 @@
       <div class="abl-field">
         <label class="abl-label" for="webhook">Webhook</label>
         <input class="abl-input" id="webhook" name="webhook_url" type="url" value="{{ form.webhook_url }}" placeholder="https://hooks.slack.com/services/…" aria-describedby="webhook-help">
-        <span class="abl-help" id="webhook-help">A Slack, Mattermost or Discord incoming webhook, Pushover's address with your keys (<code>https://api.pushover.net/1/messages.json?token=…&amp;user=…</code>), or any address taking JSON. Each problem the bell shows is posted once, when it appears: no traffic for two days, traffic down by half, a surge of left-out visits, a monitored site down, and back up. Leave empty for none.</span>
+        <span class="abl-help" id="webhook-help">A Slack, Mattermost or Discord incoming webhook, Pushover's address with your keys (<code>https://api.pushover.net/1/messages.json?token=…&amp;user=…</code>), or any address taking JSON. Each problem the bell shows is posted once, when it appears: no traffic for two days, traffic down by half, a spike, a surge of left-out visits, a monitored site down, and back up. Leave empty for none.</span>
       </div>
       {% if project.webhook_secret %}
       <div class="abl-field">

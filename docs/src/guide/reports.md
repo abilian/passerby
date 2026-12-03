@@ -18,6 +18,7 @@ The bell in the top bar counts what needs your look in your own projects, and le
 
 - a project gone silent for 2 days or more;
 - traffic down by half or more;
+- a spike: 50 visits or more in the last 24 hours, three times a day of the week before or more, as when a post is widely shared;
 - visits left out by the filters (bots, hosting networks, spam, blocked countries) at least doubling on the week before;
 - an address marked not found viewed 10 times or more (see [Not found](#not-found));
 - a monitored site down, or with a certificate expiring within 14 days (see [Is the site up?](uptime.md));
@@ -27,7 +28,7 @@ The bell in the top bar counts what needs your look in your own projects, and le
 
 **Dismiss all**, or the ✕ on a row, hides them for a week; those still there then show again. The count can take up to 5 minutes to show a new alert. On the overview, an icon marks a project with alerts, judged over the overview's period, and names them when you point at it. Above the figures, a project's report lists the alerts of that project over the last 7 days.
 
-To have them come to you, give a project a **webhook** on the **Alerts** page of its settings: a Slack, Mattermost or Discord incoming webhook, or any public address taking JSON. For Pushover, the address is `https://api.pushover.net/1/messages.json?token=…&user=…`, with your application's token and your user key. Any other address gets the message as `text`, which Mattermost shows, with its parts: `subject`, `event` (`silence`, `drop`, `surge`, `not-found`, `down` or `up`), `project` (`id` and `name`) and `link`.
+To have them come to you, give a project a **webhook** on the **Alerts** page of its settings: a Slack, Mattermost or Discord incoming webhook, or any public address taking JSON. For Pushover, the address is `https://api.pushover.net/1/messages.json?token=…&user=…`, with your application's token and your user key. Any other address gets the message as `text`, which Mattermost shows, with its parts: `subject`, `event` (`silence`, `drop`, `spike`, `surge`, `not-found`, `down` or `up`), `project` (`id` and `name`) and `link`.
 
 Each post is signed as [Standard Webhooks](https://www.standardwebhooks.com/) describes, with the **signing secret** the settings show: the headers `webhook-id`, `webhook-timestamp` and `webhook-signature`. A receiver of your own checks them with the secret, using that standard's library for its language, and refuses a post that doesn't come from your instance. A new address gets a new secret.
 

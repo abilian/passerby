@@ -31,7 +31,15 @@ if TYPE_CHECKING:
     from passerby.reporting.stats import AsyncStatsService, Overview
 
 Tone = Literal["danger", "warning", "info"]
-Kind = Literal["silence", "drop", "surge", "not-found", "down", "certificate"]
+Kind = Literal[
+    "silence",
+    "drop",
+    "spike",
+    "surge",
+    "not-found",
+    "down",
+    "certificate",
+]
 
 # A project with no counted visit for this long has probably lost its tracker.
 # Past the second limit it isn't news any more: the project is abandoned, and
@@ -41,6 +49,10 @@ SILENCE_FORGOTTEN = timedelta(days=30)
 # Traffic down by at least this share, from at least this many visits.
 DROP_PCT = 50
 DROP_MIN_VISITS = 20
+# The last day's visits, this many times a day of the week before, and at
+# least this many: a post shared widely, a mention in the press.
+SPIKE_TIMES = 3
+SPIKE_MIN_VISITS = 50
 # Visits left out (bots, hosting networks, spam, blocked countries): up by at
 # least this much on the period before, and at least this many. A share of
 # visits left out says nothing: most sites get as many bots as people.
@@ -101,6 +113,19 @@ def project_problems(figures: Overview, now: datetime, tz: str) -> list[Problem]
                 "warning",
                 f"Traffic down {drop}%",
                 f"{num(visits)} visits, against {num(before)} in the period before",
+            )
+        )
+
+    day, usual = figures.last_day, figures.week_before / 7
+    if day >= SPIKE_MIN_VISITS and day >= usual * SPIKE_TIMES:
+        problems.append(
+            Problem(
+                "spike",
+                "info",
+                f"Traffic {day / usual:.0f}\u00d7 the usual" if usual else "Traffic up",
+                f"{num(day)} visits in the last 24 hours, against "
+                + (f"{num(round(usual))} a day" if usual else "none")
+                + " in the week before",
             )
         )
 

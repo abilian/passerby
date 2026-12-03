@@ -84,6 +84,7 @@ BreakdownTable = Literal[
 ]
 SECONDS_PER_DAY = 86400.0
 ONLINE_WINDOW = timedelta(minutes=5)
+DAY, WEEK = timedelta(days=1), timedelta(days=7)
 # What the live page counts: the visits and page views of this long ago.
 LIVE_WINDOW = timedelta(minutes=30)
 # The visits the live page lists, the most recent first.
@@ -321,6 +322,10 @@ class Overview(Summary):
     not_found: tuple[tuple[str, int], ...] = ()
     spark: tuple[int, ...] = ()
     sites: tuple[SiteShare, ...] = ()
+    # Counted visits in the last DAY, and in the WEEK before it, whatever
+    # the period: what a spike is judged on.
+    last_day: int = 0
+    week_before: int = 0
 
 
 # What the report's tables count: page views per value of a page view's
@@ -640,6 +645,7 @@ class AsyncStatsService:
         last_seen = await self._last_seen(ids)
         top_network = await self._top_excluded_networks(ids, period)
         not_found = await self._not_found_counts(ids, period)
+        last_day = await self._last_day(ids)
         return {
             pid: Overview(
                 **vars(current[pid]),
@@ -652,9 +658,30 @@ class AsyncStatsService:
                 not_found=tuple(not_found[pid][:RESULTS_LIMIT]),
                 spark=spark[pid],
                 sites=self._shown_sites(by_id[pid], sites[pid]),
+                last_day=last_day.get(pid, (0, 0))[0],
+                week_before=last_day.get(pid, (0, 0))[1],
             )
             for pid in ids
         }
+
+    async def _last_day(self, ids: list[UUID]) -> dict[UUID, tuple[int, int]]:
+        """Each project's counted visits in the last DAY, and in the WEEK
+        before it, in one pass."""
+        day = Period(self.now - DAY, self.now)
+        today = Visit.started_at >= day.start
+        rows = await self.session.execute(
+            self._visits(
+                select(
+                    Visit.project_id,
+                    func.count(case((today, Visit.id))),
+                    func.count(case((~today, Visit.id))),
+                ),
+                Period(day.start - WEEK, self.now),
+            )
+            .where(Visit.project_id.in_(ids))
+            .group_by(Visit.project_id)
+        )
+        return {pid: (n, before) for pid, n, before in rows.tuples()}
 
     def _shown_sites(
         self, project: Project, sites: tuple[SiteShare, ...]

@@ -300,6 +300,24 @@ async def test_overview_names_the_main_network_left_out(world, stats) -> None:
     assert overview[lab.id].top_excluded_network == (14061, "DigitalOcean", 2)
 
 
+async def test_overview_counts_the_last_day_and_the_week_before(world, stats) -> None:
+    """Whatever the period, for the spike: the counted visits alone."""
+    lab = await world.project("Lab")
+    site = await world.site(lab, "lab.example.com")
+    for hours in (1, 23):  # the last day
+        await world.visit(site, NOW - timedelta(hours=hours))
+    for days in (2, 7):  # the week before it
+        await world.visit(site, NOW - timedelta(days=days))
+    await world.visit(site, NOW - timedelta(days=9))  # before that
+    await world.visit(site, NOW - timedelta(hours=2), excluded=ExcludedReason.HEADLESS)
+
+    overview = await stats.get_overview(
+        [lab], Period.last(timedelta(days=30), NOW), ZoneInfo("UTC")
+    )
+
+    assert (overview[lab.id].last_day, overview[lab.id].week_before) == (2, 2)
+
+
 async def test_overview_splits_a_project_by_site(world, stats) -> None:
     lab = await world.project("Lab")
     a = await world.site(lab, "a.example.com")

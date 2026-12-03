@@ -68,6 +68,39 @@ def test_traffic_drop() -> None:
     assert project_problems(figures(2, 10), NOW, "UTC") == []  # too few to say
 
 
+def test_a_spike_against_the_week_before() -> None:
+    """From the last 24 hours, whatever the period: a day lost in a week."""
+    spike = replace(figures(), last_day=180, week_before=350)  # 50 a day
+
+    [problem] = project_problems(spike, NOW, "UTC")
+
+    assert (problem.kind, problem.tone) == ("spike", "info")
+    assert problem.title == "Traffic 4\u00d7 the usual"
+    assert problem.detail == (
+        "180 visits in the last 24 hours, against 50 a day in the week before"
+    )
+
+
+def test_a_first_busy_day_is_a_spike() -> None:
+    [problem] = project_problems(replace(figures(), last_day=60), NOW, "UTC")
+    assert problem.title == "Traffic up"
+    assert (
+        problem.detail
+        == "60 visits in the last 24 hours, against none in the week before"
+    )
+
+
+def test_a_busy_day_as_usual_is_no_spike() -> None:
+    assert (
+        project_problems(replace(figures(), last_day=140, week_before=350), NOW, "UTC")
+        == []
+    )
+    assert (
+        project_problems(replace(figures(), last_day=40, week_before=7), NOW, "UTC")
+        == []
+    )  # too few
+
+
 def test_a_surge_of_visits_left_out_names_the_main_network() -> None:
     surge = figures(
         54, 50, excluded=140, excluded_before=50, network=(14061, "DigitalOcean", 30)
