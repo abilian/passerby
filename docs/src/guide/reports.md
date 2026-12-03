@@ -89,7 +89,7 @@ Fix the link where it is, or redirect the address. In consent-exempt mode, the c
 ## Ranges
 
 - "Last 24 hours" and "last 7/30/90 days" end now, and compare with the same length of time just before.
-- "Today", "yesterday", "this month" and custom dates follow your timezone, which your browser reports when you use the app.
+- "Today", "yesterday", "this month", "last month", "this year", "last year" and custom dates follow your timezone, which your browser reports when you use the app. Last month and last year end at midnight, and compare with the same number of days just before.
 - "All time" starts on the day of the first visit, imported ones included.
 
 Ranges of two days or less are charted by hour, those over two years by month, the others by day. A custom range covers up to 50 years, from 1990 on; when dates are refused, the menu says why and the report shows the last 30 days.

@@ -160,6 +160,24 @@ class TestResolveRange:
         period = resolve_range("month", NEW_YORK, self.NOW).period
         assert period.start == utc(2026, 6, 1, 4)
 
+    @pytest.mark.parametrize(
+        ("key", "start", "end"),
+        [
+            ("last-month", utc(2026, 4, 30, 22), utc(2026, 5, 31, 22)),
+            ("year", utc(2025, 12, 31, 23), utc(2026, 6, 15, 3)),  # now
+            ("last-year", utc(2024, 12, 31, 23), utc(2025, 12, 31, 23)),
+        ],
+    )
+    def test_past_months_and_years(
+        self, key: str, start: datetime, end: datetime
+    ) -> None:
+        assert resolve_range(key, PARIS, self.NOW).period == Period(start, end)
+
+    def test_last_month_in_january(self) -> None:
+        now = utc(2027, 1, 10, 12)
+        period = resolve_range("last-month", PARIS, now).period
+        assert period == Period(utc(2026, 11, 30, 23), utc(2026, 12, 31, 23))
+
     def test_custom_days_are_inclusive(self) -> None:
         choice = resolve_range(
             "custom", PARIS, self.NOW, start="2026-06-01", end="2026-06-02"

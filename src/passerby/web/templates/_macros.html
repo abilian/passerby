@@ -47,8 +47,8 @@
 <td class="abl-end abl-col--secondary">{{ ("%.1f s" | format(e.load_time / 1000)) if e.load_time is not none else "–" }}</td>
 {% endmacro %}
 
-{# The period picker: rolling ranges and this month as one control; today, yesterday and
-   custom dates in a menu. Reads what routes.projects.range_context provides. #}
+{# The period picker: rolling ranges and this month as one control; the other calendar
+   ranges and custom dates in a menu. Reads what routes.projects.range_context provides. #}
 {% set RANGE_BUTTONS = [("24h", "24 h"), ("7d", "7 days"), ("30d", "30 days"), ("90d", "90 days"), ("all", "All time"), ("month", "This month")] %}
 {% macro range_picker() %}
 <div class="abl-segmented" role="group" aria-label="Period">
@@ -56,12 +56,14 @@
   <a class="abl-segmented__item" href="{{ url_with(range=key, start=None, end=None) }}"{{ ' aria-current="true"' | safe if range.key == key }}>{{ label }}</a>
   {% endfor %}
 </div>
-{% set other = range.key in ("today", "yesterday", "custom") %}
+{% set MENU_RANGES = [("today", "Today"), ("yesterday", "Yesterday"), ("last-month", "Last month"), ("year", "This year"), ("last-year", "Last year")] %}
+{% set other = range.key == "custom" or range.key in MENU_RANGES | map("first") %}
 <details class="abl-dropdown"{{ " open" if range.error }}>
   <summary class="{{ 'abl-btn abl-btn--primary' if other else 'abl-btn' }}">{{ icon("calendar") }} {{ range.label if other else "Custom" }}</summary>
   <div class="abl-menu">
-    <a class="abl-menu__item" href="{{ url_with(range='today', start=None, end=None) }}">Today</a>
-    <a class="abl-menu__item" href="{{ url_with(range='yesterday', start=None, end=None) }}">Yesterday</a>
+    {% for key, label in MENU_RANGES %}
+    <a class="abl-menu__item" href="{{ url_with(range=key, start=None, end=None) }}"{{ ' aria-current="true"' | safe if range.key == key }}>{{ label }}</a>
+    {% endfor %}
     <div class="abl-menu__sep"></div>
     <form class="abl-stack abl-gap-sm" method="get">
       <input type="hidden" name="range" value="custom">

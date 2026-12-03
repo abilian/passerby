@@ -364,6 +364,7 @@ async def test_someone_elses_project_is_not_found(
         ("", "Last 30 days"),
         ("?range=24h", "Last 24 hours"),
         ("?range=yesterday", "Yesterday"),
+        ("?range=last-month", 'aria-current="true">Last month<'),
         ("?range=all", "All time"),
         ("?range=custom&start=2026-06-01&end=2026-06-30", "2026-06-01 to 2026-06-30"),
         ("?range=bogus", "Last 30 days"),

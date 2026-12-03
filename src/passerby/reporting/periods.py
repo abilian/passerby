@@ -111,11 +111,14 @@ ROLLING_RANGES = {
 
 
 # Calendar ranges start at a midnight in the viewer's timezone; "all", at
-# the one before the first visit.
+# the one before the first visit. Those past end at a midnight too.
 CALENDAR_RANGES = {
     "today": "Today",
     "yesterday": "Yesterday",
     "month": "This month",
+    "last-month": "Last month",
+    "year": "This year",
+    "last-year": "Last year",
     "all": "All time",
 }
 
@@ -183,13 +186,17 @@ def resolve_range(
         label, length = ROLLING_RANGES[key]
         return RangeChoice(key, label, Period.last(length, now))
     if key in CALENDAR_RANGES:
-        first_day = {
-            "today": today,
-            "yesterday": today - timedelta(days=1),
-            "month": today.replace(day=1),
-            "all": (first_visit or now).astimezone(tz).date(),
+        month, year = today.replace(day=1), today.replace(month=1, day=1)
+        first_day, end_day = {  # the end's None: now
+            "today": (today, None),
+            "yesterday": (today - timedelta(days=1), today),
+            "month": (month, None),
+            "last-month": ((month - timedelta(days=1)).replace(day=1), month),
+            "year": (year, None),
+            "last-year": (year.replace(year=year.year - 1), year),
+            "all": ((first_visit or now).astimezone(tz).date(), None),
         }[key]
-        end_at = local_midnight(today, tz) if key == "yesterday" else now
+        end_at = now if end_day is None else local_midnight(end_day, tz)
         period = Period(local_midnight(first_day, tz), end_at)
         return RangeChoice(key, CALENDAR_RANGES[key], period)
     if key == "custom":
