@@ -76,10 +76,11 @@ def in_project(project: Project, tool_id: UUID) -> UUID:
 
 
 def open_dump(path: Path) -> TextIO:
-    """A dump file, compressed with gzip or not."""
+    """A dump file, compressed with gzip or not; a byte order mark, which
+    Excel writes, is skipped."""
     if path.suffix == ".gz":
-        return gzip.open(path, "rt", encoding="utf-8")
-    return path.open(encoding="utf-8")
+        return gzip.open(path, "rt", encoding="utf-8-sig")
+    return path.open(encoding="utf-8-sig")
 
 
 @dataclass(frozen=True, slots=True)

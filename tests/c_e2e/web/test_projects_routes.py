@@ -733,7 +733,8 @@ async def test_visit_log_as_csv(litestar_app, owner_cookies, mixed_visits) -> No
 
     assert everything.headers["content-type"].startswith("text/csv")
     assert 'filename="visits-lab.csv"' in everything.headers["content-disposition"]
-    rows = list(csv.reader(io.StringIO(everything.text)))
+    assert everything.text.startswith("\ufeff")  # for Excel: UTF-8
+    rows = list(csv.reader(io.StringIO(everything.text[1:])))
     assert rows[0][:4] == ["started_utc", "duration_s", "pages", "entry_page"]
     assert {row[3] for row in rows[1:]} == {"/counted", "/bot"}
     assert {row[-1] for row in rows[1:]} == {"bounce", "bot-ua"}

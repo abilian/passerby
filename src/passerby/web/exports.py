@@ -5,12 +5,13 @@ from __future__ import annotations
 import csv
 import io
 import re
+from collections.abc import AsyncIterable
 from typing import TYPE_CHECKING, Any
 
 from litestar.response import Stream
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncIterable, Iterable, Sequence
+    from collections.abc import AsyncIterator, Iterable, Sequence
 
 
 def slugify(name: str) -> str:
@@ -37,10 +38,26 @@ def csv_line(values: Sequence[Any]) -> str:
     return out.getvalue()
 
 
+# Without a byte order mark, Excel reads a CSV file in the system's code
+# page: accented letters come out garbled.
+BOM = "\ufeff"
+
+
+async def _marked(lines: AsyncIterable[str] | Iterable[str]) -> AsyncIterator[str]:
+    yield BOM
+    if isinstance(lines, AsyncIterable):
+        async for line in lines:
+            yield line
+    else:
+        for line in lines:
+            yield line
+
+
 def csv_download(lines: AsyncIterable[str] | Iterable[str], filename: str) -> Stream:
-    """A CSV file, sent as it is written, under `filename`."""
+    """A CSV file, sent as it is written, under `filename`, that Excel
+    opens in UTF-8."""
     return Stream(
-        lines,
+        _marked(lines),
         media_type="text/csv; charset=utf-8",
         headers={"content-disposition": f'attachment; filename="{filename}"'},
     )

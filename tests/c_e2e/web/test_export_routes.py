@@ -21,7 +21,8 @@ pytestmark = pytest.mark.anyio
 
 def rows(response) -> list[list[str]]:
     assert response.headers["content-type"].startswith("text/csv")
-    return list(csv.reader(io.StringIO(response.text)))
+    assert response.text.startswith("\ufeff")  # for Excel: UTF-8
+    return list(csv.reader(io.StringIO(response.text.removeprefix("\ufeff"))))
 
 
 async def test_a_table_in_full(litestar_app, db_session, owner, owner_cookies) -> None:

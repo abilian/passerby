@@ -92,3 +92,12 @@ async def test_a_file_that_isnt_one(world, db_session, project, tmp_path) -> Non
         )
         with pytest.raises(DumpError):
             await importer.run()
+
+
+async def test_a_file_saved_by_excel(world, db_session, project, tmp_path) -> None:
+    """Excel's "CSV UTF-8" starts with a byte order mark."""
+    path = write(tmp_path, "\ufeff" + CSV)
+
+    report = await CsvImporter(db_session, path, world.organization_id, project).run()
+
+    assert report.visits == 4
