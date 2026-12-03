@@ -191,7 +191,14 @@ async def test_update_settings(litestar_app, db_session, owner, owner_cookies) -
         )
         privacy = await client.post(
             settings + "privacy/",
-            data={"ignored_ips": "10.0.0.0/8", "retention_days": "400"},
+            data={
+                "ignored_ips": "10.0.0.0/8",
+                "ignored_paths": "/admin/*\nhttps://example.com/preview/*, /admin/*",
+                "retention_days": "400",
+            },
+        )
+        not_a_path = await client.post(
+            settings + "privacy/", data={"ignored_paths": "admin"}
         )
 
     assert general.headers["location"] == settings + "?saved=1"
@@ -201,7 +208,10 @@ async def test_update_settings(litestar_app, db_session, owner, owner_cookies) -
     assert project.name == "Renamed"
     assert not project.respect_dnt  # unticked checkbox
     assert project.ignored_ips == "10.0.0.0/8"
+    assert project.ignored_paths == "/admin/*, /preview/*"
     assert project.retention_days == 400
+    assert not_a_path.status_code == 400
+    assert "write it like /preview/*" in not_a_path.text
     patterns = db_session.scalars(select(HostPattern.pattern)).all()
     assert sorted(patterns) == ["keep.example.com", "new.example.com"]
 

@@ -3,6 +3,7 @@ their fields, the limit on password attempts, and the range picker."""
 
 from __future__ import annotations
 
+import re
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Annotated, Any
 from urllib.parse import parse_qs, urlencode, urlsplit
@@ -171,6 +172,29 @@ def parse_country_codes(text: str) -> list[str]:
 
 def parse_countries(text: str) -> str:
     return ", ".join(parse_country_codes(text))
+
+
+# Enough for a site's back office and previews; longer is a mistake.
+MAX_IGNORED_PATHS = 50
+MAX_IGNORED_PATH = 200
+
+
+def parse_paths(text: str) -> str:
+    """Paths to ignore, comma-separated or one per line; `*` matches
+    anything. A whole address is cut to its path."""
+    paths = []
+    for item in re.split(r"[,\s]+", text.strip()):
+        if not item:
+            continue
+        path = urlsplit(item).path if "://" in item else item
+        if not path.startswith("/") or len(path) > MAX_IGNORED_PATH:
+            msg = f"Not a path: {item!r} (write it like /preview/*)."
+            raise FormError(msg)
+        paths.append(path)
+    if len(paths) > MAX_IGNORED_PATHS:
+        msg = f"{MAX_IGNORED_PATHS} paths at most."
+        raise FormError(msg)
+    return ", ".join(dict.fromkeys(paths))
 
 
 def parse_domain(text: str) -> str:

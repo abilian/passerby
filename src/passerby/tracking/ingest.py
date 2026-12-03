@@ -81,6 +81,7 @@ class Outcome(enum.Enum):
     INACTIVE = "inactive"
     DNT = "dnt"
     IGNORED_IP = "ignored-ip"
+    IGNORED_PATH = "ignored-path"
     # A heartbeat whose page view isn't in a current visit: the visit ended
     # (a tab hidden for long, a new day's salt), and it starts no new one.
     EXPIRED = "expired"
@@ -232,7 +233,7 @@ class Ingestor:
         if origin is not None and normalize_hostname(host_of(origin)) != hostname:
             return Outcome.FORGED
 
-        admitted = await self._admit(hit, hostname, now)
+        admitted = await self._admit(hit, hostname, url.path or "/", now)
         if isinstance(admitted, Outcome):
             return admitted
         site = await get_site(self.db, admitted, hostname)
@@ -241,7 +242,9 @@ class Ingestor:
         _note_optout(site, hit, url.path or "/", now)
         return await self._store(admitted, site, hit, url, now)
 
-    async def _admit(self, hit: Hit, hostname: str, now: datetime) -> Project | Outcome:
+    async def _admit(
+        self, hit: Hit, hostname: str, path: str, now: datetime
+    ) -> Project | Outcome:
         """The project to record the hit in, or why it isn't recorded."""
         project = await find_project(self.db, hostname)
         if project is None:
@@ -251,11 +254,7 @@ class Ingestor:
             return Outcome.UNCLAIMED
         if not project.is_active:
             return Outcome.INACTIVE
-        if hit.dnt and project.respect_dnt:
-            return Outcome.DNT
-        if hit.ip and _in_networks(hit.ip, project):
-            return Outcome.IGNORED_IP
-        return project
+        return _dropped(project, hit, path) or project
 
     async def _store(
         self,
@@ -449,5 +448,12 @@ def _note_optout(site: Site, hit: Hit, path: str, now: datetime) -> None:
         site.optout_path, site.optout_seen_at = path, now
 
 
-def _in_networks(ip: IPAddress, project: Project) -> bool:
-    return any(ip in network for network in project.get_ignored_networks())
+def _dropped(project: Project, hit: Hit, path: str) -> Outcome | None:
+    """Why the project's own settings drop the hit, if they do."""
+    if hit.dnt and project.respect_dnt:
+        return Outcome.DNT
+    if hit.ip and any(hit.ip in net for net in project.get_ignored_networks()):
+        return Outcome.IGNORED_IP
+    if project.ignores_path(path):
+        return Outcome.IGNORED_PATH
+    return None

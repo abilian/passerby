@@ -20,7 +20,13 @@ from passerby.config import Settings
 from passerby.db import utcnow
 from passerby.projects.models import Project, UnclaimedHost
 from passerby.reporting.stats import _as_utc
-from passerby.tracking.ingest import _in_networks, get_device_type, is_dnt_enabled
+from passerby.tracking.ingest import (
+    Hit,
+    Outcome,
+    _dropped,
+    get_device_type,
+    is_dnt_enabled,
+)
 from passerby.tracking.models import Event, Visit
 from passerby.web.auth.api_auth import get_bearer_token
 from passerby.web.auth.guards import get_current_user
@@ -275,8 +281,9 @@ class TestIgnoredIPMatching:
         ],
     )
     def test_in_networks(self, ignored: str, ip: str, expected: bool) -> None:
-        project = Project(name="p", ignored_ips=ignored)
-        assert _in_networks(ip_address(ip), project) is expected
+        project = Project(name="p", ignored_ips=ignored, ignored_paths="")
+        hit = Hit(url="https://example.com/", ip=ip_address(ip))
+        assert (_dropped(project, hit, "/") is Outcome.IGNORED_IP) is expected
 
 
 def _request(

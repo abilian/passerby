@@ -12,6 +12,7 @@ To measure without a consent banner, under the CNIL's exemption, see [No consent
 - Visitors who opt out, with the switch on the site's privacy page, are not recorded.
 - Visitors sending Do Not Track or Global Privacy Control are not recorded (a project setting, on by default).
 - Visits from the project's ignored IP networks (your office, say) are not recorded.
+- Page views and events on the project's ignored paths (`/admin/*`, `/preview/*`) are not recorded. Those already recorded stay.
 
 ## How long data is kept
 

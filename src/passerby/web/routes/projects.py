@@ -67,6 +67,7 @@ from passerby.web.forms import (
     parse_countries,
     parse_labels,
     parse_networks,
+    parse_paths,
     parse_patterns,
     parse_retention,
     parse_webhook,
@@ -105,6 +106,7 @@ class PrivacyForm:
     respect_dnt: str = ""
     consent_exempt: str = ""
     ignored_ips: str = ""
+    ignored_paths: str = ""
     blocked_countries: str = ""
     excluded_asns: str = ""
     retention_days: str = ""
@@ -216,6 +218,7 @@ def apply_privacy(project: Project, form: PrivacyForm, *, may_delete: bool) -> N
     those who may delete the project may shorten its retention: the next
     purge deletes the visits past it."""
     ignored_ips = parse_networks(form.ignored_ips)
+    ignored_paths = parse_paths(form.ignored_paths)
     blocked_countries = parse_countries(form.blocked_countries)
     excluded_asns = parse_asns(form.excluded_asns)
     retention_days = parse_retention(form.retention_days)
@@ -227,6 +230,7 @@ def apply_privacy(project: Project, form: PrivacyForm, *, may_delete: bool) -> N
     project.respect_dnt = bool(form.respect_dnt)
     project.consent_exempt = bool(form.consent_exempt)
     project.ignored_ips = ignored_ips
+    project.ignored_paths = ignored_paths
     project.blocked_countries = blocked_countries
     project.excluded_asns = excluded_asns
     project.retention_days = retention_days
@@ -262,6 +266,7 @@ FORMS: dict[str, Callable[[Project, Sidebar], Any]] = {
         respect_dnt="on" if p.respect_dnt else "",
         consent_exempt="on" if p.consent_exempt else "",
         ignored_ips=p.ignored_ips,
+        ignored_paths=p.ignored_paths,
         blocked_countries=p.blocked_countries,
         excluded_asns=p.excluded_asns,
         retention_days=str(p.retention_days or ""),

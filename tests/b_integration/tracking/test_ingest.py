@@ -247,6 +247,21 @@ async def test_ignored_ip(db_session, ingestor) -> None:
     assert await ingestor.record(hit(), NOW) is Outcome.IGNORED_IP
 
 
+async def test_ignored_paths(db_session, ingestor) -> None:
+    await make_project(db_session, "*.lab.example.com", ignored_paths="/admin/*, /p")
+
+    ignored = [
+        await ingestor.record(hit(url), NOW)
+        for url in (
+            "https://a.lab.example.com/admin/users",
+            "https://a.lab.example.com/p?x=1",
+            "https://a.lab.example.com/page",  # not /p
+        )
+    ]
+
+    assert ignored == [Outcome.IGNORED_PATH, Outcome.IGNORED_PATH, Outcome.RECORDED]
+
+
 async def test_a_hostname_moved_to_another_project_gets_a_site_there(
     db_session, ingestor
 ) -> None:

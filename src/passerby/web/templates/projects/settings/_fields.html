@@ -62,6 +62,11 @@
       <input class="abl-input" id="ignored" name="ignored_ips" value="{{ form.ignored_ips }}" placeholder="203.0.113.0/24, 2001:db8::/32" aria-describedby="ignored-help">
       <span class="abl-help" id="ignored-help">Comma-separated. Visits from these networks (your office) are not recorded at all.</span>
     </div>
+    <div class="abl-field">
+      <label class="abl-label" for="ignored-paths">Ignored paths</label>
+      <input class="abl-input" id="ignored-paths" name="ignored_paths" value="{{ form.ignored_paths }}" placeholder="/admin/*, /preview/*" aria-describedby="ignored-paths-help">
+      <span class="abl-help" id="ignored-paths-help">Comma-separated; <code>*</code> matches anything. Page views and events on these paths are not recorded at all. Those already recorded stay.</span>
+    </div>
   </div>
 </div>
 

@@ -6,6 +6,7 @@ import enum
 import ipaddress
 import re
 from datetime import datetime
+from fnmatch import fnmatchcase
 from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 from uuid import UUID
@@ -136,6 +137,9 @@ class Project(UUIDAuditBase):
     consent_exempt: Mapped[bool] = mapped_column(default=False, server_default=false())
     # Comma-separated CIDR networks whose traffic is dropped (our own offices).
     ignored_ips: Mapped[str] = mapped_column(default="")
+    # Comma-separated paths whose hits are dropped, `*` matching anything:
+    # `/preview/*`.
+    ignored_paths: Mapped[str] = mapped_column(default="", server_default="")
     # Comma-separated ISO 3166-1 alpha-2 codes whose traffic is tagged.
     blocked_countries: Mapped[str] = mapped_column(default="")
     # Comma-separated AS numbers of hosting networks whose traffic is tagged,
@@ -186,6 +190,11 @@ class Project(UUIDAuditBase):
 
     def get_ignored_networks(self) -> list[IPv4Network | IPv6Network]:
         return parse_network_list(self.ignored_ips)
+
+    def ignores_path(self, path: str) -> bool:
+        return any(
+            fnmatchcase(path, p.strip()) for p in self.ignored_paths.split(",") if p
+        )
 
     def get_blocked_countries(self) -> set[str]:
         return {
