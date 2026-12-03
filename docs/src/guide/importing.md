@@ -1,6 +1,6 @@
 # Importing history
 
-Moving from Umami, Matomo or [any other tool](#from-any-tool-a-csv-file), you keep your history: years of page views come into your projects, and where both tools tracked a site, each period is counted once.
+Moving from Umami, Matomo, [Plausible](#from-plausible) or [any other tool](#from-any-tool-a-csv-file), you keep your history: years of page views come into your projects, and where both tools tracked a site, each period is counted once.
 
 The import reads a dump of the tool's database: Umami's PostgreSQL database as plain SQL, Matomo's MySQL or MariaDB database with `--hex-blob`. Either can be gzipped. Import Umami before Matomo.
 
@@ -64,5 +64,11 @@ time,url,referrer,count
 2024-05-01,https://example.com/,https://www.google.com/,42
 2024-05-01,https://example.com/pricing,,7
 ```
+
+### From Plausible
+
+The zip file of CSV files that Plausible's site settings export imports as it is: by upload, from the command line or through the API. The page views per page and day come in, each as a one-page visit, from the `imported_pages` file. Sources, countries and devices sit in other files of the export, which don't say which page they go with, so they are left out.
+
+### Where it goes
 
 A CSV import comes last in the order above: on each site, it stops where our tracker, Umami or Matomo started. Uploaded from the settings page, a file fills that project alone: rows of other hostnames are skipped and listed. From the command line, each row goes to the project claiming its hostname, as with the other tools, and creates no project. Importing a file again, or another one, replaces what the last CSV import brought to the projects it fills: put the whole history in one file.

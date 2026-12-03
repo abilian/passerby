@@ -12,6 +12,9 @@ the columns, in any order; `time`, and `url` or `hostname`, are required:
 - event: a custom event's name, the row then no page view
 - country: ISO 3166 code; browser, os: as the tool names them
 
+Plausible's export, a zip file, is read as it is: its imported_pages file
+names `date`, `page` and `pageviews`, read as time, path and count.
+
 A row that isn't one (no time, no hostname, a count that isn't a number)
 stops the import with DumpError, giving its line.
 """
@@ -20,8 +23,11 @@ from __future__ import annotations
 
 import csv
 import gzip
+import io
+import zipfile
+from contextlib import contextmanager
 from datetime import UTC, datetime, time
-from pathlib import Path
+from pathlib import Path, PurePath
 from tempfile import NamedTemporaryFile
 from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
@@ -33,7 +39,8 @@ from passerby.tracking.models import DeviceType, EventType, Source
 from .base import DumpError, Hit, Importer, Report, Visitor, open_dump
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Generator, Iterator
+    from typing import TextIO
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -46,6 +53,31 @@ NOON = time(12, tzinfo=UTC)
 # The visits are held in memory while read: a count past this is a mistake.
 MAX_COUNT = 1_000_000
 GZIP_MAGIC = b"\x1f\x8b"
+# Other tools' names for our columns, when the file doesn't use ours.
+ALIASES = {"date": "time", "page": "path", "pageviews": "count"}
+# In Plausible's export, the page views per page and day.
+PLAUSIBLE_PAGES = "imported_pages"
+
+
+@contextmanager
+def open_csv(path: Path) -> Generator[TextIO]:
+    """The file, gzipped or not; or, in a zip file (Plausible's export), its
+    page views."""
+    if not zipfile.is_zipfile(path):
+        with open_dump(path) as f:
+            yield f
+        return
+    with zipfile.ZipFile(path) as archive:
+        names = [
+            name
+            for name in archive.namelist()
+            if PurePath(name).name.startswith(PLAUSIBLE_PAGES)
+        ]
+        if len(names) != 1:
+            msg = f"a zip file holds one {PLAUSIBLE_PAGES} file: Plausible's export"
+            raise DumpError(msg)
+        with io.TextIOWrapper(archive.open(names[0]), encoding="utf-8-sig") as f:
+            yield f
 
 
 def parse_time(value: str) -> datetime:
@@ -112,16 +144,27 @@ class CsvImporter(Importer):
 
     def hits(self) -> Iterator[Hit]:
         try:
-            with open_dump(self.path) as f:
+            with open_csv(self.path) as f:
                 rows = csv.DictReader(f)
-                fields = set(rows.fieldnames or ())
+                names = rows.fieldnames or []
+                rows.fieldnames = [
+                    ALIASES[n] if n in ALIASES and ALIASES[n] not in names else n
+                    for n in names
+                ]
+                fields = set(rows.fieldnames)
                 if "time" not in fields or not fields & {"url", "hostname"}:
                     msg = "the header names no time column, or no url nor hostname"
                     raise DumpError(msg)
                 for row in rows:
                     yield from row_hits(rows.line_num, row)
-        # Not text, a broken gzip file: not a CSV file either.
-        except (UnicodeDecodeError, gzip.BadGzipFile, EOFError, csv.Error) as e:
+        # Not text, a broken gzip or zip file: not a CSV file either.
+        except (
+            UnicodeDecodeError,
+            gzip.BadGzipFile,
+            zipfile.BadZipFile,
+            EOFError,
+            csv.Error,
+        ) as e:
             raise DumpError(str(e)) from e
 
 

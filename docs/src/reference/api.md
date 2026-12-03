@@ -20,7 +20,7 @@ A token acts as its account, and reaches the projects it owns. It only reads unl
 | `GET /api/v1/projects/{id}/visits` | Its visits, the latest first, those left out included |
 | `GET /api/v1/projects/{id}/events` | Its events, the latest first |
 | `POST /api/v1/projects/{id}/notes` | Adds a note to the chart: `{"text": "Release 2.0", "at": "2024-05-01T10:00"}`, `at` being now by default. Writes |
-| `POST /api/v1/projects/{id}/hits/import` | Imports the body, a [CSV file](../guide/importing.md#from-any-tool-a-csv-file), gzipped or not, up to 10 MB, into the project, in place of the last CSV import. Returns the visits and events imported, and the page views skipped by hostname. Writes |
+| `POST /api/v1/projects/{id}/hits/import` | Imports the body, a [CSV file](../guide/importing.md#from-any-tool-a-csv-file), gzipped or not, or Plausible's export, up to 10 MB, into the project, in place of the last CSV import. Returns the visits and events imported, and the page views skipped by hostname. Writes |
 
 A deploy script can mark each release on the chart:
 

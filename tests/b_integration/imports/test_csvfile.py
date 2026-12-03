@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import zipfile
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
@@ -101,3 +102,38 @@ async def test_a_file_saved_by_excel(world, db_session, project, tmp_path) -> No
     report = await CsvImporter(db_session, path, world.organization_id, project).run()
 
     assert report.visits == 4
+
+
+PLAUSIBLE_PAGES = """\
+"date","visitors","pageviews","exits","time_on_page","hostname","page"
+"2024-05-01",2,3,1,40,"lab.example.com","/pricing"
+"2024-05-02",1,0,0,0,"lab.example.com","/"
+"""
+
+
+async def test_plausibles_export(world, db_session, project, tmp_path) -> None:
+    """The zip file as Plausible gives it: the page views per page and day
+    are imported, the other files left."""
+    path = tmp_path / "plausible_export.zip"
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("imported_visitors_20240501_20240502.csv", "date,visitors\n")
+        archive.writestr("imported_pages_20240501_20240502.csv", PLAUSIBLE_PAGES)
+
+    report = await CsvImporter(db_session, path, world.organization_id, project).run()
+
+    assert (report.visits, report.events) == (3, 3)
+    paths = await db_session.scalars(
+        select(Event.path).where(Event.source == Source.CSV)
+    )
+    assert set(paths) == {"/pricing"}
+
+
+async def test_a_zip_file_without_plausibles_pages(
+    world, db_session, project, tmp_path
+) -> None:
+    path = tmp_path / "other.zip"
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("hits.csv", CSV)
+
+    with pytest.raises(DumpError, match="Plausible's export"):
+        await CsvImporter(db_session, path, world.organization_id, project).run()

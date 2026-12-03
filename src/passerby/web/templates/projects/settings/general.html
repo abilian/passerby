@@ -53,10 +53,10 @@
         {% if import_error %}<div class="abl-alert abl-tone-danger" role="alert"><div class="abl-alert__desc">{{ import_error }}</div></div>{% endif %}
         {% if import_report %}<div class="abl-alert abl-tone-success" role="status"><div class="abl-alert__desc">Imported {{ num(import_report.visits) }} visits, {{ num(import_report.events) }} page views and events.{% if import_report.unclaimed %} Skipped those of {{ import_report.unclaimed | list | join(", ") }}: not this project's hostnames.{% endif %}{% if import_report.after_cutoff %} Skipped those of {{ import_report.after_cutoff | list | join(", ") }} from when this app or another import recorded the site.{% endif %}</div></div>{% endif %}
         <form class="abl-stack abl-gap-sm" method="post" action="/projects/{{ project.id }}/import/" enctype="multipart/form-data">
-          <input class="abl-input" name="data" type="file" accept=".csv,.gz,text/csv" aria-label="CSV file" required>
+          <input class="abl-input" name="data" type="file" accept=".csv,.gz,.zip,text/csv" aria-label="CSV file" required>
           <div><button class="abl-btn abl-btn--sm">{{ icon("upload") }} Import</button></div>
         </form>
-        <p class="abl-help">A CSV file of page views, or of daily figures, from any tool. Its header names the columns: <code>time</code> and <code>url</code> (or <code>hostname</code> and <code>path</code>); then, if known, <code>referrer</code>, <code>visit</code>, <code>count</code>, <code>event</code>, <code>country</code>, <code>browser</code>, <code>os</code>. A new file replaces the last one's history. Up to 10 MB; larger files go through the command line.</p>
+        <p class="abl-help">A CSV file of page views, or of daily figures, from any tool. Its header names the columns: <code>time</code> and <code>url</code> (or <code>hostname</code> and <code>path</code>); then, if known, <code>referrer</code>, <code>visit</code>, <code>count</code>, <code>event</code>, <code>country</code>, <code>browser</code>, <code>os</code>. Plausible's export, its zip file, as it is. A new file replaces the last one's history. Up to 10 MB; larger files go through the command line.</p>
       </div>
     </div>
     <div class="abl-card abl-card--status abl-tone-danger">

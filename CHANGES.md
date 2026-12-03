@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **Last month, this year and last year**, in the period menu, in your timezone.
+- **Plausible's export** imports as it is, the zip file: the page views per page and day.
 
 ### Changed
 
