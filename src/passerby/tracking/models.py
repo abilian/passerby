@@ -32,6 +32,7 @@ class Source(enum.StrEnum):
     NATIVE = "native"
     UMAMI = "umami"
     MATOMO = "matomo"
+    CSV = "csv"
 
 
 class EventType(enum.StrEnum):

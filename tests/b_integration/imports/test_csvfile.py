@@ -1,0 +1,94 @@
+"""Importing a CSV file into a real database."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+from typing import TYPE_CHECKING
+
+import pytest
+from sqlalchemy import select
+
+from passerby.imports.base import DumpError
+from passerby.imports.csvfile import CsvImporter
+from passerby.projects.models import HostPattern, Project
+from passerby.tracking.models import Event, EventType, Source, Visit
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+pytestmark = pytest.mark.anyio
+
+CSV = """\
+time,url,referrer,visit,count,event
+2024-05-01T10:00:00Z,https://lab.example.com/?utm_source=news&email=a,https://www.google.com/search?q=x,a,,
+2024-05-01T10:02:00Z,https://lab.example.com/pricing,,a,,
+2024-05-01T10:03:00Z,https://lab.example.com/pricing,,a,,signup
+2024-05-02,https://lab.example.com/blog,,,3,
+2024-05-02,https://other.example.org/,,,1,
+"""
+
+
+def write(tmp_path: Path, text: str) -> Path:
+    path = tmp_path / "hits.csv"
+    path.write_text(text)
+    return path
+
+
+@pytest.fixture
+async def project(world) -> Project:
+    return await world.project(
+        "Lab", host_patterns=[HostPattern(pattern="lab.example.com")]
+    )
+
+
+async def test_page_views_and_daily_figures(
+    world, db_session, project, tmp_path
+) -> None:
+    other = await world.project(
+        "Other", host_patterns=[HostPattern(pattern="other.example.org")]
+    )
+    path = write(tmp_path, CSV)
+
+    report = await CsvImporter(db_session, path, world.organization_id, project).run()
+    again = await CsvImporter(db_session, path, world.organization_id, project).run()
+
+    assert (report.visits, report.events) == (4, 6)
+    assert report.unclaimed == {"other.example.org": 1}  # not the project's
+    assert again.visits == 4
+    visits = list(
+        await db_session.scalars(
+            select(Visit).where(Visit.source == Source.CSV).order_by(Visit.started_at)
+        )
+    )
+    assert len(visits) == 4  # replaced, not added
+    first = visits[0]
+    assert (first.entry_path, first.entry_query, first.exit_path) == (
+        "/",
+        "utm_source=news",
+        "/pricing",
+    )
+    assert not first.is_bounce
+    assert visits[1].started_at == datetime(2024, 5, 2, 12, tzinfo=UTC)
+    assert {v.project_id for v in visits} == {project.id}
+    events = list(
+        await db_session.scalars(select(Event).where(Event.source == Source.CSV))
+    )
+    assert [e.name for e in events if e.type is EventType.CUSTOM] == ["signup"]
+    assert {e.referrer_host for e in events} == {"google.com", ""}
+    assert not await db_session.scalar(
+        select(Visit).where(Visit.project_id == other.id)
+    )
+
+
+async def test_a_file_that_isnt_one(world, db_session, project, tmp_path) -> None:
+    for text in (
+        "date,page\n2024-05-01,/\n",
+        "time,hostname\n,lab.example.com\n",
+        "time,hostname,count\n2024-05-01,lab.example.com,many\n",
+        "time,hostname\nyesterday,lab.example.com\n",
+    ):
+        importer = CsvImporter(
+            db_session, write(tmp_path, text), world.organization_id, project
+        )
+        with pytest.raises(DumpError):
+            await importer.run()

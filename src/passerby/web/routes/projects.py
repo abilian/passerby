@@ -27,6 +27,8 @@ from passerby.alerts.models import PostedAlert, ReportRecipient, ReportSubscript
 from passerby.alerts.send import webhook_secret
 from passerby.db import utcnow
 from passerby.housekeeping.health import exemption_checks, monitoring
+from passerby.imports.base import DumpError
+from passerby.imports.csvfile import import_into
 from passerby.liveness.models import Incident, LivenessCheck
 from passerby.liveness.status import uptimes, watchable
 from passerby.organizations.access import Access, guests
@@ -288,12 +290,12 @@ async def settings_page(
     form: Any = None,
     *,
     status_code: int = 200,
-    **messages: str,
+    **messages: object,
 ) -> Template:
     """One page of the project's settings, with its form as given (or as
     saved), and what went wrong or was refused (`error`, `icon_error`,
     `guest_error`, `embed_error` with its `embed_link`, `recipient_error`,
-    `goal_error`, `funnel_error`)."""
+    `goal_error`, `funnel_error`, `import_error`), or done (`import_report`)."""
     # ponytail: each page loads what any page shows; a few small queries.
     sites = await project_sites(db, project)
     context = {
@@ -754,6 +756,31 @@ class ProjectsController(Controller):
             )
         set_icon(project, icon, uploaded=True)
         return Redirect(path=settings_url(project))
+
+    @post("/{project_id:uuid}/import/")
+    @inject
+    async def import_csv(
+        self,
+        user: FromDishka[User],
+        sidebar: FromDishka[Sidebar],
+        project: FromDishka[Project],
+        db: FromDishka[AsyncSession],
+        data: Annotated[UploadFile, Body(media_type=RequestEncodingType.MULTI_PART)],
+    ) -> Template:
+        """Import a CSV file's page views into this project alone
+        (passerby.imports.csvfile), in place of the last file's."""
+        # ponytail: imported in the request, under its size limit; a job if
+        # files outgrow it.
+        report, error = None, ""
+        try:
+            report = await import_into(project, db, await data.read())
+        except DumpError as e:
+            error = f"Not a CSV file of page views: {e}."
+        return await settings_page(
+            db, user, sidebar, project, "",
+            import_report=report, import_error=error,
+            status_code=400 if error else 200,
+        )  # fmt: skip
 
     @post("/{project_id:uuid}/icon/fetch/")
     @inject

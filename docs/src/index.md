@@ -38,7 +38,7 @@ A bell counts [what deserves your attention](guide/reports.md#needs-attention): 
 
 ## Your history comes along
 
-The app imports years of history from [Umami and Matomo](guide/importing.md). Where both tracked the same site, each period is counted once.
+The app imports years of history from [Umami, Matomo or a CSV file](guide/importing.md). Where both tracked the same site, each period is counted once.
 
 ## Where to start
 

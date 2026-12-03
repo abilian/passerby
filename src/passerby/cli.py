@@ -42,6 +42,7 @@ from passerby.demo.traffic import (
 from passerby.housekeeping.reapply import reapply_rules
 from passerby.housekeeping.retention import purge
 from passerby.imports.base import DumpError
+from passerby.imports.csvfile import CsvImporter
 from passerby.imports.matomo import MatomoImporter
 from passerby.imports.umami import UmamiImporter
 from passerby.organizations.access import Access
@@ -381,6 +382,11 @@ def build_parser() -> argparse.ArgumentParser:
             MatomoImporter,
             "a Matomo MySQL dump (mysqldump --hex-blob)",
             "our tracker or Umami",
+        ),
+        (
+            CsvImporter,
+            "a CSV file of page views or daily figures, from any tool",
+            "our tracker, Umami or Matomo",
         ),
     ):
         source = sources.add_parser(importer.source, help=f"from {dump}")

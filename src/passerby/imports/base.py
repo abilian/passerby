@@ -9,8 +9,9 @@ what the tool knew of its visit. The rest is the same for every source:
   Hostnames no project claims (staging sites, localhost…) are skipped and
   reported: add patterns and import again to include them.
 - On each site, an import stops at the first visit of a source that comes
-  before it in SOURCES (our tracker, then Umami, then Matomo), so a period
-  two tools tracked isn't counted twice. Import Umami before Matomo.
+  before it in SOURCES (our tracker, then Umami, then Matomo, then CSV
+  files), so a period two tools tracked isn't counted twice. Import Umami
+  before Matomo.
 - A visit spanning projects keeps its first part.
 - The filtering rules judge what the tools kept: the browser's name, the
   country and the entry referrer; no IP address, so no network.
@@ -62,7 +63,7 @@ if TYPE_CHECKING:
 BATCH_SIZE = 5000
 
 # On each site, an import stops where a source before it starts.
-SOURCES = (Source.NATIVE, Source.UMAMI, Source.MATOMO)
+SOURCES = (Source.NATIVE, Source.UMAMI, Source.MATOMO, Source.CSV)
 
 
 class DumpError(Exception):
@@ -163,10 +164,21 @@ class _Visit:
 class Importer(ABC):
     source: ClassVar[Source]
 
-    def __init__(self, db: AsyncSession, path: Path, organization_id: str) -> None:
+    def __init__(
+        self,
+        db: AsyncSession,
+        path: Path,
+        organization_id: str,
+        project: Project | None = None,
+    ) -> None:
+        """Into the projects claiming the hits' hostnames, those made for the
+        tool's websites in the organization; with `project`, into it alone,
+        the others' hostnames reported as unclaimed (an import by one
+        project's owner, from the app)."""
         self.db = db
         self.path = path
         self.organization_id = organization_id
+        self.project = project
         self.report = Report()
         self._targets: dict[str, _Target | None] = {}
         self._sites: dict[str, Site] = {}
@@ -278,6 +290,8 @@ class Importer(ABC):
     async def _target(self, hostname: str) -> _Target | None:
         if hostname not in self._targets:
             project = await find_project(self.db, hostname) if hostname else None
+            if self.project is not None and project and project.id != self.project.id:
+                project = None
             target = None
             if project is not None:
                 before = SOURCES[: SOURCES.index(self.source)]

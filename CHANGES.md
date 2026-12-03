@@ -13,6 +13,7 @@ Three things may stop working. A site watched on an address of the server's netw
 
 ### Added
 
+- **Importing a CSV file** of page views or daily figures, from any tool: on a project's settings page, or with `passerby import csv`.
 - **Public pages**: a status page of the monitored sites, with their uptime over 24 hours to 90 days and their incidents, and images for any page: an uptime badge, a visit counter and a card of the last 30 days.
 - **Domain names' expiry**: asked of their registries once a day, through RDAP. A name that expires within 30 days shows on the bell.
 - **A password on a share link**: whoever opens the link gives it once. Their browser then keeps the link open for a month, until the password changes. The tables as CSV ask for it too.

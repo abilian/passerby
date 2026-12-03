@@ -1577,3 +1577,34 @@ async def test_a_projects_pages_reach_none_of_anothers_rows(
         "https://theirs.example.com/",
     )
     assert db_session.get_one(ShareLink, rows["share"].id).embed_on == ""
+
+
+async def test_import_a_csv_file(
+    litestar_app, db_session, owner, owner_cookies
+) -> None:
+    """Into this project alone: another's hostnames are skipped."""
+    project = make_project(db_session, owner, "example.com")
+    other = make_project(db_session, owner, "other.org", name="Other")
+    hits = (
+        b"time,hostname,path,count\n"
+        b"2024-05-01,example.com,/,2\n"
+        b"2024-05-01,other.org,/,1\n"
+    )
+
+    async with AsyncTestClient(app=litestar_app, cookies=owner_cookies) as client:
+        done = await client.post(
+            f"/projects/{project.id}/import/", files={"data": ("hits.csv", hits)}
+        )
+        refused = await client.post(
+            f"/projects/{project.id}/import/", files={"data": ("x.csv", b"\xff\xfe")}
+        )
+
+    assert done.status_code == 200
+    assert "Imported 2 visits" in done.text
+    assert "Skipped those of other.org" in done.text
+    assert refused.status_code == 400
+    assert "Not a CSV file of page views" in refused.text
+    db_session.expire_all()
+    owners = {v.project_id for v in db_session.scalars(select(Visit))}
+    assert owners == {project.id}
+    assert other.id not in owners

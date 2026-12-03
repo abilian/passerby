@@ -33,7 +33,7 @@ nav = [
         { "No consent banner" = "guide/no-consent-banner.md" },
         { "Privacy and retention" = "guide/privacy.md" },
         { "The CNIL's criteria, one by one" = "guide/consent-exemption.md" },
-        { "Importing from Umami and Matomo" = "guide/importing.md" },
+        { "Importing history" = "guide/importing.md" },
     ]},
     { "Operations" = [
         { "First deployment on Hop3" = "operations/first-deployment.md" },

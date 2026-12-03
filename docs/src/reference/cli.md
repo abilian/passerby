@@ -56,7 +56,8 @@ Passwords are read from a prompt, or from standard input when it isn't a termina
 
 `import umami`
 `import matomo`
-:   Import a tool's history from a dump of its database: see [importing](../guide/importing.md). `--owner` is whose organization gets the projects created for the tool's websites; `--dry-run` reports what would be imported, and changes nothing.
+`import csv`
+:   Import a tool's history from a dump of its database, or from a CSV file: see [importing](../guide/importing.md). `--owner` is whose organization gets the projects created for the tool's websites; `--dry-run` reports what would be imported, and changes nothing.
 
 ## GeoIP
 
