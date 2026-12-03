@@ -7,24 +7,29 @@ from typing import Annotated
 
 from advanced_alchemy.filters import LimitOffset
 from dishka.integrations.litestar import FromDishka, inject
-from litestar import Controller, Request, get
+from litestar import Controller, Request, get, post
 from litestar.exceptions import ClientException
-from litestar.params import FromPath, FromQuery, Parameter
+from litestar.params import FromPath, FromQuery, JSONBody, Parameter
+from litestar.status_codes import HTTP_200_OK, HTTP_201_CREATED
+from sqlalchemy.ext.asyncio import AsyncSession  # noqa: TC002 - Dishka
 
 from passerby.accounts.models import User  # noqa: TC001 - Dishka
 from passerby.accounts.roles import Permission
 from passerby.config import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE
+from passerby.db import utcnow
+from passerby.imports.base import DumpError
+from passerby.imports.csvfile import import_into
 from passerby.organizations.access import Access  # noqa: TC001 - Dishka
 from passerby.projects.models import Project  # noqa: TC001 - Dishka
 from passerby.reporting.filters import Filters
-from passerby.reporting.models import Funnel, Goal
+from passerby.reporting.models import MAX_NOTE, Annotation, Funnel, Goal
 from passerby.reporting.periods import EARLIEST_DAY, MAX_PERIOD, Compare, Period
 from passerby.reporting.stats import (  # noqa: TC001 - Litestar reads them at runtime
     AsyncStatsService,
     Breakdown,
     Flow,
 )
-from passerby.web.auth.api_auth import api_auth_guard
+from passerby.web.auth.api_auth import api_auth_guard, api_write_guard
 from passerby.web.pages import table_named
 from passerby.web.repositories import (
     NEWEST_EVENTS_FIRST,
@@ -38,6 +43,9 @@ from passerby.web.routes.visits import check_visit_log
 from .dto import (
     EventListResponse,
     EventRead,
+    ImportResult,
+    NoteRead,
+    NoteWrite,
     Pagination,
     ProjectListResponse,
     ProjectRead,
@@ -259,6 +267,62 @@ class ApiController(Controller):
             project_id=str(project.id),
             events=[EventRead.from_model(e) for e in events],
             pagination=Pagination.build(limit, offset, total),
+        )
+
+    @post(
+        "/projects/{project_id:uuid}/notes",
+        guards=[api_write_guard],
+        status_code=HTTP_201_CREATED,
+    )
+    @inject
+    async def add_note(
+        self,
+        project: FromDishka[Project],
+        db: FromDishka[AsyncSession],
+        data: JSONBody[NoteWrite],
+    ) -> NoteRead:
+        """A note on the project's chart: a release, a campaign. `at` is an
+        ISO datetime, UTC unless an offset is given; default: now. Needs a
+        token that writes."""
+        text = data.text.strip()
+        at = _parse_datetime(data.at, "at") or utcnow()
+        if not 0 < len(text) <= MAX_NOTE or at.date() < EARLIEST_DAY:
+            raise ClientException(
+                detail=f"A note needs a text of 1 to {MAX_NOTE} characters.",
+                status_code=400,
+            )
+        note = Annotation(project_id=project.id, at=at, text=text)
+        db.add(note)
+        await db.flush()
+        return NoteRead(id=str(note.id), at=at.isoformat(), text=text)
+
+    @post(
+        "/projects/{project_id:uuid}/hits/import",
+        guards=[api_write_guard],
+        status_code=HTTP_200_OK,
+    )
+    @inject
+    async def import_hits(
+        self,
+        request: Request,
+        project: FromDishka[Project],
+        db: FromDishka[AsyncSession],
+    ) -> ImportResult:
+        """Import a CSV file of page views or daily figures, the request's
+        body, gzipped or not, into the project, in place of the last CSV
+        import's: the guide's "Importing history" gives its columns. Up to
+        10 MB. Needs a token that writes."""
+        try:
+            report = await import_into(project, db, await request.body())
+        except DumpError as e:
+            raise ClientException(
+                detail=f"Not a CSV file of page views: {e}", status_code=400
+            ) from e
+        return ImportResult(
+            visits=report.visits,
+            events=report.events,
+            unclaimed=dict(report.unclaimed),
+            recorded_before=dict(report.after_cutoff),
         )
 
     @get("/me")

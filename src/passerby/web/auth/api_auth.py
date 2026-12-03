@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from litestar.exceptions import NotAuthorizedException
+from litestar.exceptions import NotAuthorizedException, PermissionDeniedException
 
 from passerby.accounts.models import hash_api_token
 from passerby.db import utcnow
@@ -47,6 +47,20 @@ async def api_auth_guard(connection: ASGIConnection, _: BaseRouteHandler) -> Non
     raise NotAuthorizedException(
         detail="Authentication required. Use Bearer token or login via browser."
     )
+
+
+async def api_write_guard(connection: ASGIConnection, _: BaseRouteHandler) -> None:
+    """Guard of the API's writes: a bearer token that writes, and nothing
+    else. A browser's session writes through the app's own pages."""
+    token = get_bearer_token(connection)
+    user = await _get_user_from_token(connection, token) if token else None
+    if user is None:
+        raise NotAuthorizedException(detail="A bearer token that writes is required")
+    if not user.api_token_writes:
+        raise PermissionDeniedException(
+            detail="This token only reads: issue one that writes"
+        )
+    connection.scope["user"] = user
 
 
 async def _get_user_from_token(connection: ASGIConnection, token: str) -> User | None:

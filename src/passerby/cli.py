@@ -160,7 +160,7 @@ async def token_issue(session: AsyncSession, args: argparse.Namespace) -> None:
         msg = f"--days wants a number of days, 1 or more, not {args.days}"
         raise CommandError(msg)
     user = await _get_user(session, args.email)
-    token = user.generate_api_token(expires_in_days=args.days)
+    token = user.generate_api_token(expires_in_days=args.days, writes=args.write)
     print(token)
 
 
@@ -347,6 +347,11 @@ def build_parser() -> argparse.ArgumentParser:
     issue = token_commands.add_parser("issue", help="issue a token, print it once")
     issue.add_argument("email")
     issue.add_argument("--days", type=int, default=365)
+    issue.add_argument(
+        "--write",
+        action="store_true",
+        help="a token that writes too: imports history, adds notes",
+    )
     issue.set_defaults(handler=token_issue)
 
     purge_command = commands.add_parser(

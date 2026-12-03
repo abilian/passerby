@@ -166,3 +166,30 @@ class EventListResponse:
     project_id: str
     events: list[EventRead]
     pagination: Pagination
+
+
+@dataclass
+class NoteWrite:
+    """A note to add to a project's chart; `at`, an ISO datetime, or now."""
+
+    text: str
+    at: str = ""
+
+
+@dataclass
+class NoteRead:
+    id: str
+    at: str
+    text: str
+
+
+@dataclass
+class ImportResult:
+    """What a CSV import did: visits and events imported, and the page views
+    skipped, by hostname: of no hostname of the project (`unclaimed`), or
+    from when this app or another import recorded the site."""
+
+    visits: int
+    events: int
+    unclaimed: dict[str, int]
+    recorded_before: dict[str, int]

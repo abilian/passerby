@@ -117,7 +117,8 @@ def is_cross_site(headers: Headers) -> bool:
 
 class CrossSiteMiddleware:
     """Refuses unsafe requests from other sites (CSRF), but the tracker's.
-    (The API only reads: no unsafe method to exempt.)"""
+    The API's writes take a bearer token, which no other site's page holds;
+    a script sends neither header, and passes."""
 
     def __init__(self, app: ASGIApp) -> None:
         self.app = app

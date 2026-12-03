@@ -18,7 +18,7 @@ from neozen.core.crypto import generate_token
 from neozen.storage.sqlalchemy.models import RoleAssignment, Subject
 from pwdlib import PasswordHash
 from pwdlib.exceptions import UnknownHashError
-from sqlalchemy import ForeignKey, Select, String, and_, select
+from sqlalchemy import ForeignKey, Select, String, and_, false, select
 from sqlalchemy.orm import Mapped, foreign, mapped_column, relationship
 
 from passerby.accounts.roles import ROLE_IDS, Role
@@ -69,6 +69,10 @@ class User(UUIDAuditBase):
     # API token stored as SHA256 hash (plaintext never stored)
     api_token_hash: Mapped[str | None] = mapped_column(String(64), default=None)
     api_token_expires_at: Mapped[datetime | None] = mapped_column(default=None)
+    # Whether the token may write (import history, add notes), or only read.
+    api_token_writes: Mapped[bool] = mapped_column(
+        default=False, server_default=false()
+    )
 
     # The subject's roles on the instance, NeoZen's assignments: loaded with
     # the user, as every page's menu asks. Those in organizations and on
@@ -206,8 +210,10 @@ class User(UUIDAuditBase):
         except UnknownHashError:
             return False
 
-    def generate_api_token(self, expires_in_days: int = 365) -> str:
-        """Generate a new API token.
+    def generate_api_token(
+        self, expires_in_days: int = 365, *, writes: bool = False
+    ) -> str:
+        """Generate a new API token, that only reads unless it `writes`.
 
         The plaintext token is returned once and should be shown to the user.
         Only the hash is stored in the database.
@@ -215,12 +221,14 @@ class User(UUIDAuditBase):
         token = secrets.token_urlsafe(32)
         self.api_token_hash = hash_api_token(token)
         self.api_token_expires_at = utcnow() + timedelta(days=expires_in_days)
+        self.api_token_writes = writes
         return token
 
     def revoke_api_token(self) -> None:
         """Revoke the current API token."""
         self.api_token_hash = None
         self.api_token_expires_at = None
+        self.api_token_writes = False
 
     def __repr__(self) -> str:
         return f"<User {self.username}>"

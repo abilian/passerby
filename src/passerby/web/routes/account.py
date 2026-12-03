@@ -207,14 +207,17 @@ class AccountController(Controller):
     @inject
     async def issue_token(
         self,
+        request: Request,
         user: FromDishka[User],
         sidebar: FromDishka[Sidebar],
         identities: FromDishka[Identities],
         db: FromDishka[AsyncSession],
     ) -> Template:
-        """A new API token, replacing any other. Shown once, on this answer:
-        never in a URL, and only its hash is stored."""
-        token = user.generate_api_token(expires_in_days=TOKEN_DAYS)
+        """A new API token, replacing any other, that writes if `writes` is
+        checked. Shown once, on this answer: never in a URL, and only its
+        hash is stored."""
+        writes = (await request.form()).get("writes") == "on"
+        token = user.generate_api_token(expires_in_days=TOKEN_DAYS, writes=writes)
         return await self.page(db, user, sidebar, identities, token=token)
 
     @post("/reports")

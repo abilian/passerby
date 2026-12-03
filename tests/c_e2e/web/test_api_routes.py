@@ -426,3 +426,48 @@ async def test_a_page_flow(litestar_app, api_user_token, visited_project) -> Non
         "went_to": [{"kind": "exit", "value": "", "views": 2}],
     }
     assert no_page.status_code == 400
+
+
+@pytest.mark.anyio
+async def test_a_token_that_writes(litestar_app, db_session, api_project) -> None:
+    """A note and an import; a token that only reads may do neither, nor
+    a token on another's project."""
+    user = db_session.scalars(user_with_email("api@example.com")).one()
+    reads = {"Authorization": f"Bearer {user.generate_api_token()}"}
+    db_session.commit()
+    api_project.host_patterns.append(HostPattern(pattern="example.com"))
+    stranger = User.new("stranger@example.com", "stranger")
+    writes_elsewhere = {
+        "Authorization": f"Bearer {stranger.generate_api_token(writes=True)}"
+    }
+    db_session.add(stranger)
+    db_session.commit()
+    notes = f"/api/v1/projects/{api_project.id}/notes"
+    hits = f"/api/v1/projects/{api_project.id}/hits/import"
+    csv = b"time,url,count\n2024-05-01,https://example.com/,3\n"
+
+    async with AsyncTestClient(app=litestar_app) as client:
+        refused = await client.post(notes, json={"text": "v2"}, headers=reads)
+        writes = {"Authorization": f"Bearer {user.generate_api_token(writes=True)}"}
+        db_session.commit()
+        note = await client.post(
+            notes, json={"text": "Release 2", "at": "2024-05-01T10:00"}, headers=writes
+        )
+        empty = await client.post(notes, json={"text": " "}, headers=writes)
+        imported = await client.post(hits, content=csv, headers=writes)
+        broken = await client.post(hits, content=b"nope\n", headers=writes)
+        other = await client.post(notes, json={"text": "x"}, headers=writes_elsewhere)
+
+    assert refused.status_code == 403
+    assert "only reads" in refused.json()["detail"]
+    assert note.status_code == 201
+    assert note.json()["at"] == "2024-05-01T10:00:00+00:00"
+    assert empty.status_code == 400
+    assert imported.json() == {
+        "visits": 3,
+        "events": 3,
+        "unclaimed": {},
+        "recorded_before": {},
+    }
+    assert broken.status_code == 400
+    assert other.status_code == 404

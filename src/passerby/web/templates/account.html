@@ -69,20 +69,26 @@
   <div class="abl-card">
     <div class="abl-card__head"><h2 class="abl-card__title">API token</h2></div>
     <div class="abl-card__body abl-stack">
-      <p class="abl-muted">The read-only API (<a href="/docs">documentation</a>) takes it as <code>Authorization: Bearer …</code>. One token at a time: a new one replaces the old.</p>
+      <p class="abl-muted">The API (<a href="/docs">documentation</a>) takes it as <code>Authorization: Bearer …</code>. A token reads the reports of the projects you set up; one that writes also imports history and adds notes to the charts. One token at a time: a new one replaces the old.</p>
       {% if token %}
       <div class="abl-alert abl-tone-warning" role="status"><div class="abl-alert__desc">Copy it now: it is shown once, and only its fingerprint is kept.</div></div>
       {{ m.copyable(token, "Your new API token") }}
       {% endif %}
       {% if user.api_token_hash %}
-      <p>A token is active, until {{ when(user.api_token_expires_at, user.timezone) }}.</p>
+      <p>A token that {{ "writes" if user.api_token_writes else "only reads" }} is active, until {{ when(user.api_token_expires_at, user.timezone) }}.</p>
       <div class="abl-cluster abl-gap-sm">
-        <form method="post" action="/account/token"><button class="abl-btn">{{ icon("refresh") }} Replace it</button></form>
+        <form class="abl-cluster abl-gap-sm" method="post" action="/account/token">
+          <button class="abl-btn">{{ icon("refresh") }} Replace it</button>
+          <label class="abl-switch"><input type="checkbox" name="writes"><span class="abl-switch__track"></span>One that writes</label>
+        </form>
         <form method="post" action="/account/token/revoke"><button class="abl-btn abl-btn--danger">Revoke it</button></form>
       </div>
       {% else %}
       <p>No token: the API is closed to you.</p>
-      <form method="post" action="/account/token"><button class="abl-btn abl-btn--primary">Issue a token</button></form>
+      <form class="abl-cluster abl-gap-sm" method="post" action="/account/token">
+        <button class="abl-btn abl-btn--primary">Issue a token</button>
+        <label class="abl-switch"><input type="checkbox" name="writes"><span class="abl-switch__track"></span>One that writes</label>
+      </form>
       {% endif %}
     </div>
   </div>

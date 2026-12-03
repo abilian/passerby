@@ -87,8 +87,17 @@ async def test_issue_then_revoke_a_token(litestar_app, owner_cookies) -> None:
 
     assert works == 200
     assert token not in page.text  # shown once
-    assert "A token is active" in page.text
+    assert "A token that only reads is active" in page.text
     assert revoked == 401
+
+
+async def test_a_token_that_writes(litestar_app, db_session, owner_cookies) -> None:
+    async with AsyncTestClient(app=litestar_app) as client:
+        as_device(client, owner_cookies)
+        await client.post("/account/token", data={"writes": "on"})
+        page = await client.get("/account/")
+
+    assert "A token that writes is active" in page.text
 
 
 async def test_a_new_token_replaces_the_old(litestar_app, owner_cookies) -> None:

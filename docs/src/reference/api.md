@@ -1,14 +1,14 @@
 # API
 
-The API reads projects, visits, events and figures, for scripts and dashboards of your own.
+The API reads projects, visits, events and figures, for scripts and dashboards of your own. With a token that writes, it also adds notes to the charts and imports history.
 
-Issue a token with `passerby token issue you@example.com` (it is shown once), then send it as a bearer token:
+Issue a token on your **Account** page, or with `passerby token issue you@example.com` (it is shown once), then send it as a bearer token:
 
 ```bash
 curl -H "Authorization: Bearer <token>" https://analytics.example.com/api/v1/projects
 ```
 
-A token acts as its account, and reaches the projects it owns.
+A token acts as its account, and reaches the projects it owns. It only reads unless issued to write: check **One that writes** on the account page, or add `--write` to the command.
 
 | Endpoint | Returns |
 |---|---|
@@ -19,6 +19,15 @@ A token acts as its account, and reaches the projects it owns.
 | `GET /api/v1/projects/{id}/flow?page=/pricing` | Where a page's views came from and went to, within each visit |
 | `GET /api/v1/projects/{id}/visits` | Its visits, the latest first, those left out included |
 | `GET /api/v1/projects/{id}/events` | Its events, the latest first |
+| `POST /api/v1/projects/{id}/notes` | Adds a note to the chart: `{"text": "Release 2.0", "at": "2024-05-01T10:00"}`, `at` being now by default. Writes |
+| `POST /api/v1/projects/{id}/hits/import` | Imports the body, a [CSV file](../guide/importing.md#from-any-tool-a-csv-file), gzipped or not, up to 10 MB, into the project, in place of the last CSV import. Returns the visits and events imported, and the page views skipped by hostname. Writes |
+
+A deploy script can mark each release on the chart:
+
+```bash
+curl -H "Authorization: Bearer <token>" -H "Content-Type: application/json" \
+  -d '{"text": "Release 2.0"}' https://analytics.example.com/api/v1/projects/<id>/notes
+```
 
 - Every endpoint and its parameters are documented at `/docs` on your instance.
 - The version is in the path (`/api/v1`): a change that would break clients comes as `/api/v2`.
