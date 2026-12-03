@@ -13,6 +13,8 @@ Three things may stop working. A site watched on an address of the server's netw
 
 ### Added
 
+- **Public pages**: a status page of the monitored sites, with their uptime over 24 hours to 90 days and their incidents, and images for any page: an uptime badge, a visit counter and a card of the last 30 days.
+- **Domain names' expiry**: asked of their registries once a day, through RDAP. A name that expires within 30 days shows on the bell.
 - **A password on a share link**: whoever opens the link gives it once. Their browser then keeps the link open for a month, until the password changes. The tables as CSV ask for it too.
 - **Email reports to addresses without an account**: a client gets the project's week or month by email, as a share link shows it, with a link that stops it. On the **Sharing** page of the project's settings, on an instance that sends mail and sets `PUBLIC_URL`.
 - **A spike of traffic** shows on the bell, and goes to the project's alerts: 50 visits or more in the last 24 hours, three times a day of the week before or more.

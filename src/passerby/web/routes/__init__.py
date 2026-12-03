@@ -14,6 +14,7 @@ from .goals import GoalsController
 from .home import HomeController
 from .members import InvitationsController, MembersController
 from .projects import ProjectsController
+from .public import PublicController
 from .reports import ReportsController
 from .share import ReportStopController, ShareController
 from .sharing import SharingController
@@ -40,6 +41,7 @@ ROUTE_HANDLERS = [
     ApiController,
     ShareController,
     ReportStopController,
+    PublicController,
 ]
 
 __all__ = [
@@ -57,6 +59,7 @@ __all__ = [
     "InvitationsController",
     "MembersController",
     "ProjectsController",
+    "PublicController",
     "ReportStopController",
     "ReportsController",
     "ShareController",

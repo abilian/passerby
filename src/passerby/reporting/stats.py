@@ -391,7 +391,7 @@ class AsyncStatsService:
             and filters.active()
             and (
                 current.visits < MIN_VISITS
-                or (previous and self._shown(project, previous.visits) is None)
+                or (previous and self.shown(project, previous.visits) is None)
             )
         ):
             return Report(held_back=True)
@@ -428,7 +428,7 @@ class AsyncStatsService:
         return Report(
             **vars(current),
             compare=previous,
-            currently_online=self._shown(project, online),
+            currently_online=self.shown(project, online),
             excluded=excluded,
             pages=pages,
             engagement=await self.get_engagement(
@@ -504,7 +504,7 @@ class AsyncStatsService:
         # Few visits are about few people: held back under MIN_VISITS, as a
         # table row is (a zero is about nobody).
         def shown(count: int) -> int | None:
-            return self._shown(project, count)
+            return self.shown(project, count)
 
         return Live(
             online=shown(online),
@@ -652,7 +652,7 @@ class AsyncStatsService:
                 previous=previous[pid],
                 excluded=excluded.get(pid, (0, 0))[0],
                 prev_excluded=excluded.get(pid, (0, 0))[1],
-                online=self._shown(by_id[pid], online.get(pid, 0)),
+                online=self.shown(by_id[pid], online.get(pid, 0)),
                 last_seen=last_seen.get(pid),
                 top_excluded_network=top_network.get(pid),
                 not_found=tuple(not_found[pid][:RESULTS_LIMIT]),
@@ -690,9 +690,9 @@ class AsyncStatsService:
         if not project.consent_exempt:
             return sites
         return tuple(
-            replace(site, prev_visits=self._shown(project, site.prev_visits or 0))
+            replace(site, prev_visits=self.shown(project, site.prev_visits or 0))
             for site in sites
-            if self._shown(project, site.visits) is not None
+            if self.shown(project, site.visits) is not None
         )
 
     async def _excluded(
@@ -1048,7 +1048,7 @@ class AsyncStatsService:
             visits = await self._scalar(
                 self._visits(select(func.count(Visit.id)), period, project, filters)
             )
-            if self._shown(project, visits) is None:
+            if self.shown(project, visits) is None:
                 total = None
         grouped = self._counts(table, project, period, filters).subquery()
         stmt = select(grouped.c.value, grouped.c.count)
@@ -1079,7 +1079,7 @@ class AsyncStatsService:
             .all()
         )
         for row in rows:
-            row["previous"] = self._shown(project, previous.get(row["value"], 0))
+            row["previous"] = self.shown(project, previous.get(row["value"], 0))
         return Breakdown(rows, total, more)
 
     async def get_engagement(
@@ -1201,7 +1201,7 @@ class AsyncStatsService:
         shown = [
             (key, count)
             for key, count in views_from.most_common()
-            if self._shown(project, len(visits_from[key])) is not None
+            if self.shown(project, len(visits_from[key])) is not None
         ]
         return [
             NotFound(
@@ -1318,12 +1318,12 @@ class AsyncStatsService:
         came_from = [
             Step("entry", referrer, n) if before is None else Step("page", before, n)
             for before, referrer, n, v in came
-            if self._shown(project, v) is not None
+            if self.shown(project, v) is not None
         ]
         went_to = [
             Step("exit", "", n) if after is None else Step("page", after, n)
             for after, n, v in went
-            if self._shown(project, v) is not None
+            if self.shown(project, v) is not None
         ]
 
         def top(found: list[Step]) -> list[Step]:
@@ -1335,7 +1335,7 @@ class AsyncStatsService:
             chosen_visits = select(func.count(distinct(views.c.visit_id))).where(
                 views.c.id.in_(chosen)
             )
-            if self._shown(project, await self._scalar(chosen_visits)) is None:
+            if self.shown(project, await self._scalar(chosen_visits)) is None:
                 return Flow(None, [], [])
         return Flow(sum(n for _, n, _ in went), top(came_from), top(went_to))
 
@@ -1388,7 +1388,7 @@ class AsyncStatsService:
         return stmt.having(visits >= MIN_VISITS)
 
     @staticmethod
-    def _shown(project: Project, count: int) -> int | None:
+    def shown(project: Project, count: int) -> int | None:
         """A count as a consent-exempt project shows it: None from 1 to
         MIN_VISITS - 1 (zero is about nobody)."""
         return None if project.consent_exempt and 0 < count < MIN_VISITS else count
@@ -1475,7 +1475,7 @@ class AsyncStatsService:
         rows = []
         for goal in goals:
             visits, before = [
-                self._shown(
+                self.shown(
                     project,
                     await self._scalar(
                         self._visits(

@@ -32,6 +32,7 @@ from passerby.liveness.checks import (
     TIMEOUT as LIVENESS_TIMEOUT,
     check_sites,
 )
+from passerby.liveness.domains import check_domains
 from passerby.net import PublicOnly
 from passerby.reporting.stats import AsyncStatsService
 from passerby.tracking.geoip import (
@@ -72,6 +73,8 @@ REPORTS_EVERY = timedelta(minutes=15)
 DEMO_EVERY = timedelta(minutes=1)
 # What a webhook gets to answer.
 WEBHOOK_TIMEOUT = 10
+# Domain names expire in months: asked of their registries daily.
+DOMAINS_EVERY = timedelta(days=1)
 UP_TO_DATE = "up to date"
 
 
@@ -170,6 +173,19 @@ class Worker(Service):
                 text = incident_alert(change, "UTC", "").text
                 log.log(logging.WARNING if change.opened else logging.INFO, text)
             await send_incidents(session, Sender(hooks, get_settings(), now), changes)
+
+    @scheduled(every=DOMAINS_EVERY)
+    async def domains(self) -> None:
+        async with (
+            transaction() as session,
+            httpx.AsyncClient(
+                timeout=LIVENESS_TIMEOUT,
+                follow_redirects=True,  # registries move their servers
+                headers={"user-agent": "Passerby"},
+                transport=PublicOnly(),
+            ) as registries,
+        ):
+            await check_domains(session, registries)
 
     @scheduled(every=REPORTS_EVERY)
     async def reports(self) -> None:

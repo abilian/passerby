@@ -59,6 +59,10 @@ PUBLIC = {
     "/share/{token:str}/flow/csv",
     "/share/{token:str}/unlock",  # the link's password: test_share_routes.py
     "/reports/stop/{token:str}",  # the link is the key: test_mail_routes.py
+    "/p/{key:str}",  # public pages, by the owner's choice: test_public_routes.py
+    "/p/{key:str}/uptime.svg",
+    "/p/{key:str}/visits.svg",
+    "/p/{key:str}/card.svg",
 }
 
 

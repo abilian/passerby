@@ -16,7 +16,7 @@
     {% if live %}
     <div class="abl-table-scroll">
       <table class="abl-table abl-table--nowrap abl-table--vcenter">
-        <thead><tr><th>Site</th><th>Address checked</th><th>Now</th><th class="abl-end">Answered, 30 days</th><th class="abl-end">Response</th><th class="abl-end">Certificate until</th><th aria-label="Action"></th></tr></thead>
+        <thead><tr><th>Site</th><th>Address checked</th><th>Now</th><th class="abl-end">Answered, 30 days</th><th class="abl-end">Response</th><th class="abl-end">Certificate until</th><th class="abl-end">Domain until</th><th aria-label="Action"></th></tr></thead>
         <tbody>
           {% for site in live %}
           {% set up = uptimes.get(site.id) %}
@@ -33,13 +33,14 @@
             <td class="abl-end">{{ ("%.2f%%" | format(up.availability)) if up.availability is not none else "–" }}</td>
             <td class="abl-end">{{ ("%.0f ms" | format(up.response_ms)) if up.response_ms is not none else "–" }}</td>
             <td class="abl-end">{{ when(up.last.cert_expires_at, user.timezone) if up.last and up.last.cert_expires_at else "–" }}</td>
+            <td class="abl-end">{{ when(site.domain_expires_at, user.timezone) if site.domain_expires_at else "–" }}</td>
             <td class="abl-end">
               <form method="post" action="{{ report }}sites/{{ site.id }}/unwatch/">
                 <button class="abl-btn abl-btn--sm" aria-label="Stop monitoring {{ site.hostname }}">Stop monitoring</button>
               </form>
             </td>
             {% else %}
-            <td colspan="5">
+            <td colspan="6">
               <form id="watch-{{ site.id }}" method="post" action="{{ report }}sites/{{ site.id }}/watch/">
                 <input class="abl-input aa-field-sm" name="url" type="url" value="https://{{ site.hostname }}/" required aria-label="Address to check on {{ site.hostname }}">
               </form>
@@ -54,7 +55,7 @@
       </table>
     </div>
     <div class="abl-card__foot">
-      <p class="abl-help">The address must be on the site's own hostname: its home page, or a lighter page such as <code>/health</code>. A check fails when the site doesn't answer within 10 seconds, or answers with an error. Checks are kept 30 days, incidents for good.</p>
+      <p class="abl-help">The address must be on the site's own hostname: its home page, or a lighter page such as <code>/health</code>. A check fails when the site doesn't answer within 10 seconds, or answers with an error. Checks are kept 30 days, incidents for good. When the domain name expires is asked of its registry once a day.</p>
     </div>
     {% else %}
     <div class="abl-card__body"><p class="abl-muted">No site yet: a site appears here once a hit has matched this project's hostnames.</p></div>

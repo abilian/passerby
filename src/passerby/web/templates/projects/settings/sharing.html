@@ -96,5 +96,28 @@
       </div>
     </div>
     {% endif %}
+    {# Public pages: a status page and images for other pages (web.routes.public). #}
+    <div class="abl-card" id="public">
+      <div class="abl-card__head"><h2 class="abl-card__title">Public pages</h2></div>
+      <div class="abl-card__body abl-stack abl-gap-sm">
+        <p class="abl-muted">A status page of the monitored sites, and images for any page: an uptime badge, a visit counter, a card of the last 30 days. Anyone with their address sees them: overall figures, and when the sites were down, nothing more.</p>
+        {% if project.public_key %}
+        {% set base = request.base_url ~ "p/" ~ project.public_key ~ "/" %}
+        {{ m.copyable(base, "Status page") }}
+        {% for file, alt in [("uptime.svg", "Uptime"), ("visits.svg", "Visits"), ("card.svg", project.name ~ " visits")] %}
+        <div class="abl-cluster abl-gap-sm"><img src="{{ base }}{{ file }}" alt="{{ alt }}" height="{{ 96 if file == "card.svg" else 20 }}"></div>
+        {{ m.copyable('<img src="' ~ base ~ file ~ '" alt="' ~ alt ~ '">', alt ~ " image") }}
+        {% endfor %}
+        <form method="post" action="/projects/{{ project.id }}/public/delete">
+          <button class="abl-btn abl-btn--sm">Turn off</button>
+        </form>
+        <p class="abl-muted">Turning them off empties the images wherever they are shown; turned on again, they get a new address.</p>
+        {% else %}
+        <form method="post" action="/projects/{{ project.id }}/public/">
+          <button class="abl-btn abl-btn--sm abl-btn--primary">{{ icon("world") }} Turn on public pages</button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
 </div>
 {% endblock %}

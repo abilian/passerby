@@ -25,7 +25,7 @@ from markupsafe import Markup
 from passerby.filtering.models import ExcludedReason
 from passerby.reporting.models import MAX_NOTE
 from passerby.reporting.stats import MIN_VISITS
-from passerby.text import duration, num, when
+from passerby.text import duration, lasted, num, when
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Sequence
@@ -695,6 +695,7 @@ GLOBALS = {
     "filter_labels": FILTER_LABELS,
     "value_label": value_label,
     "when": when,
+    "lasted": lasted,
     "chart_ticks": chart_ticks,
     "reasons": REASONS,
 }

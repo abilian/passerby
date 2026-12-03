@@ -1,6 +1,6 @@
 # Sharing
 
-Show a client their project's report alone: give their account access to the project, send them a share link, which needs no account and can embed the report in a page of theirs, or have the report emailed to them.
+Show a client their project's report alone: give their account access to the project, send them a share link, which needs no account and can embed the report in a page of theirs, or have the report emailed to them. Public pages show overall figures to anyone.
 
 ## Giving someone access
 
@@ -35,6 +35,16 @@ A share link's report can appear in a frame on another site, such as a client's 
 - Revoking the link empties the frame.
 
 In consent-exempt mode, the frame shows what the shared report shows, held back alike.
+
+## Public pages
+
+For figures anyone may see, turn on **Public pages** on the **Sharing** page. The card then gives the address of a [status page](uptime.md#a-public-status-page) and of three images, with the `<img>` tag to paste into a page, a README or an email signature:
+
+- `uptime.svg`, a badge with the monitored sites' uptime over 30 days;
+- `visits.svg`, a counter of every visit counted;
+- `card.svg`, a card of the last 30 days' visits, against the 30 days before.
+
+They show overall figures alone. A consent-exempt project shows a dash for fewer than 10 visits, as the report does. Images are cached 5 minutes. **Turn off** closes the pages and empties the images wherever they are shown; turned on again, the pages get a new address.
 
 ## Email reports without an account
 

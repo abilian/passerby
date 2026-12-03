@@ -4,6 +4,7 @@ they answered, how fast, and the incidents."""
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 
 import httpx
@@ -135,3 +136,19 @@ async def incidents_between(
         .order_by(Incident.started_at)
     )
     return list(rows.tuples())
+
+
+def uptime_pct(incidents: list[Incident], start: datetime, end: datetime) -> float:
+    """The share of [start, end) a site was up, in %, as its incidents say:
+    the time between their start and end (or `end`, if still open) is down,
+    the rest up. Incidents are kept for good, so this goes further back than
+    the checks; time before the site was watched counts as up."""
+    down = sum(
+        (
+            min(incident.ended_at or end, end) - max(incident.started_at, start)
+            for incident in incidents
+            if incident.started_at < end and (incident.ended_at or end) > start
+        ),
+        timedelta(0),
+    )
+    return max(0.0, 100 - down / (end - start) * 100)

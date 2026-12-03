@@ -150,6 +150,10 @@ class Project(UUIDAuditBase):
         String(300), default="", server_default=""
     )
     webhook_failed_at: Mapped[datetime | None] = mapped_column(default=None)
+    # What the public pages' addresses carry: the status page, the badges
+    # and widgets (web.routes.public); empty, there are none. Public: it
+    # opens aggregate figures and the watched sites' uptime, nothing more.
+    public_key: Mapped[str] = mapped_column(String(32), default="", server_default="")
     # What signs the posts (passerby.alerts.send.signature): a new one with
     # each new address, none without.
     webhook_secret: Mapped[str] = mapped_column(
@@ -223,6 +227,9 @@ class Site(UUIDAuditBase):
     liveness_url: Mapped[str] = mapped_column(
         String(500), default="", server_default=""
     )
+    # When its domain name expires, as its registry last said (RDAP); None
+    # until asked, or when the registry doesn't say (passerby.liveness.domains).
+    domain_expires_at: Mapped[datetime | None] = mapped_column(default=None)
 
 
 class UnclaimedHost(UUIDAuditBase):

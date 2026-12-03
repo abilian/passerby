@@ -306,3 +306,20 @@ class SharingController(Controller):
             )
         )
         return Redirect(path=settings_url(project, "sharing") + "#reports")
+
+    @post("/{project_id:uuid}/public/")
+    @inject
+    async def publish(
+        self, project: FromDishka[Project], db: FromDishka[AsyncSession]
+    ) -> Redirect:
+        """Open the project's public pages (web.routes.public), at a new
+        address: one turned off and on again leaves the old one dead."""
+        project.public_key = secrets.token_urlsafe(12)
+        return Redirect(path=settings_url(project, "sharing") + "#public")
+
+    @post("/{project_id:uuid}/public/delete")
+    @inject
+    async def unpublish(self, project: FromDishka[Project]) -> Redirect:
+        """Close the public pages: their badges go blank wherever shown."""
+        project.public_key = ""
+        return Redirect(path=settings_url(project, "sharing") + "#public")

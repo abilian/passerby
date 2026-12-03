@@ -18,11 +18,23 @@ Two failed checks in a row open an **incident**, dated from the first; the first
 
 A certificate that expires within 14 days shows on the bell too.
 
+## Domain names
+
+Once a day, the app asks the registry of each monitored site's domain name when the name expires, through RDAP, the registries' public service that replaces WHOIS. Only the domain name leaves the server; IANA's list says which registry to ask. The **Monitoring** page shows the date. A domain name that expires within 30 days shows on the bell.
+
+Where a registry gives no date, or a top-level domain has no RDAP service yet, the page shows a dash.
+
 ## On the report
 
 The report's **Uptime** card lists the monitored sites: whether each is up now, the share of checks it answered over the last 30 days, its average response time, and its certificate's end. The chart marks each incident of the period, with how long it lasted. Checks are kept 30 days, and incidents for good.
 
 ![The Uptime card: a site up now, the share of checks it answered, its response time and its certificate's end](../images/screenshots/uptime.png)
+
+## A public status page
+
+To show visitors or clients whether the sites are up, turn on **Public pages** on the **Sharing** page of the project's settings. The status page lists the monitored sites, whether each is up now, the uptime over 24 hours, 7, 30 and 90 days, and the incidents of the last 90 days, with when they started and how long they lasted. The reasons and addresses stay private.
+
+The uptime is reckoned from the incidents, which are kept for good: the time from the start of an incident to the end counts as down, the rest as up, including any time before the site was monitored. The same card gives an **uptime badge** for a README or a site's footer, with the lowest uptime of the sites over 30 days; it says "down" while one is. The [other images](sharing.md#public-pages) give visit counts.
 
 ## What a monitor can't see
 

@@ -39,6 +39,7 @@ Kind = Literal[
     "not-found",
     "down",
     "certificate",
+    "domain",
 ]
 
 # A project with no counted visit for this long has probably lost its tracker.
@@ -65,8 +66,10 @@ NOT_FOUND_VIEWS = 10
 DISMISS_FOR = timedelta(days=7)
 # The period the problems are judged on, against the one before.
 WATCHED = timedelta(days=7)
-# A watched site's certificate expiring within this is a warning.
+# A watched site's certificate expiring within this is a warning; its domain
+# name, renewed by hand more often than a certificate, earlier.
 CERT_WARNING = timedelta(days=14)
+DOMAIN_WARNING = timedelta(days=30)
 
 
 @dataclass(frozen=True)
@@ -253,8 +256,9 @@ async def find_attention(
 async def site_problems(
     db: AsyncSession, owned: Sequence[Project], now: datetime, tz: str
 ) -> list[tuple[Project, Problem]]:
-    """The watched sites that are down, or whose certificate expires within
-    CERT_WARNING, as their latest check found (passerby.liveness)."""
+    """The watched sites that are down, whose certificate expires within
+    CERT_WARNING, as their latest check found, or whose domain name expires
+    within DOMAIN_WARNING, as its registry said (passerby.liveness)."""
     projects = {project.id: project for project in owned}
     # The sites the worker checks: one no longer watched keeps its incident
     # until the next round of checks ends it.
@@ -302,6 +306,23 @@ async def site_problems(
                 "warning",
                 f"{site.hostname}: certificate expires in {days} days",
                 f"On {when(expires, tz)}; renew it, or browsers will refuse the site",
+                site=site.hostname,
+            ),
+        ))  # fmt: skip
+    expiring_domains = await db.scalars(
+        select(Site).where(*watched, Site.domain_expires_at < now + DOMAIN_WARNING)
+    )
+    for site in expiring_domains:
+        assert site.domain_expires_at is not None  # compared: it has one
+        days = max(0, (site.domain_expires_at - now).days)
+        found.append((
+            projects[site.project_id],
+            Problem(
+                "domain",
+                "warning",
+                f"{site.hostname}: domain name expires in {days} days",
+                f"On {when(site.domain_expires_at, tz)}, as its registry says; "
+                "renew it, or the site goes",
                 site=site.hostname,
             ),
         ))  # fmt: skip
