@@ -142,6 +142,38 @@ async def test_a_former_viewer_loses_the_report(world, db_session, relay) -> Non
     assert list(owners) == [world.user.id]
 
 
+async def test_a_report_dropped_while_it_goes_stops_no_other(
+    world, db_session, relay, monkeypatch
+) -> None:
+    """The user drops a report as it is mailed: the others still go."""
+    project = await world.project("Lab")
+    other = User.new("o@example.com", "o")
+    db_session.add(other)
+    await db_session.flush()
+    await Members(db_session, SETTINGS).add_guest(project, other, by=world.user)
+    for user in (world.user, other):
+        await subscribe(world, db_session, project, user)
+
+    users = {user.email: user.id for user in (world.user, other)}
+
+    async def dropped_meanwhile(settings: Settings, mail: EmailMessage) -> None:
+        await relay.send(settings, mail)
+        if len(relay.received) == 1:
+            # As the account page would, in a transaction of its own: the
+            # run's session doesn't hear of it.
+            await db_session.execute(
+                delete(ReportSubscription).where(
+                    ReportSubscription.user_id == users[mail["To"]]
+                ),
+                execution_options={"synchronize_session": False},
+            )
+
+    monkeypatch.setattr(send, "send_mail", dropped_meanwhile)
+    await report(db_session)
+
+    assert sorted(mail["To"] for mail in relay.received) == sorted(users)
+
+
 async def test_alerts_by_email_go_once_each(world, db_session, relay) -> None:
     project = await world.project("Quiet", email_alerts=True)
     await world.visit(await world.site(project), NOW - timedelta(days=3))

@@ -8,7 +8,7 @@ from datetime import date, datetime, timedelta
 from typing import TYPE_CHECKING
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 
 from passerby.accounts.models import Subject, User
 from passerby.accounts.roles import Permission
@@ -170,5 +170,11 @@ async def send_reports(stats: AsyncStatsService, settings: Settings) -> None:
         if not await mail_to(settings, user.email, subject, text):
             continue
         log.info("report sent to %s: %s", user.email, subject)
-        subscription.last_sent_on = day
+        # Through the table, not the loaded row: a subscription the user
+        # dropped meanwhile is no longer there to update, and the run goes on.
+        await db.execute(
+            update(ReportSubscription)
+            .where(ReportSubscription.id == subscription.id)
+            .values(last_sent_on=day)
+        )
         await db.commit()
