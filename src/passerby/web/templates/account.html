@@ -69,7 +69,7 @@
   <div class="abl-card">
     <div class="abl-card__head"><h2 class="abl-card__title">API token</h2></div>
     <div class="abl-card__body abl-stack">
-      <p class="abl-muted">The API (<a href="/docs">documentation</a>) takes it as <code>Authorization: Bearer …</code>. A token reads the reports of the projects you set up; one that writes also imports history and adds notes to the charts. One token at a time: a new one replaces the old.</p>
+      <p class="abl-muted">The API (<a href="/docs">documentation</a>) and the MCP server, at <code>/mcp</code>, take it as <code>Authorization: Bearer …</code>. A token reads the reports of the projects you set up; one that writes also imports history and adds notes to the charts. One token at a time: a new one replaces the old.</p>
       {% if token %}
       <div class="abl-alert abl-tone-warning" role="status"><div class="abl-alert__desc">Copy it now: it is shown once, and only its fingerprint is kept.</div></div>
       {{ m.copyable(token, "Your new API token") }}

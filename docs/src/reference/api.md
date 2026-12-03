@@ -36,3 +36,25 @@ curl -H "Authorization: Bearer <token>" -H "Content-Type: application/json" \
 - The tables are those of the report's tables in full: `pages`, `entry-pages`, `exit-pages`, `engagement`, `referrers`, `campaigns`, `mediums`, `terms`, `contents`, `sites`, `countries`, `browsers`, `browser-versions`, `systems`, `system-versions`, `devices`, `screens`, `languages`. Each row has its `value`, its `count`, and the compared period's count (`previous`).
 - Goals and funnels come with what defines them: a goal's `kind` (`page` or `event`) and `value`, a funnel's `name` and `steps`.
 - A consent-exempt project's answers hold back what its report does: no row or figure about 1 to 9 visits, and no visit log.
+
+## MCP server
+
+AI assistants that speak the [Model Context Protocol](https://modelcontextprotocol.io) can read the reports at `/mcp`, with the same bearer token: Claude, ChatGPT, Cursor and others connect to it as a remote server over HTTP. It only reads, whatever the token, and reaches the same projects as the API. Its tools:
+
+- `list_projects`: the projects, with their figures over the last 30 days;
+- `get_stats`: a project's report over a period, against the period before;
+- `get_table`: one of the report's tables in full.
+
+```json
+{
+  "mcpServers": {
+    "passerby": {
+      "type": "http",
+      "url": "https://analytics.example.com/mcp",
+      "headers": {"Authorization": "Bearer <token>"}
+    }
+  }
+}
+```
+
+What the assistant reads goes to its maker's servers: the projects' figures, not the visitors, whom the reports don't name.
