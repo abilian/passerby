@@ -8,6 +8,7 @@ from contextlib import suppress
 from datetime import timedelta
 from typing import TYPE_CHECKING
 
+from neozen.core.session import stamp_holds, subject_stamp
 from neozen.core.session.service import SessionError, SessionNotFoundError
 from neozen.storage.sqlalchemy.factories import session_service
 from sqlalchemy import select
@@ -39,14 +40,20 @@ class Sessions:
         ip_address: str | None = None,
         user_agent: str | None = None,
     ) -> str:
-        """A new session for the user: its token."""
+        """A new session for the user: its token. It stands for the password
+        the user was loaded with, which the sign-in checked."""
         return await self._service.create_session(
-            user.subject_id, ip_address=ip_address, user_agent=user_agent
+            user.subject_id,
+            ip_address=ip_address,
+            user_agent=user_agent,
+            password_stamp=subject_stamp(user.subject),
         )
 
     async def user_of(self, token: str) -> User | None:
         """The active account a token signs in, or None: unknown, expired or
-        ended, or the account is deactivated. Reading a session writes
+        ended, the account deactivated, or its password changed since the
+        sign-in (one that checked the old password while it changed, whose
+        session outlived the others' end). Reading a session writes
         nothing (no sliding expiry), so a page view costs no write."""
         try:
             session = await self._service.validate_session(token, update_activity=False)
@@ -55,7 +62,9 @@ class Sessions:
         user = await self._db.scalar(
             select(User).where(User.subject_id == session.subject_id)
         )
-        return user if user is not None and user.is_active else None
+        if user is None or not user.is_active or not stamp_holds(session, user.subject):
+            return None
+        return user
 
     async def end(self, token: str) -> None:
         """End one session (signing out). An unknown one is already over."""

@@ -6,6 +6,7 @@ import re
 
 import pytest
 from litestar.testing import AsyncTestClient
+from pwdlib.hashers.argon2 import Argon2Hasher
 
 from passerby.accounts.models import User, user_with_email
 from tests.c_e2e.conftest import as_device
@@ -131,6 +132,41 @@ async def test_a_new_password_signs_out_other_devices(
 
     assert still_here.status_code == 200
     assert out.status_code == 401
+
+
+async def test_a_session_for_the_old_password_ends(
+    litestar_app, db_session, owner_cookies
+) -> None:
+    """A sign-in that checked the old password while it changed opens its
+    session after the change ended the others: it ends with that password."""
+    user = stored(db_session)
+    user.set_password("changed meanwhile, elsewhere")
+    db_session.commit()
+
+    async with AsyncTestClient(app=litestar_app, cookies=owner_cookies) as client:
+        response = await client.get("/dashboard/")
+
+    assert response.status_code == 401
+
+
+async def test_a_sign_in_that_rehashes_keeps_its_session(
+    litestar_app, db_session, owner
+) -> None:
+    """A hash made with weaker parameters is rewritten at sign-in: the
+    session stands for the new one."""
+    weak = Argon2Hasher(time_cost=1, memory_cost=8192, parallelism=1)
+    weak_hash = owner.subject.hashed_password = weak.hash("owner-password")
+    db_session.commit()
+
+    async with AsyncTestClient(app=litestar_app) as client:
+        await client.post(
+            "/auth/login",
+            data={"email": "owner@example.com", "password": "owner-password"},
+        )
+        response = await client.get("/dashboard/")
+
+    assert stored(db_session).subject.hashed_password != weak_hash
+    assert response.status_code == 200
 
 
 async def test_sign_out_other_devices(litestar_app, owner_cookies) -> None:

@@ -24,6 +24,7 @@ import httpx
 import pytest
 from dishka import provide
 from neozen.core.crypto import generate_token_hash_pair
+from neozen.core.session import subject_stamp
 from neozen.storage.sqlalchemy.models import Session as SessionRow
 from pydantic import Field
 from sqlalchemy import create_engine
@@ -193,6 +194,7 @@ def signed_in(db_session: Session, user: User, settings: Settings) -> dict[str, 
             created_at=now,
             expires_at=now + timedelta(seconds=settings.auth_session_timeout),
             last_activity_at=now,
+            password_stamp=subject_stamp(user.subject),
         )
     )
     db_session.commit()

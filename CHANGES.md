@@ -20,6 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **CSV files open in Excel** with their accents: the downloads start with a byte order mark. CSV files saved by Excel import too.
 
+### Security
+
+- **A session ends with the password it was opened for.** A sign-in that checked the old password while it was being changed, or reset by an administrator, kept its session. The sessions opened before the upgrade aren't checked.
+
 ## [0.9.0] - 2026-12-03
 
 **Upgrading**: `passerby db upgrade` lets two projects each have a site of the same hostname, and adds what the new features keep: each existing webhook gets its signing secret, which a receiver may ignore. Hop3 runs it on release. Going back to 0.8.1 fails while a hostname has sites in two projects. The [operations guide](https://analytics.lab.abilian.com/operations/day-to-day/#to-090) gives the steps.
