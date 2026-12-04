@@ -75,7 +75,7 @@
     <div class="abl-card" id="reports">
       <div class="abl-card__head"><h2 class="abl-card__title">Email reports</h2></div>
       <div class="abl-card__body abl-stack abl-gap-sm">
-        <p class="abl-muted">The week's or the month's figures, by email, for people without an account: what a share link shows, with a link to stop them. People with an account choose theirs on their account page.</p>
+        <p class="abl-muted">The day's, week's or month's figures, by email, for people without an account: what a share link shows, with a link to stop them. People with an account choose theirs on their account page.</p>
         {% if recipient_error %}<div class="abl-alert abl-tone-danger" role="alert"><div class="abl-alert__desc">{{ recipient_error }}</div></div>{% endif %}
         {% for recipient in recipients %}
         <div class="abl-spread">
@@ -88,7 +88,8 @@
         <form class="abl-cluster abl-gap-sm aa-inline-form" method="post" action="/projects/{{ project.id }}/recipients/">
           <input class="abl-input" name="email" type="email" required placeholder="Their email" aria-label="Email to send the report to">
           <select class="abl-select" name="frequency" aria-label="How often">
-            <option value="weekly">Weekly</option>
+            <option value="daily">Daily</option>
+            <option value="weekly" selected>Weekly</option>
             <option value="monthly">Monthly</option>
           </select>
           <button class="abl-btn abl-btn--sm">{{ icon("mail") }} Send reports</button>

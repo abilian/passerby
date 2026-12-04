@@ -1,6 +1,6 @@
 # Importing history
 
-Moving from Umami, Matomo, [Plausible](#from-plausible) or [any other tool](#from-any-tool-a-csv-file), you keep your history: years of page views come into your projects, and where both tools tracked a site, each period is counted once.
+You keep your history when moving from Umami, Matomo, [Plausible](#from-plausible), [Google Analytics](#from-google-analytics) or [any other tool](#from-any-tool-a-csv-file). Years of page views come into your projects, and where both tools tracked a site, each period is counted once.
 
 The import reads a dump of the tool's database: Umami's PostgreSQL database as plain SQL, Matomo's MySQL or MariaDB database with `--hex-blob`. Either can be gzipped. Import Umami before Matomo.
 
@@ -51,7 +51,7 @@ The first line names the columns, in any order:
 
 | Column | What it holds |
 | --- | --- |
-| `time` | `2024-05-01T10:02:00Z`, or a day, `2024-05-01`, counted at noon UTC. Without a timezone, UTC. Required. |
+| `time` | `2024-05-01T10:02:00Z`, or a day, `2024-05-01` or `20240501`, counted at noon UTC. Without a timezone, UTC. Required. |
 | `url` | `https://example.com/pricing?utm_source=news`; or `hostname` and `path`. Required. |
 | `referrer` | The address the visitor came from. |
 | `visit` | Rows with the same value make one visit; without the column, each row is one visit. |
@@ -68,6 +68,23 @@ time,url,referrer,count
 ### From Plausible
 
 The zip file of CSV files that Plausible's site settings export imports as it is: by upload, from the command line or through the API. The page views per page and day come in, each as a one-page visit, from the `imported_pages` file. Sources, countries and devices sit in other files of the export, which don't say which page they go with, so they are left out.
+
+### From Google Analytics
+
+Google Analytics 4 gives its page views per page and day as a CSV file, which imports once the header is ours:
+
+1. In **Reports**, open **Engagement › Pages and screens**, and choose the period: the whole history, or a year at a time if the table is long.
+2. Make **Page path and screen class** the table's dimension, and add **Date** as a second one, with the **+** next to it.
+3. Download the table: **Share this report › Download file › Download CSV**.
+4. Open the file in a spreadsheet. Delete the lines above the table's header, which start with `#`, and any line of totals. Keep three columns: the date, the page path and **Views**. Name them `time`, `path` and `count`, and add a column `hostname` holding the site's hostname on every row. Save it as CSV.
+
+```csv
+time,path,count,hostname
+20240501,/,42,www.example.com
+20240501,/pricing,7,www.example.com
+```
+
+Each page and day comes in as so many one-page visits, as Plausible's do. A report under **Reports** keeps the whole history. An exploration only covers the property's data retention, 2 to 14 months, so it is no use for older history. Universal Analytics, the version before GA4, stopped in July 2024; its data is gone unless it was exported then.
 
 ### Where it goes
 

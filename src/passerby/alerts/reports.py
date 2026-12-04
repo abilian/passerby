@@ -1,4 +1,4 @@
-"""Email reports: a project's week, or month, in a plain-text email, to the
+"""Email reports: a project's day, week or month, in a plain-text email, to the
 users who asked for it on their account page. Sent by the worker."""
 
 from __future__ import annotations
@@ -32,21 +32,27 @@ log = logging.getLogger(__name__)
 SEND_HOUR = 7
 # The rows of each table a report lists.
 TOP_ROWS = 5
+# What a report covers, as its text says it.
+UNITS = {Frequency.DAILY: "day", Frequency.WEEKLY: "week", Frequency.MONTHLY: "month"}
 
 
 def due_day(frequency: Frequency, now: datetime) -> date:
-    """The latest day a report was due, as of `now` (local): the last Monday,
-    or 1st, whose SEND_HOUR has come."""
+    """The latest day a report was due, as of `now` (local): the last day,
+    Monday or 1st whose SEND_HOUR has come."""
     today = now.date() - timedelta(days=1 if now.hour < SEND_HOUR else 0)
+    if frequency is Frequency.DAILY:
+        return today
     if frequency is Frequency.WEEKLY:
         return today - timedelta(days=today.weekday())
     return today.replace(day=1)
 
 
 def covered(frequency: Frequency, day: date) -> tuple[date, date]:
-    """The first and last local days a report due on `day` covers: the week,
-    or the month, that ended the day before."""
+    """The first and last local days a report due on `day` covers: the day,
+    week or month that ended the day before."""
     last = day - timedelta(days=1)
+    if frequency is Frequency.DAILY:
+        return last, last
     if frequency is Frequency.WEEKLY:
         return day - timedelta(days=7), last
     return last.replace(day=1), last
@@ -92,8 +98,12 @@ def report_text(
     """A report's subject and body, in plain text: it reads the same in every
     mail client. It ends with how to `stop` it."""
     first, last = days
-    unit = "week" if frequency is Frequency.WEEKLY else "month"
-    span = f"{first.day} {first:%b} to {last.day} {last:%b %Y}"
+    unit = UNITS[frequency]
+    span = (
+        f"{last.day} {last:%b %Y}"
+        if first == last
+        else f"{first.day} {first:%b} to {last.day} {last:%b %Y}"
+    )
     before = report.compare
     assert before is not None  # get_stats compares with the period before
     figures = [

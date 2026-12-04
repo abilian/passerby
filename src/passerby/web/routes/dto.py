@@ -6,8 +6,8 @@ the response shape instead of emitting an untyped object.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, Any
 
 from passerby.reporting.stats import (  # noqa: TC001 - Litestar reads them at runtime
     Report,
@@ -174,6 +174,31 @@ class NoteWrite:
 
     text: str
     at: str = ""
+
+
+@dataclass
+class EventWrite:
+    """A page view, or an event if `name` is given, that a server sends for
+    one of its visitors: what their browser sent it."""
+
+    url: str
+    ip: str
+    user_agent: str
+    # Without it, the visit is taken for a robot's, as browsers send one.
+    accept_language: str = ""
+    referrer: str = ""
+    name: str = ""
+    props: dict[str, Any] = field(default_factory=dict)
+    # The visitor asked not to be tracked: DNT or Sec-GPC set.
+    dnt: bool = False
+
+
+@dataclass
+class EventResult:
+    """What became of an event sent: `recorded`, or why it wasn't (`dnt`,
+    `ignored-ip`, `ignored-path`, `inactive`, `invalid`)."""
+
+    outcome: str
 
 
 @dataclass

@@ -13,7 +13,7 @@ from sqlalchemy.orm import aliased
 
 from passerby.liveness.checks import CHECKS_KEPT
 from passerby.liveness.models import Incident, LivenessCheck
-from passerby.projects.models import Site
+from passerby.projects.models import Site, normalize_hostname
 
 if TYPE_CHECKING:
     from datetime import datetime
@@ -47,7 +47,7 @@ class Uptime:
 
 def watchable(url: str, hostname: str) -> bool:
     """Whether a site may be checked at this address: http or https, on the
-    site's own hostname, and one httpx can request (its parser is stricter
+    site's own hostname (`www.` or not), and one httpx can request (its parser is stricter
     than urlsplit's: a port that isn't a number, an IPv4 address past 255).
     The worker requests it: any other host would make the server probe
     addresses of someone's choice."""
@@ -55,7 +55,10 @@ def watchable(url: str, hostname: str) -> bool:
         parsed = httpx.URL(url)
     except httpx.InvalidURL:
         return False
-    return parsed.scheme in {"http", "https"} and parsed.host == hostname
+    return (
+        parsed.scheme in {"http", "https"}
+        and normalize_hostname(parsed.host) == hostname
+    )
 
 
 async def uptimes(db: AsyncSession, project_id: UUID, now: datetime) -> list[Uptime]:
@@ -119,6 +122,10 @@ async def uptimes(db: AsyncSession, project_id: UUID, now: datetime) -> list[Upt
             )
         )
     return result
+
+
+# How far back the monitoring settings list the incidents.
+INCIDENTS_LISTED = timedelta(days=90)
 
 
 async def incidents_between(

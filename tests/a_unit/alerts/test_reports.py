@@ -30,7 +30,16 @@ def test_a_monthly_report_is_due_on_the_first_from_seven() -> None:
     assert due_day(Frequency.MONTHLY, local(2026, 12, 1, 6)) == date(2026, 11, 1)
 
 
+def test_a_daily_report_is_due_every_morning_from_seven() -> None:
+    assert due_day(Frequency.DAILY, local(2026, 11, 19, 7)) == date(2026, 11, 19)
+    assert due_day(Frequency.DAILY, local(2026, 11, 19, 6)) == date(2026, 11, 18)
+
+
 def test_what_a_report_covers() -> None:
+    assert covered(Frequency.DAILY, date(2026, 11, 19)) == (
+        date(2026, 11, 18),
+        date(2026, 11, 18),
+    )
     assert covered(Frequency.WEEKLY, date(2026, 11, 16)) == (
         date(2026, 11, 9),
         date(2026, 11, 15),
@@ -82,3 +91,16 @@ def test_the_text() -> None:
     assert (
         "https://stats/projects/1/?range=custom&start=2026-11-09&end=2026-11-15" in text
     )
+
+
+def test_a_daily_report_names_its_day() -> None:
+    report = Report(visits=3, pageviews=4, compare=Headline(visits=2, pageviews=4))
+    day = date(2026, 11, 18)
+
+    subject, text = report_text(
+        Project(name="Lab"), Frequency.DAILY, (day, day), report, [], ""
+    )
+
+    assert subject == "Lab: your day, 18 Nov 2026"
+    assert "+50% on the day before" in text
+    assert "You get this report every day;" in text

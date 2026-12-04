@@ -259,7 +259,7 @@ class SharingController(Controller):
         except ValueError:
             return await settings_page(
                 db, user, sidebar, project, "sharing",
-                recipient_error="An email address, and weekly or monthly.",
+                recipient_error="An email address, and daily, weekly or monthly.",
                 status_code=400,
             )  # fmt: skip
         recipients = list(

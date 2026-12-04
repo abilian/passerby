@@ -36,6 +36,7 @@ class PostedAlert(UUIDAuditBase):
 
 
 class Frequency(enum.StrEnum):
+    DAILY = "daily"  # every morning, the day before
     WEEKLY = "weekly"  # on Mondays, the 7 days before
     MONTHLY = "monthly"  # on the 1st, the month before
 

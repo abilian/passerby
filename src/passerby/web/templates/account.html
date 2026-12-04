@@ -99,14 +99,14 @@
   <form class="abl-card" method="post" action="/account/reports" id="reports">
     <div class="abl-card__head"><div>
       <h2 class="abl-card__title">Email reports</h2>
-      <p class="abl-card__subtitle">A project's figures, top pages and referrers, and what needs a look, to {{ user.email }}: on Mondays for the week before, or on the 1st for the month before, at 7:00 your time.</p>
+      <p class="abl-card__subtitle">A project's figures, top pages and referrers, and what needs a look, to {{ user.email }} at 7:00 your time: every morning for the day before, on Mondays for the week before, or on the 1st for the month before.</p>
     </div></div>
     <div class="abl-card__body abl-stack abl-gap-sm">
       {% for project in readable %}
       <div class="abl-spread">
         <label for="report-{{ project.id }}">{{ project.name }}</label>
         <select class="abl-select" id="report-{{ project.id }}" name="report-{{ project.id }}">
-          {% for value, label in [("", "None"), ("weekly", "Weekly"), ("monthly", "Monthly")] %}
+          {% for value, label in [("", "None"), ("daily", "Daily"), ("weekly", "Weekly"), ("monthly", "Monthly")] %}
           <option value="{{ value }}"{{ " selected" if (reports.get(project.id) or "") == value }}>{{ label }}</option>
           {% endfor %}
         </select>

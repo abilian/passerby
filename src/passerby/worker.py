@@ -173,7 +173,7 @@ class Worker(Service):
             await session.commit()  # the checks stay, should a message fail
             for change in changes:
                 text = incident_alert(change, "UTC", "").text
-                log.log(logging.WARNING if change.opened else logging.INFO, text)
+                log.log(logging.INFO if change.event == "up" else logging.WARNING, text)
             await send_incidents(session, Sender(hooks, get_settings(), now), changes)
 
     @scheduled(every=DOMAINS_EVERY)

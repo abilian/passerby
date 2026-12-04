@@ -33,7 +33,12 @@ from passerby.housekeeping.health import exemption_checks, monitoring
 from passerby.imports.base import DumpError
 from passerby.imports.csvfile import import_into
 from passerby.liveness.models import Incident, LivenessCheck
-from passerby.liveness.status import uptimes, watchable
+from passerby.liveness.status import (
+    INCIDENTS_LISTED,
+    incidents_between,
+    uptimes,
+    watchable,
+)
 from passerby.organizations.access import Access, guests
 from passerby.organizations.members import Members  # noqa: TC001 - Dishka
 from passerby.projects.icons import (
@@ -52,10 +57,13 @@ from passerby.projects.models import (
     StatusEnum,
     UnclaimedHost,
     candidate_patterns,
+    host_of,
+    normalize_hostname,
     patterns_overlap,
 )
 from passerby.reporting.models import Annotation, Funnel, Goal, Segment
 from passerby.sharing.models import ShareLink
+from passerby.tracking.ingest import find_project, get_site
 from passerby.tracking.models import Event, Visit
 from passerby.web.auth.guards import (
     auth_guard,
@@ -320,6 +328,12 @@ async def settings_page(
         "uptimes": {u.site.id: u for u in await uptimes(db, project.id, utcnow())},
         # Whether the worker checks them at all.
         "monitoring": await monitoring(db, utcnow()),
+        # The latest first.
+        "incidents": (
+            await incidents_between(
+                db, project.id, utcnow() - INCIDENTS_LISTED, utcnow()
+            )
+        )[::-1],
         "exemption": exemption_checks(project, sites),
         "share_links": await share_links(db, project),
         "recipients": list(
@@ -884,6 +898,40 @@ class ProjectsController(Controller):
             return await settings_page(
                 db, user, sidebar, project, "monitoring", status_code=400,
                 error=f"Give an http or https address on {site.hostname}.",
+            )  # fmt: skip
+        site.liveness_url = url
+        return Redirect(path=settings_url(project, "monitoring"))
+
+    @post("/{project_id:uuid}/monitor/")
+    @inject
+    async def monitor(
+        self,
+        project: FromDishka[Project],
+        user: FromDishka[User],
+        sidebar: FromDishka[Sidebar],
+        db: FromDishka[AsyncSession],
+        data: Annotated[WatchForm, FormBody],
+    ) -> Redirect | Template:
+        """Check an address of one of the project's hostnames, its site
+        created if no hit made it yet: a site without the snippet."""
+        url = data.url.strip()
+        hostname = normalize_hostname(host_of(url))
+        owner = await find_project(db, hostname) if hostname else None
+        if (
+            owner is None
+            or owner.id != project.id
+            or not watchable(url, hostname)
+            or len(url) > MAX_WEBHOOK_URL
+        ):
+            return await settings_page(
+                db, user, sidebar, project, "monitoring", status_code=400,
+                error="Give an http or https address on one of the project's hostnames.",
+            )  # fmt: skip
+        site = await get_site(db, project, hostname)
+        if site.archived_at is not None:
+            return await settings_page(
+                db, user, sidebar, project, "monitoring", status_code=400,
+                error=f"{hostname} is archived: restore it on the General page first.",
             )  # fmt: skip
         site.liveness_url = url
         return Redirect(path=settings_url(project, "monitoring"))

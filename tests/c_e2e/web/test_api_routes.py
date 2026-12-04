@@ -17,6 +17,7 @@ from passerby.accounts.models import User, user_with_email
 from passerby.db import utcnow
 from passerby.projects.models import HostPattern, Project
 from passerby.reporting.models import Funnel, Goal, GoalKind
+from passerby.tracking.models import Event, Visit
 from tests.c_e2e.conftest import add_visit, api_token
 from tests.organizations import organization_of
 
@@ -470,3 +471,73 @@ async def test_a_token_that_writes(litestar_app, db_session, api_project) -> Non
     }
     assert broken.status_code == 400
     assert other.status_code == 404
+
+
+@pytest.mark.anyio
+async def test_events_sent_by_a_server(litestar_app, db_session, api_project) -> None:
+    """Counted as the tracker's: one visit by address and browser, robots
+    told apart, Do Not Track kept; only on the project's own hostnames."""
+    user = db_session.scalars(user_with_email("api@example.com")).one()
+    api_project.host_patterns.append(HostPattern(pattern="example.com"))
+    other = Project(
+        name="Other",
+        organization_id=api_project.organization_id,
+        host_patterns=[HostPattern(pattern="other.example")],
+    )
+    db_session.add(other)
+    db_session.commit()
+    events = f"/api/v1/projects/{api_project.id}/events"
+    visitor = {
+        "ip": "203.0.113.7",
+        "user_agent": "Mozilla/5.0 (X11; Linux x86_64) Firefox/133.0",
+        "accept_language": "fr-FR,fr;q=0.9",
+    }
+    writes = {"Authorization": f"Bearer {api_token(db_session, user, writes=True)}"}
+    reads = {"Authorization": f"Bearer {api_token(db_session, user)}"}
+
+    async with AsyncTestClient(app=litestar_app) as client:
+
+        async def send(headers=writes, **body):
+            return await client.post(events, json=visitor | body, headers=headers)
+
+        page = await send(url="https://www.example.com/pricing?utm_source=news")
+        signup = await send(
+            url="https://example.com/signup", name="Signup", props={"plan": "pro"}
+        )
+        robot = await send(
+            url="https://example.com/", ip="198.51.100.1", accept_language=""
+        )
+        objected = await send(url="https://example.com/", dnt=True)
+        theirs = await send(url="https://other.example/")
+        no_ip = await send(url="https://example.com/", ip="nope")
+        no_agent = await send(url="https://example.com/", user_agent=" ")
+        read_only = await send(url="https://example.com/", headers=reads)
+
+    assert page.status_code == 202
+    assert [r.json()["outcome"] for r in (page, signup, robot, objected)] == [
+        "recorded",
+        "recorded",
+        "recorded",
+        "dnt",
+    ]
+    assert [r.status_code for r in (theirs, no_ip, no_agent, read_only)] == [
+        400,
+        400,
+        400,
+        403,
+    ]
+    db_session.expire_all()
+    visits = db_session.scalars(
+        select(Visit)
+        .where(Visit.project_id == api_project.id)
+        .order_by(Visit.started_at)
+    ).all()
+    assert len(visits) == 2  # the visitor's, and the robot's
+    assert (visits[0].language, visits[0].is_bounce) == ("fr", False)
+    assert visits[0].excluded_reason is None
+    assert visits[1].excluded_reason is not None  # no Accept-Language: a robot
+    pageview, custom = db_session.scalars(
+        select(Event).where(Event.visit_id == visits[0].id).order_by(Event.occurred_at)
+    ).all()
+    assert (pageview.path, pageview.query) == ("/pricing", "utm_source=news")
+    assert (custom.name, custom.properties) == ("Signup", {"plan": "pro"})

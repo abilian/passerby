@@ -18,7 +18,7 @@ Passerby measures the audience of many sites at once, for those who run them: ag
 
 **Measure.** The reports give visits, page views, bounce rate and visit duration, against the period before or the year before. They break them down by page, referrer and campaign, country, browser, device and language. They measure scroll depth, time on page and Core Web Vitals, follow visitors from page to page, and list the addresses not found with the links that lead there. The snippet records outbound links, downloads and custom events, which goals and funnels count. Every table exports to CSV. An API reads the rest, as does an MCP server for AI assistants.
 
-**Watch.** A bell lists what needs a look: a tracker gone silent, traffic down by half or a spike, a wave of bots, an address not found, a site down, a certificate or a domain name about to expire. Alerts go to Slack, Mattermost, Discord, Pushover or any webhook, signed, and by email. Reports come by email, weekly or monthly. A public status page and badges show the sites' uptime to anyone.
+**Watch.** A bell lists what needs a look: a tracker gone silent, traffic down by half or a spike, a wave of bots, an address not found, a site down, a certificate or a domain name about to expire. Alerts go to Slack, Mattermost, Discord, Pushover or any webhook, signed, and by email. Reports come by email, daily, weekly or monthly. A public status page and badges show the sites' uptime to anyone.
 
 **Filter.** Crawlers, AI bots, headless browsers, hosting networks, referrer spam and the countries you block are recorded, then left out of the reports. Each such visit keeps its reason, for you to inspect, and the rules can be applied again to past visits.
 

@@ -48,6 +48,33 @@ async def test_watch_a_site_on_its_own_hostname_only(
     assert site_of(db_session, "example.com").liveness_url == ""
 
 
+async def test_monitor_a_site_without_the_snippet(
+    litestar_app, db_session, owner, owner_cookies
+) -> None:
+    project = make_project(db_session, owner, "*.lab.example")
+    make_project(db_session, owner, "shop.example", name="Shop")
+    monitor = f"/projects/{project.id}/monitor/"
+
+    async with AsyncTestClient(app=litestar_app, cookies=owner_cookies) as client:
+        added = await client.post(
+            monitor,
+            data={"url": "https://www.docs.lab.example/health"},
+            follow_redirects=False,
+        )
+        theirs = await client.post(monitor, data={"url": "https://shop.example/"})
+        nobody = await client.post(monitor, data={"url": "http://localhost:5432/"})
+
+    assert added.status_code in {302, 303}
+    site = site_of(db_session, "docs.lab.example")  # created, `www.` folded
+    assert (site.project_id, site.liveness_url) == (
+        project.id,
+        "https://www.docs.lab.example/health",
+    )
+    assert (theirs.status_code, nobody.status_code) == (400, 400)
+    assert "on one of the project's hostnames" in theirs.text
+    assert site_of(db_session, "shop.example") is None  # Shop's: not added here
+
+
 async def test_the_report_shows_uptime_and_incidents(
     litestar_app, db_session, owner, owner_cookies
 ) -> None:
@@ -78,6 +105,7 @@ async def test_the_report_shows_uptime_and_incidents(
     project_id = project.id
     async with AsyncTestClient(app=litestar_app, cookies=owner_cookies) as client:
         report = await client.get(f"/projects/{project.id}/?range=24h")
+        settings = await client.get(f"/projects/{project.id}/settings/monitoring/")
         deleted = await client.post(
             f"/projects/{project.id}/delete/", follow_redirects=False
         )
@@ -88,6 +116,8 @@ async def test_the_report_shows_uptime_and_incidents(
     assert "Down since" in report.text
     assert "example.com down, still (HTTP 502 Bad Gateway)" in report.text  # chart
     assert "<strong>example.com is down</strong>" in report.text  # the alert
+    assert "Still down" in settings.text  # the history, with its reason
+    assert "<td>HTTP 502 Bad Gateway</td>" in settings.text
     assert deleted.status_code in {302, 303}
     db_session.expire_all()
     assert db_session.get(Project, project_id) is None

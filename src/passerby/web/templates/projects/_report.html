@@ -301,7 +301,7 @@
   </div>
   {% else %}
   <div class="abl-card__body abl-stack abl-gap-sm abl-muted">
-    <p>No events in this period. Events count what visitors do besides viewing pages. Clicks on links to other sites and on files are counted on their own, as "Outbound link" and "File download"; other actions, such as sending a form, need an attribute.</p>
+    <p>No events in this period. Events count what visitors do besides viewing pages. Clicks on links to other sites and on files, and forms sent, are counted on their own, as "Outbound link", "File download" and "Form submission"; other actions, such as opening a menu, need an attribute.</p>
     <p>To count clicks on a link or a button, add a <code>data-event</code> attribute with a name of your choice. For example, to count sign-ups: <code>&lt;button data-event="Signup"&gt;</code>.</p>
     <p>To record a detail with each click, add an attribute whose name starts with <code>data-event-</code>. In the same example, <code>data-event-plan="pro"</code> records which plan was chosen, and this card then breaks Signups down by plan.</p>
     <p>From JavaScript: <code>abilianAnalytics.track("Signup", {plan: "pro"})</code>.</p>

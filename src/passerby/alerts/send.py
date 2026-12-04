@@ -59,7 +59,7 @@ def webhook_client(transport: httpx.AsyncBaseTransport | None = None) -> Webhook
 class Alert:
     """What a project's channels get: a subject (an email's), a text, and
     what happened, for the webhooks that read it: a problem's kind
-    ("silence", "drop"…), or a site going "down" or coming back "up"."""
+    ("silence", "drop"…), or a site going "down", "still-down" or back "up"."""
 
     subject: str
     text: str
@@ -183,20 +183,18 @@ def problem_alert(project: Project, problem: Problem, link: str) -> Alert:
 
 
 def incident_alert(change: Change, tz: str, link: str) -> Alert:
-    """What the channels say of a site going down, or coming back."""
+    """What the channels say of a site going down, still down, or back."""
     host, incident = change.site.hostname, change.incident
-    if change.opened:
-        subject = f"{host} is down"
-        text = (
-            f"{host} is down since {when(incident.started_at, tz)}: {incident.reason}."
-        )
+    since = f"since {when(incident.started_at, tz)}: {incident.reason}."
+    if change.event == "down":
+        subject, text = f"{host} is down", f"{host} is down {since}"
+    elif change.event == "still-down":
+        subject, text = f"{host} is still down", f"{host} is still down, {since}"
     else:
         assert incident.ended_at is not None  # closed: it has an end
         subject = f"{host} is back up"
         text = f"{host} is back up, after {lasted(incident.ended_at - incident.started_at)}."
-    return Alert(
-        subject=subject, text=text + link, event="down" if change.opened else "up"
-    )
+    return Alert(subject=subject, text=text + link, event=change.event)
 
 
 # The services whose webhooks read a message their own way; any other gets

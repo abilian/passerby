@@ -115,7 +115,7 @@ async def test_reports_to_addresses_without_an_account(
         await client.post(f"/projects/{lab.id}/recipients/{recipient.id}/delete")
 
     assert refused.status_code == 400
-    assert "An email address, and weekly or monthly." in refused.text
+    assert "An email address, and daily, weekly or monthly." in refused.text
     # One address, changed rather than added twice.
     assert (recipient.email, recipient.frequency) == (
         "board@client.example",

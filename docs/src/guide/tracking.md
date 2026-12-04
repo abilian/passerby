@@ -44,9 +44,19 @@ To count neither, add `data-outbound="off"` to the script tag:
 
 A link with a `data-event` attribute counts as that event only.
 
+## Forms
+
+The snippet counts each form sent as a **Form submission** event, with no markup. The `form` property says which form: the form's `id`, else the `name` attribute, else the path the form is sent to (`/subscribe`). What was typed in it is never sent. A form the browser refuses, because a required field is empty, isn't counted.
+
+To count none, add `data-forms="off"` to the script tag:
+
+```html
+<script defer src="https://analytics.example.com/t.js" data-forms="off"></script>
+```
+
 ## Custom events
 
-To count what people do besides viewing pages, such as sending a form or opening a menu, add a `data-event` attribute, with a name of your choice, to the link or button they click. For example, to count sign-ups:
+To count what people do besides viewing pages, such as opening a menu or starting a video, add a `data-event` attribute, with a name of your choice, to the link or button they click. For example, to count sign-ups:
 
 ```html
 <button data-event="Signup" data-event-plan="pro">Sign up</button>
@@ -115,6 +125,22 @@ Add an image, which the browser loads without running any script:
 ```
 
 Browsers usually send only the site's origin to another site, so these hits count for the home page.
+
+## From a server
+
+A site's server can send its page views and events itself, through the [API](../reference/api.md), with a token that writes: for clients that run no JavaScript, an API's own calls, or a form handled on the server. It sends what the visitor's browser sent it:
+
+```bash
+curl -H "Authorization: Bearer <token>" -H "Content-Type: application/json" -d '{
+  "url": "https://www.example.com/pricing",
+  "referrer": "https://news.example/",
+  "ip": "203.0.113.7",
+  "user_agent": "Mozilla/5.0 (X11; Linux x86_64) Firefox/133.0",
+  "accept_language": "fr-FR,fr;q=0.9"
+}' https://analytics.example.com/api/v1/projects/<id>/events
+```
+
+Add `"name"` and `"props"` for an event rather than a page view, and `"dnt": true` when the visitor's browser sent `DNT: 1` or `Sec-GPC: 1`. The address must be on one of the project's hostnames. The visitor's address and browser count them as the snippet's hits do. The same rules leave robots out: without `accept_language`, which all browsers send, the visit is taken for a robot's. The answer says whether the hit was recorded, or why not.
 
 ## Content-Security-Policy
 

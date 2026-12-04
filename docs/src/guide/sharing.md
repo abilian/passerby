@@ -48,8 +48,8 @@ They show overall figures alone. A consent-exempt project shows a dash for fewer
 
 ## Email reports without an account
 
-A client can get the project's report by email, weekly or monthly, without an account. On the **Sharing** page of the project's settings, under **Email reports**, add their address and choose how often; adding it again changes how often. A report goes to 20 addresses at most.
+A client can get the project's report by email, daily, weekly or monthly, without an account. On the **Sharing** page of the project's settings, under **Email reports**, add their address and choose how often; adding it again changes how often. A report goes to 20 addresses at most.
 
-Each report gives what a share link shows: the figures against the period before, the top pages and referrers, without what needs a look and without a link to the report, which would ask them to sign in. It goes out on Monday, or the 1st, at 7:00 in the timezone of the project's first owner. It ends with a link that stops it, which mail clients also offer as an **Unsubscribe** button. **Remove** stops it from your side.
+Each report gives what a share link shows: the figures against the period before, the top pages and referrers, without what needs a look and without a link to the report, which would ask them to sign in. It goes out at 7:00 in the timezone of the project's first owner: every morning, on Monday, or on the 1st. It ends with a link that stops it, which mail clients also offer as an **Unsubscribe** button. **Remove** stops it from your side.
 
 The card shows only on an instance that sends mail and knows its address, `PUBLIC_URL`: without it, a report would have no link to stop it.

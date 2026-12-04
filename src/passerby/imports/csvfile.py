@@ -4,7 +4,8 @@ views, or its daily figures; what every import does is in `base`.
 One row per page view, or per page and day with a `count`. The header names
 the columns, in any order; `time`, and `url` or `hostname`, are required:
 
-- time: 2024-05-01T10:02:00Z, or a day, 2024-05-01 (noon, UTC); no zone, UTC
+- time: 2024-05-01T10:02:00Z, or a day, 2024-05-01 or 20240501 (as Google
+  Analytics writes it), at noon UTC; no zone, UTC
 - url: https://example.com/page?utm_source=x, or hostname and path
 - referrer: the address the visitor came from
 - visit: the rows of one visit share it; without, each row is a visit
@@ -81,7 +82,7 @@ def open_csv(path: Path) -> Generator[TextIO]:
 
 
 def parse_time(value: str) -> datetime:
-    if len(value) == len("2024-05-01"):
+    if len(value) in {len("2024-05-01"), len("20240501")}:
         return datetime.combine(datetime.fromisoformat(value).date(), NOON)
     moment = datetime.fromisoformat(value)
     return moment if moment.tzinfo else moment.replace(tzinfo=UTC)

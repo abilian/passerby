@@ -54,11 +54,39 @@
         </tbody>
       </table>
     </div>
+    {% endif %}
+    <div class="abl-card__body">
+      <form class="abl-cluster abl-gap-sm aa-inline-form" method="post" action="{{ report }}monitor/">
+        <input class="abl-input" name="url" type="url" required placeholder="https://www.example.com/" aria-label="Address to monitor">
+        <button class="abl-btn abl-btn--sm">Monitor this address</button>
+      </form>
+      <p class="abl-help">For a site without the snippet, or before its first visit: an address on one of the project's hostnames adds its site.</p>
+    </div>
     <div class="abl-card__foot">
       <p class="abl-help">The address must be on the site's own hostname: its home page, or a lighter page such as <code>/health</code>. A check fails when the site doesn't answer within 10 seconds, or answers with an error. Checks are kept 30 days, incidents for good. When the domain name expires is asked of its registry once a day.</p>
     </div>
+  </div>
+
+  <div class="abl-card" id="incidents">
+    <div class="abl-card__head"><h2 class="abl-card__title">Incidents, last 90 days</h2></div>
+    {% if incidents %}
+    <div class="abl-table-scroll">
+      <table class="abl-table abl-table--vcenter">
+        <thead><tr><th>Site</th><th>Down from</th><th>For</th><th>Why</th></tr></thead>
+        <tbody>
+          {% for site, incident in incidents %}
+          <tr>
+            <td>{{ site.hostname }}</td>
+            <td>{{ when(incident.started_at, user.timezone) }}</td>
+            <td>{% if incident.ended_at %}{{ lasted(incident.ended_at - incident.started_at) }}{% else %}<span class="abl-status abl-tone-danger"><span class="abl-status__dot"></span>Still down</span>{% endif %}</td>
+            <td>{{ incident.reason }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
     {% else %}
-    <div class="abl-card__body"><p class="abl-muted">No site yet: a site appears here once a hit has matched this project's hostnames.</p></div>
+    <div class="abl-card__body"><p class="abl-muted">None.</p></div>
     {% endif %}
   </div>
 
@@ -66,7 +94,7 @@
     <div class="abl-card__head"><h2 class="abl-card__title">When a site is down</h2></div>
     <div class="abl-card__body abl-stack abl-gap-sm">
       <p>An incident shows on the bell and on the project's report, which also gives each monitored site's figures.
-      {% if told %}It is sent to {{ told | join(" and ") }}, and again when the site is back up.{% endif %}</p>
+      {% if told %}It is sent to {{ told | join(" and ") }}, again if the site is still down after 24 and 48 hours, and when it is back up.{% endif %}</p>
       {% if not told %}
       <div class="abl-alert abl-tone-info" role="status"><div class="abl-alert__desc">No alert is sent: set up a webhook{{ " or email" if request.app.state.settings.sends_mail }} on the <a href="{{ report }}settings/alerts/">Alerts</a> page to be told.</div></div>
       {% endif %}

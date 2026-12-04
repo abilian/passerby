@@ -31,6 +31,10 @@
 // "File download" events, with the address, less its query string, as their
 // `url`. Add data-outbound="off" to the script tag to count neither.
 //
+// Forms sent are counted as "Form submission" events, with the form's id,
+// its name or the path it is sent to as their `form`: never what was typed
+// in it. Add data-forms="off" to the script tag not to count them.
+//
 // Addresses with something personal in their path (/orders/8812): add
 // data-before-send="fixUrl" to the script tag, fixUrl being a function of
 // the page that gets each address before it is sent and returns it, changed
@@ -50,6 +54,7 @@
   var ENDPOINT = new URL(script.src).origin + "/t";
   var HEARTBEAT_MS = 15000;
   var OUTBOUND = script.getAttribute("data-outbound") !== "off";
+  var FORMS = script.getAttribute("data-forms") !== "off";
   var FILE = /\.(pdf|zip|docx?|xlsx?|pptx?|od[tsp]|csv|mp3|mp4|dmg|exe)$/i;
   var MAX_PROPERTY = 128; // the server keeps no more of a property
   var OPT_OUT = "abilian-analytics:opt-out"; // the local storage key
@@ -283,6 +288,24 @@
   }
   document.addEventListener("click", onClick, true);
   document.addEventListener("auxclick", onClick, true);
+
+  // A form sent, once the browser has checked its fields: which form, never
+  // its fields. getAttribute: a field named "id" or "action" would shadow
+  // the form's own properties.
+  function onSubmit(event) {
+    var form = event.target;
+    if (!(form instanceof HTMLFormElement)) return;
+    var name = form.getAttribute("id") || form.getAttribute("name");
+    if (!name) {
+      try {
+        name = new URL(form.getAttribute("action") || "", location.href).pathname;
+      } catch (e) {
+        name = "";
+      }
+    }
+    track("Form submission", { form: name.slice(0, MAX_PROPERTY) });
+  }
+  if (FORMS) document.addEventListener("submit", onSubmit, true);
 
   function heartbeat() {
     if (document.visibilityState === "visible" && eventId) send("", false, true);

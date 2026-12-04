@@ -1,6 +1,6 @@
 # Reports
 
-The overview shows all your projects at a glance. A project's report says how many people came, from where, what they read, and how fast the pages were. The bell lists what needs a look, and reports can come by email, weekly or monthly.
+The overview shows all your projects at a glance. A project's report says how many people came, from where, what they read, and how fast the pages were. The bell lists what needs a look, and reports can come by email, daily, weekly or monthly.
 
 ## The overview
 
@@ -28,7 +28,7 @@ The bell in the top bar counts what needs your look in your own projects, and le
 
 **Dismiss all**, or the ✕ on a row, hides them for a week; those still there then show again. The count can take up to 5 minutes to show a new alert. On the overview, an icon marks a project with alerts, judged over the overview's period, and names them when you point at it. Above the figures, a project's report lists the alerts of that project over the last 7 days.
 
-To have them come to you, give a project a **webhook** on the **Alerts** page of its settings: a Slack, Mattermost or Discord incoming webhook, or any public address taking JSON. For Pushover, the address is `https://api.pushover.net/1/messages.json?token=…&user=…`, with your application's token and your user key. Any other address gets the message as `text`, which Mattermost shows, with its parts: `subject`, `event` (`silence`, `drop`, `spike`, `surge`, `not-found`, `down`, `up`, or `test`), `project` (`id` and `name`) and `link`.
+To have them come to you, give a project a **webhook** on the **Alerts** page of its settings: a Slack, Mattermost or Discord incoming webhook, or any public address taking JSON. For Pushover, the address is `https://api.pushover.net/1/messages.json?token=…&user=…`, with your application's token and your user key. Any other address gets the message as `text`, which Mattermost shows, with its parts: `subject`, `event` (`silence`, `drop`, `spike`, `surge`, `not-found`, `down`, `still-down`, `up`, or `test`), `project` (`id` and `name`) and `link`.
 
 Each post is signed as [Standard Webhooks](https://www.standardwebhooks.com/) describes, with the **signing secret** the settings show: the headers `webhook-id`, `webhook-timestamp` and `webhook-signature`. A receiver of your own checks them with the secret, using that standard's library for its language, and refuses a post that doesn't come from your instance. A new address gets a new secret.
 
@@ -38,7 +38,7 @@ The app checks every 5 minutes, and posts each problem once, when it appears; a 
 
 ## Email reports
 
-On an instance that sends mail, your account page lists the projects you can read, with an **Email reports** choice for each: none, weekly or monthly. A weekly report goes out on Monday at 7:00 your time, for the week before; a monthly one on the 1st, for the month before. Each gives the figures against the period before, the top pages and referrers, and, for the projects you set up, what needs a look, with a link to the full report. They are plain text: they read the same in any mail client. The first goes on the next Monday, or 1st, after you ask; and a viewer whose access ends stops getting them.
+On an instance that sends mail, your account page lists the projects you can read, with an **Email reports** choice for each: none, daily, weekly or monthly. They go out at 7:00 your time: a daily report every morning, for the day before; a weekly one on Monday, for the week before; a monthly one on the 1st, for the month before. Each gives the figures against the period before, the top pages and referrers, and, for the projects you set up, what needs a look, with a link to the full report. They are plain text: they read the same in any mail client. The first goes the next morning, Monday or 1st after you ask; and a viewer whose access ends stops getting them.
 
 ## A project's report
 

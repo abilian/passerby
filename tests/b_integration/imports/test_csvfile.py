@@ -104,6 +104,18 @@ async def test_a_file_saved_by_excel(world, db_session, project, tmp_path) -> No
     assert report.visits == 4
 
 
+async def test_days_as_google_analytics_writes_them(
+    world, db_session, project, tmp_path
+) -> None:
+    """20240501, from a GA4 report: at noon UTC, as 2024-05-01 is."""
+    path = write(tmp_path, "time,hostname,path,count\n20240501,lab.example.com,/,2\n")
+
+    await CsvImporter(db_session, path, world.organization_id, project).run()
+
+    started = await db_session.scalars(select(Visit.started_at))
+    assert set(started) == {datetime(2024, 5, 1, 12, tzinfo=UTC)}
+
+
 PLAUSIBLE_PAGES = """\
 "date","visitors","pageviews","exits","time_on_page","hostname","page"
 "2024-05-01",2,3,1,40,"lab.example.com","/pricing"

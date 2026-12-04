@@ -6,6 +6,8 @@ Besides counting visits, the app can check that a site answers: every 5 minutes,
 
 The **Monitoring** page of the project's settings lists its sites. **Start monitoring** checks a site at the address next to it, its home page unless you change it: give another address of the same site if the home page is slow or redirects, such as a health page. The address must be on the site's own hostname, and public: the app requests nothing on its own network. The page then shows whether the site is up, the share of checks it answered over 30 days, its response time and its certificate's end. **Stop monitoring** ends it and keeps its incidents: one still open ends at the next round of checks. A site stays at "Waiting for the first check" until the next round of checks, within 5 minutes; if no check comes, the page says so.
 
+A site appears in the list with its first visit. To monitor a site without the snippet, or before anyone has visited it, give the site's address under the list and click **Monitor this address**. The site joins the list if its hostname matches one of the project's patterns.
+
 A check fails when the site doesn't answer within 10 seconds, or answers with an error (a status of 400 or more). Redirects are followed.
 
 ## Incidents
@@ -14,7 +16,9 @@ Two failed checks in a row open an **incident**, dated from the first; the first
 
 - the bell counts it, and the **Needs attention** page lists it;
 - the project's report says so above its figures;
-- the project's alerts, by webhook or email if it has them, say when the site goes down. Another follows when it comes back, with how long it lasted ([alerts](reports.md#needs-attention)).
+- the project's alerts, by webhook or email if it has them, say when the site goes down, and again if it is still down after 24 hours and after 48 hours. Another follows when it comes back, with how long it lasted ([alerts](reports.md#needs-attention)).
+
+The **Monitoring** page lists the incidents of the last 90 days: when each began, how long it lasted, and why the checks failed, such as `HTTP 503 Service Unavailable` or no answer within 10 seconds.
 
 A certificate that expires within 14 days shows on the bell too.
 

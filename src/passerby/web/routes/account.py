@@ -236,9 +236,9 @@ class AccountController(Controller):
         db: FromDishka[AsyncSession],
     ) -> Redirect:
         """Which projects the user gets an email report of, and how often:
-        a field per project they can read (report-<id>: weekly, monthly, or
-        empty for none). A new report's first goes on the next Monday, or
-        1st: the day it is asked for counts as sent."""
+        a field per project they can read (report-<id>: daily, weekly,
+        monthly, or empty for none). A new report's first goes the next
+        morning, Monday or 1st: the day it is asked for counts as sent."""
         form = await request.form()
         today = utcnow().astimezone(ZoneInfo(user.timezone)).date()
         current = {

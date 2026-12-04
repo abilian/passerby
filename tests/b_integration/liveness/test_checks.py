@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from passerby.alerts.send import Sender, send_incidents
 from passerby.config import Settings
-from passerby.liveness.checks import CHECKS_KEPT, check_sites
+from passerby.liveness.checks import CHECKS_KEPT, REMINDERS, check_sites
 from passerby.liveness.models import Incident, LivenessCheck
 from passerby.liveness.status import uptimes
 from passerby.organizations.members import Members
@@ -81,14 +81,36 @@ async def test_two_failures_open_an_incident_one_success_closes_it(
     web.status["www.example.com"] = 200
     [closed] = await check(db_session, web, first + 3 * FIVE_MINUTES)
 
-    assert opened.opened
+    assert opened.event == "down"
     assert opened.incident.started_at == first  # from the first failure
     assert opened.incident.reason == "HTTP 503 Service Unavailable"
-    assert not closed.opened
+    assert closed.event == "up"
     assert closed.incident.ended_at == first + 3 * FIVE_MINUTES
     [up] = await uptimes(db_session, site.project_id, first + 3 * FIVE_MINUTES)
     assert up.availability == pytest.approx(2 * 100 / 5)
     assert up.down_since is None
+
+
+async def test_a_site_still_down_is_told_again_after_a_day_and_two(
+    world, db_session
+) -> None:
+    await watched(world)
+    web = Web()
+    web.status["www.example.com"] = 503
+    await check(db_session, web, NOW)
+    [opened] = await check(db_session, web, NOW + FIVE_MINUTES)
+
+    told = []
+    at = NOW + FIVE_MINUTES
+    while at < NOW + 3 * REMINDERS[-1]:
+        at += FIVE_MINUTES
+        told += [(c.event, at) for c in await check(db_session, web, at)]
+
+    assert told == [
+        ("still-down", NOW + REMINDERS[0]),
+        ("still-down", NOW + REMINDERS[1]),
+    ]
+    assert opened.incident.reminders == len(REMINDERS)
 
 
 async def test_no_answer_is_a_failure(world, db_session) -> None:

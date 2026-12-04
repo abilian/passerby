@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import ipaddress
+import secrets
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
@@ -10,17 +12,25 @@ from dishka.integrations.litestar import FromDishka, inject
 from litestar import Controller, Request, get, post
 from litestar.exceptions import ClientException
 from litestar.params import FromPath, FromQuery, JSONBody, Parameter
-from litestar.status_codes import HTTP_200_OK, HTTP_201_CREATED
+from litestar.status_codes import HTTP_200_OK, HTTP_201_CREATED, HTTP_202_ACCEPTED
 from sqlalchemy.ext.asyncio import AsyncSession  # noqa: TC002 - Dishka
 
 from passerby.accounts.models import User  # noqa: TC001 - Dishka
 from passerby.accounts.roles import Permission
-from passerby.config import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE
+from passerby.config import (
+    DEFAULT_PAGE_SIZE,
+    MAX_PAGE_SIZE,
+    Settings,
+)
 from passerby.db import utcnow
 from passerby.imports.base import DumpError
 from passerby.imports.csvfile import import_into
 from passerby.organizations.access import Access  # noqa: TC001 - Dishka
-from passerby.projects.models import Project  # noqa: TC001 - Dishka
+from passerby.projects.models import (
+    Project,
+    host_of,
+    normalize_hostname,
+)
 from passerby.reporting.filters import Filters
 from passerby.reporting.models import MAX_NOTE, Annotation, Funnel, Goal
 from passerby.reporting.periods import EARLIEST_DAY, MAX_PERIOD, Compare, Period
@@ -29,6 +39,8 @@ from passerby.reporting.stats import (  # noqa: TC001 - Litestar reads them at r
     Breakdown,
     Flow,
 )
+from passerby.tracking.geoip import GeoIP  # noqa: TC001 - Dishka
+from passerby.tracking.ingest import Hit, Ingestor, find_project
 from passerby.web.auth.api_auth import api_auth_guard, api_write_guard
 from passerby.web.pages import table_named
 from passerby.web.repositories import (
@@ -38,11 +50,18 @@ from passerby.web.repositories import (
     AsyncProjectRepository,
     AsyncVisitRepository,
 )
+from passerby.web.routes.tracker import (
+    MAX_EVENT_NAME,
+    event_properties,
+    parse_language,
+)
 from passerby.web.routes.visits import check_visit_log
 
 from .dto import (
     EventListResponse,
     EventRead,
+    EventResult,
+    EventWrite,
     ImportResult,
     NoteRead,
     NoteWrite,
@@ -295,6 +314,59 @@ class ApiController(Controller):
         db.add(note)
         await db.flush()
         return NoteRead(id=str(note.id), at=at.isoformat(), text=text)
+
+    @post(
+        "/projects/{project_id:uuid}/events",
+        guards=[api_write_guard],
+        status_code=HTTP_202_ACCEPTED,
+    )
+    @inject
+    async def send_event(
+        self,
+        project: FromDishka[Project],
+        db: FromDishka[AsyncSession],
+        settings: FromDishka[Settings],
+        geoip: FromDishka[GeoIP],
+        data: JSONBody[EventWrite],
+    ) -> EventResult:
+        """Record a page view, or an event if `name` is given, sent by a
+        server for one of its visitors, as the tracker would: `url` on one
+        of the project's hostnames, and the visitor's `ip`, `user_agent` and
+        `accept_language` as their browser sent them, which count them and
+        tell robots apart. `props`: up to 10 short properties of an event.
+        `dnt`: the visitor set DNT or Sec-GPC. Needs a token that writes."""
+        hostname = normalize_hostname(host_of(data.url))
+        owner = await find_project(db, hostname) if hostname else None
+        if owner is None or owner.id != project.id:
+            raise ClientException(
+                detail="url: an address on one of the project's hostnames.",
+                status_code=400,
+            )
+        try:
+            ip = ipaddress.ip_address(data.ip)
+        except ValueError as e:
+            raise ClientException(
+                detail="ip: the visitor's IP address.", status_code=400
+            ) from e
+        if not data.user_agent.strip():
+            raise ClientException(
+                detail="user_agent: the visitor's User-Agent.", status_code=400
+            )
+        name = data.name.strip()[:MAX_EVENT_NAME]
+        hit = Hit(
+            url=data.url,
+            referrer=data.referrer,
+            event_id=secrets.token_hex(8),
+            ip=ip,
+            user_agent=data.user_agent,
+            accept_language=data.accept_language,
+            dnt=data.dnt,
+            event_name=name,
+            properties=event_properties(data.props) if name else {},
+            language=parse_language(data.accept_language.split(",")[0]),
+        )
+        outcome = await Ingestor(db, settings, geoip).record(hit, utcnow())
+        return EventResult(outcome=outcome.value)
 
     @post(
         "/projects/{project_id:uuid}/hits/import",

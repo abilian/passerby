@@ -1,6 +1,6 @@
 # API
 
-The API reads projects, visits, events and figures, for scripts and dashboards of your own. With a token that writes, it also adds notes to the charts and imports history.
+The API reads projects, visits, events and figures, for scripts and dashboards of your own. With a token that writes, it also records page views and events sent by a server, adds notes to the charts and imports history.
 
 Issue a token on your **Account** page, or with `passerby token issue you@example.com` (it is shown once), then send it as a bearer token:
 
@@ -19,6 +19,7 @@ A token acts as its account, and reaches the projects it owns. It only reads unl
 | `GET /api/v1/projects/{id}/flow?page=/pricing` | Where a page's views came from and went to, within each visit |
 | `GET /api/v1/projects/{id}/visits` | Its visits, the latest first, those left out included |
 | `GET /api/v1/projects/{id}/events` | Its events, the latest first |
+| `POST /api/v1/projects/{id}/events` | Records a page view, or an event with `name` and `props`, that a server sends for one of its visitors: `url`, and the visitor's `ip`, `user_agent` and `accept_language` ([from a server](../guide/tracking.md#from-a-server)). Returns the `outcome`: `recorded`, or why not. Writes |
 | `POST /api/v1/projects/{id}/notes` | Adds a note to the chart: `{"text": "Release 2.0", "at": "2024-05-01T10:00"}`, `at` being now by default. Writes |
 | `POST /api/v1/projects/{id}/hits/import` | Imports the body, a [CSV file](../guide/importing.md#from-any-tool-a-csv-file), gzipped or not, or Plausible's export, up to 10 MB, into the project, in place of the last CSV import. Returns the visits and events imported, and the page views skipped by hostname. Writes |
 

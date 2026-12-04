@@ -5,7 +5,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-**Upgrading**: `passerby db upgrade` adds the projects' ignored paths, and moves the API tokens into NeoZen's tables, where they keep working; Hop3 runs it on release.
+**Upgrading**: `passerby db upgrade` adds the projects' ignored paths and the incidents' reminders, and moves the API tokens into NeoZen's tables, where they keep working; Hop3 runs it on release.
 
 ### Added
 
@@ -14,10 +14,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Addresses with something personal** (`/orders/8812`) can be changed in the browser before they are sent, or not sent at all: `data-before-send` on the script tag names a function of the page that does it.
 - **From AI assistants**, under the referrers: the visits that followed a link from ChatGPT, Perplexity, Claude, Gemini, Copilot, Le Chat and the like, as one referrer.
 - **Plausible's export** imports as it is, the zip file: the page views per page and day.
+- **Forms sent** are counted without markup, as "Form submission" events, with the form's id, name or path: never what was typed. `data-forms="off"` on the script tag turns them off.
+- **Daily email reports**, for the day before, besides the weekly and monthly ones: on the account page, and for addresses without an account.
+- **Events from a server**: `POST /api/v1/projects/{id}/events`, with a token that writes, records a page view or an event for a visitor, given their address, browser and languages, counted and filtered as the snippet's hits.
+- **Monitor a site without the snippet**: on a project's Monitoring settings, an address on one of its hostnames adds the site and checks it.
+- **A site still down** is told again after 24 hours and after 48 hours, as a `still-down` event to webhooks.
+- **The incidents of the last 90 days**, with why each happened, on a project's Monitoring settings.
+- **From Google Analytics**: the import guide says how to bring GA4's page views per page and day in as a CSV file; days written `20240501` import as they are.
 - **Send a test**, on a project's Alerts settings: a test alert to the webhook, and by email to you, saying whether each got it.
 
 ### Changed
 
+- **A site may be monitored at its `www.` address**, or without it: both are the same site.
 - **CSV files open in Excel** with their accents: the downloads start with a byte order mark. CSV files saved by Excel import too.
 - **API tokens are NeoZen's**, as the accounts are: issuing and revoking one goes in the audit log. A new token starts with `pby_`, so that it can be told from others; those issued before keep working.
 

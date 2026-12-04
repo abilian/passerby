@@ -27,6 +27,7 @@ def test_lasted() -> None:
 def test_a_site_is_watched_on_its_own_hostname() -> None:
     assert watchable("https://example.com/health", "example.com")
     assert watchable("http://example.com:8080/", "example.com")
+    assert watchable("https://www.example.com/", "example.com")  # its site's
     assert not watchable("https://localhost/", "example.com")
     assert not watchable("https://example.com.evil.net/", "example.com")
     assert not watchable("ftp://example.com/", "example.com")
@@ -41,13 +42,18 @@ def test_incident_messages() -> None:
     incident = Incident(started_at=START, reason="HTTP 502 Bad Gateway")
 
     link = f" https://stats/projects/{site.project_id}/"
-    down = incident_alert(Change(site, incident, opened=True), "Europe/Paris", "")
+    down = incident_alert(Change(site, incident, "down"), "Europe/Paris", "")
+    still = incident_alert(Change(site, incident, "still-down"), "Europe/Paris", "")
     incident.ended_at = START + timedelta(minutes=12)
-    back = incident_alert(Change(site, incident, opened=False), "UTC", link)
+    back = incident_alert(Change(site, incident, "up"), "UTC", link)
 
     since = when(START, "Europe/Paris")  # 16 Nov 15:02, the year added in 2027
     assert down.subject == "example.com is down"
     assert down.text == f"example.com is down since {since}: HTTP 502 Bad Gateway."
+    assert (still.subject, still.event) == ("example.com is still down", "still-down")
+    assert (
+        still.text == f"example.com is still down, since {since}: HTTP 502 Bad Gateway."
+    )
     assert back.subject == "example.com is back up"
     assert back.text == f"example.com is back up, after 12 min.{link}"
 

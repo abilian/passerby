@@ -8,7 +8,7 @@ import ssl
 import time
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 from urllib.parse import urlsplit
 
 import httpx
@@ -34,6 +34,8 @@ CHECKS_KEPT = timedelta(days=30)
 # What a site gets to answer, in seconds.
 TIMEOUT = 10
 HTTPS_PORT = 443
+# How long after an incident began it is told again, while it lasts.
+REMINDERS = (timedelta(hours=24), timedelta(hours=48))
 
 
 @dataclass(frozen=True)
@@ -49,11 +51,11 @@ class Probe:
 
 @dataclass(frozen=True)
 class Change:
-    """An incident this round opened, or closed."""
+    """An incident this round opened, closed, or told again (REMINDERS)."""
 
     site: Site
     incident: Incident
-    opened: bool
+    event: Literal["down", "still-down", "up"]
 
 
 def failure(error: httpx.HTTPError) -> str:
@@ -111,6 +113,12 @@ async def probe(client: httpx.AsyncClient, url: str) -> Probe:
     )
 
 
+def reminder_due(incident: Incident, now: datetime) -> bool:
+    """Whether an incident, still open, is to be told again."""
+    sent = incident.reminders
+    return sent < len(REMINDERS) and now - incident.started_at >= REMINDERS[sent]
+
+
 def monitored_sites() -> Select[tuple[Site]]:
     """The sites the worker checks: monitored, not archived, in an active
     project."""
@@ -155,8 +163,12 @@ async def check_sites(
         )
         if incident is not None and found.ok:
             incident.ended_at = now
-            changes.append(Change(site, incident, opened=False))
-        elif incident is None and not found.ok:
+            changes.append(Change(site, incident, "up"))
+        elif incident is not None:
+            if reminder_due(incident, now):
+                incident.reminders += 1
+                changes.append(Change(site, incident, "still-down"))
+        elif not found.ok:
             last = await db.scalar(
                 select(LivenessCheck)
                 .where(
@@ -171,7 +183,7 @@ async def check_sites(
                     site_id=site.id, started_at=last.checked_at, reason=found.reason
                 )
                 db.add(incident)
-                changes.append(Change(site, incident, opened=True))
+                changes.append(Change(site, incident, "down"))
         db.add(
             LivenessCheck(
                 site_id=site.id,

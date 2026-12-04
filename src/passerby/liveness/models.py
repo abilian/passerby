@@ -41,3 +41,5 @@ class Incident(UUIDAuditBase):
     started_at: Mapped[datetime]
     ended_at: Mapped[datetime | None] = mapped_column(default=None, index=True)
     reason: Mapped[str] = mapped_column(String(MAX_REASON))
+    # The reminders sent that the site is still down (checks.REMINDERS).
+    reminders: Mapped[int] = mapped_column(default=0, server_default="0")
