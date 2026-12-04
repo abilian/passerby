@@ -124,7 +124,6 @@ class TestPagination:
 class TestResponseDTOs:
     def test_user_read_exposes_no_secrets(self) -> None:
         user = User.new("u@example.com", "u", "pw", roles=(Role.STAFF,))
-        user.generate_api_token()
 
         dto = UserRead.from_model(user)
 

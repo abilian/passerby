@@ -23,9 +23,12 @@ from typing import TYPE_CHECKING
 import httpx
 import pytest
 from dishka import provide
-from neozen.core.crypto import generate_token_hash_pair
+from neozen.core.api_tokens import hash_api_token
+from neozen.core.api_tokens.service import HINT_LENGTH
+from neozen.core.crypto import generate_token, generate_token_hash_pair
 from neozen.core.session import subject_stamp
-from neozen.storage.sqlalchemy.models import Session as SessionRow
+from neozen.core.utils import generate_id
+from neozen.storage.sqlalchemy.models import ApiToken, Session as SessionRow
 from pydantic import Field
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
@@ -33,6 +36,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from passerby.accounts.models import User
 from passerby.accounts.oidc import IdentityProvider
 from passerby.accounts.roles import Role
+from passerby.accounts.tokens import NAME, PREFIX, scopes
 from passerby.alerts.send import WebhookClient, webhook_client
 from passerby.config import Settings
 from passerby.db import utcnow
@@ -199,6 +203,26 @@ def signed_in(db_session: Session, user: User, settings: Settings) -> dict[str, 
     )
     db_session.commit()
     return {settings.auth_cookie_name: token}
+
+
+def api_token(db_session: Session, user: User, *, writes: bool = False) -> str:
+    """A new API token of the user's, as the account page issues it
+    (passerby.accounts.tokens), written in the test's own database session:
+    its secret."""
+    secret = generate_token(prefix=PREFIX)
+    db_session.add(
+        ApiToken(
+            id=generate_id(),
+            subject_id=user.subject_id,
+            name=NAME,
+            token_hash=hash_api_token(secret),
+            hint=secret[: len(PREFIX) + HINT_LENGTH],
+            scopes=" ".join(scopes(writes=writes)),
+            expires_at=utcnow() + timedelta(days=365),
+        )
+    )
+    db_session.commit()
+    return secret
 
 
 def add_user(db_session: Session, user: User) -> User:

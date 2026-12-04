@@ -7,11 +7,13 @@ from typing import TYPE_CHECKING
 
 import pytest
 from alembic import command
+from neozen.core.api_tokens import hash_api_token
+from neozen.storage.sqlalchemy.models import ApiToken
 from sqlalchemy import create_engine, inspect, select
 from sqlalchemy.orm import Session
 
 from passerby import cli
-from passerby.accounts.models import User, hash_api_token, user_with_email
+from passerby.accounts.models import User, user_with_email
 from passerby.config import get_settings
 from passerby.db import alembic_config, schema_is_current
 from passerby.projects.models import Project
@@ -137,7 +139,9 @@ def test_token_issue_prints_a_working_token(db: Session, monkeypatch, capsys) ->
 
     assert run(monkeypatch, "", "token", "issue", "a@example.com") == 0
     token = capsys.readouterr().out.strip()
-    assert user(db, "a@example.com").api_token_hash == hash_api_token(token)
+    stored = db.scalars(select(ApiToken)).one()
+    assert stored.token_hash == hash_api_token(token)
+    assert stored.subject_id == user(db, "a@example.com").subject_id
 
 
 def test_purge(db: Session, monkeypatch, capsys) -> None:

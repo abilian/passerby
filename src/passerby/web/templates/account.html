@@ -74,8 +74,8 @@
       <div class="abl-alert abl-tone-warning" role="status"><div class="abl-alert__desc">Copy it now: it is shown once, and only its fingerprint is kept.</div></div>
       {{ m.copyable(token, "Your new API token") }}
       {% endif %}
-      {% if user.api_token_hash %}
-      <p>A token that {{ "writes" if user.api_token_writes else "only reads" }} is active, until {{ when(user.api_token_expires_at, user.timezone) }}.</p>
+      {% if api_token %}
+      <p>A token that {{ "writes" if api_token.writes else "only reads" }} is active{% if api_token.expires_at %}, until {{ when(api_token.expires_at, user.timezone) }}{% endif %}.</p>
       <div class="abl-cluster abl-gap-sm">
         <form class="abl-cluster abl-gap-sm" method="post" action="/account/token">
           <button class="abl-btn">{{ icon("refresh") }} Replace it</button>

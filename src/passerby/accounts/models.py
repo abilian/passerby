@@ -6,10 +6,8 @@ two meet: the rest of the app reads a `User`, and of NeoZen's, what
 
 from __future__ import annotations
 
-import hashlib
 import re
-import secrets
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from uuid import uuid4
 
 from advanced_alchemy.base import UUIDAuditBase
@@ -18,7 +16,7 @@ from neozen.core.crypto import generate_token
 from neozen.storage.sqlalchemy.models import RoleAssignment, Subject
 from pwdlib import PasswordHash
 from pwdlib.exceptions import UnknownHashError
-from sqlalchemy import ForeignKey, Select, String, and_, false, select
+from sqlalchemy import ForeignKey, Select, String, and_, select
 from sqlalchemy.orm import Mapped, foreign, mapped_column, relationship
 
 from passerby.accounts.roles import ROLE_IDS, Role
@@ -27,11 +25,6 @@ from passerby.db import utcnow
 # Argon2id. Hashes from before 2026-09-14 (PBKDF2) that no sign-in upgraded
 # since don't verify: an administrator resets those passwords.
 PASSWORDS = PasswordHash.recommended()
-
-
-def hash_api_token(token: str) -> str:
-    """Hash an API token using SHA256."""
-    return hashlib.sha256(token.encode()).hexdigest()
 
 
 def as_utc(moment: datetime) -> datetime:
@@ -65,14 +58,6 @@ class User(UUIDAuditBase):
     subject: Mapped[Subject] = relationship(Subject, lazy="joined", innerjoin=True)
 
     username: Mapped[str] = mapped_column(String(150), unique=True)
-
-    # API token stored as SHA256 hash (plaintext never stored)
-    api_token_hash: Mapped[str | None] = mapped_column(String(64), default=None)
-    api_token_expires_at: Mapped[datetime | None] = mapped_column(default=None)
-    # Whether the token may write (import history, add notes), or only read.
-    api_token_writes: Mapped[bool] = mapped_column(
-        default=False, server_default=false()
-    )
 
     # The subject's roles on the instance, NeoZen's assignments: loaded with
     # the user, as every page's menu asks. Those in organizations and on
@@ -209,26 +194,6 @@ class User(UUIDAuditBase):
             return PASSWORDS.verify(password, hashed)
         except UnknownHashError:
             return False
-
-    def generate_api_token(
-        self, expires_in_days: int = 365, *, writes: bool = False
-    ) -> str:
-        """Generate a new API token, that only reads unless it `writes`.
-
-        The plaintext token is returned once and should be shown to the user.
-        Only the hash is stored in the database.
-        """
-        token = secrets.token_urlsafe(32)
-        self.api_token_hash = hash_api_token(token)
-        self.api_token_expires_at = utcnow() + timedelta(days=expires_in_days)
-        self.api_token_writes = writes
-        return token
-
-    def revoke_api_token(self) -> None:
-        """Revoke the current API token."""
-        self.api_token_hash = None
-        self.api_token_expires_at = None
-        self.api_token_writes = False
 
     def __repr__(self) -> str:
         return f"<User {self.username}>"

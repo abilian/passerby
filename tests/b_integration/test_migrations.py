@@ -217,3 +217,56 @@ def test_webhooks_already_set_get_a_secret(engine: Engine) -> None:
         secrets = dict(rows.tuples().all())
     assert secrets["Lab"].startswith("whsec_")
     assert secrets["Quiet"] == ""
+
+
+BEFORE_TOKENS_ON_NEOZEN = "b2c6e81d4f39"
+
+
+def test_api_tokens_move_to_neozen_and_back(engine: Engine) -> None:
+    """Their hashes move, so the secrets their clients hold keep working."""
+    config = alembic_config()
+    command.upgrade(config, BEFORE_TOKENS_ON_NEOZEN)
+    now = datetime.now(UTC)
+    expiry = datetime(2027, 1, 1, tzinfo=UTC)
+    with engine.begin() as db:
+        for user_id, name, token_hash, writes in (
+            (ANN, "ann", "a" * 64, True),
+            (BOB, "bob", "b" * 64, False),
+            (CY, "cy", None, False),
+        ):
+            insert(
+                db, "subjects", id=f"s-{name}", email=f"{name}@example.com",
+                is_active=True, is_verified=False, totp_enabled=False,
+                created_at=now, updated_at=now,
+            )  # fmt: skip
+            insert(
+                db, "user", id=user_id, subject_id=f"s-{name}", username=name,
+                timezone="UTC", api_token_hash=token_hash,
+                api_token_expires_at=expiry if token_hash else None,
+                api_token_writes=writes, created_at=now, updated_at=now,
+            )  # fmt: skip
+
+    command.upgrade(config, "head")
+
+    with engine.connect() as db:
+        rows = db.execute(
+            text("select subject_id, token_hash, scopes, revoked_at from api_tokens")
+        )
+        moved = {row.subject_id: row[1:] for row in rows}
+    assert moved == {
+        "s-ann": ("a" * 64, "project:read project:update", None),
+        "s-bob": ("b" * 64, "project:read", None),
+    }
+
+    command.downgrade(config, BEFORE_TOKENS_ON_NEOZEN)
+
+    with engine.connect() as db:
+        rows = db.execute(
+            text('select subject_id, api_token_hash, api_token_writes from "user"')
+        )
+        back = {row.subject_id: (row[1], bool(row[2])) for row in rows}
+    assert back == {
+        "s-ann": ("a" * 64, True),
+        "s-bob": ("b" * 64, False),
+        "s-cy": (None, False),
+    }

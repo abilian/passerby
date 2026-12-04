@@ -10,12 +10,14 @@ from uuid import uuid4
 
 import pytest
 from litestar.testing import AsyncTestClient
+from neozen.storage.sqlalchemy.models import ApiToken
+from sqlalchemy import select
 
 from passerby.accounts.models import User, user_with_email
 from passerby.db import utcnow
 from passerby.projects.models import HostPattern, Project
 from passerby.reporting.models import Funnel, Goal, GoalKind
-from tests.c_e2e.conftest import add_visit
+from tests.c_e2e.conftest import add_visit, api_token
 from tests.organizations import organization_of
 
 
@@ -80,11 +82,9 @@ def api_user_token(db_session) -> str:
     """Create a user with an API token and return the plaintext token."""
     user = User.new("api@example.com", "apiuser")
     user.set_password("pw")
-    token = user.generate_api_token()
     db_session.add(user)
     db_session.commit()
-    db_session.refresh(user)
-    return token
+    return api_token(db_session, user)
 
 
 @pytest.mark.anyio
@@ -98,7 +98,8 @@ async def test_a_token_stops_working(litestar_app, db_session, api_user_token, w
         if why == "deactivated":
             user.is_active = False
         else:
-            user.api_token_expires_at = utcnow() - timedelta(seconds=1)
+            token = db_session.scalars(select(ApiToken)).one()
+            token.expires_at = utcnow() - timedelta(seconds=1)
         db_session.commit()
         after = await client.get("/api/v1/me", headers=bearer)
 
@@ -433,23 +434,21 @@ async def test_a_token_that_writes(litestar_app, db_session, api_project) -> Non
     """A note and an import; a token that only reads may do neither, nor
     a token on another's project."""
     user = db_session.scalars(user_with_email("api@example.com")).one()
-    reads = {"Authorization": f"Bearer {user.generate_api_token()}"}
-    db_session.commit()
+    reads = {"Authorization": f"Bearer {api_token(db_session, user)}"}
     api_project.host_patterns.append(HostPattern(pattern="example.com"))
     stranger = User.new("stranger@example.com", "stranger")
-    writes_elsewhere = {
-        "Authorization": f"Bearer {stranger.generate_api_token(writes=True)}"
-    }
     db_session.add(stranger)
     db_session.commit()
+    writes_elsewhere = {
+        "Authorization": f"Bearer {api_token(db_session, stranger, writes=True)}"
+    }
     notes = f"/api/v1/projects/{api_project.id}/notes"
     hits = f"/api/v1/projects/{api_project.id}/hits/import"
     csv = b"time,url,count\n2024-05-01,https://example.com/,3\n"
 
     async with AsyncTestClient(app=litestar_app) as client:
         refused = await client.post(notes, json={"text": "v2"}, headers=reads)
-        writes = {"Authorization": f"Bearer {user.generate_api_token(writes=True)}"}
-        db_session.commit()
+        writes = {"Authorization": f"Bearer {api_token(db_session, user, writes=True)}"}
         note = await client.post(
             notes, json={"text": "Release 2", "at": "2024-05-01T10:00"}, headers=writes
         )

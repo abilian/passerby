@@ -5,10 +5,9 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from litestar.exceptions import NotAuthorizedException, PermissionDeniedException
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from passerby.accounts.models import hash_api_token
-from passerby.db import utcnow
-from passerby.web.repositories import AsyncUserRepository
+from passerby.accounts.tokens import Tokens, writes
 
 if TYPE_CHECKING:
     from litestar.connection import ASGIConnection
@@ -53,10 +52,11 @@ async def api_write_guard(connection: ASGIConnection, _: BaseRouteHandler) -> No
     """Guard of the API's writes: a bearer token that writes, and nothing
     else. A browser's session writes through the app's own pages."""
     token = get_bearer_token(connection)
-    user = await _get_user_from_token(connection, token) if token else None
-    if user is None:
+    found = await (await _tokens(connection)).user_of(token) if token else None
+    if found is None:
         raise NotAuthorizedException(detail="A bearer token that writes is required")
-    if not user.api_token_writes:
+    user, api_token = found
+    if not writes(api_token):
         raise PermissionDeniedException(
             detail="This token only reads: issue one that writes"
         )
@@ -64,17 +64,12 @@ async def api_write_guard(connection: ASGIConnection, _: BaseRouteHandler) -> No
 
 
 async def _get_user_from_token(connection: ASGIConnection, token: str) -> User | None:
-    """Look up a user by API token hash, or None if the token is not usable."""
-    # Dishka's middleware puts the request container on the connection state,
-    # so the guard shares the request's session rather than opening its own.
+    found = await (await _tokens(connection)).user_of(token)
+    return found[0] if found else None
+
+
+async def _tokens(connection: ASGIConnection) -> Tokens:
+    """The tokens, in the request's database session: Dishka's middleware
+    puts the request container on the connection's state."""
     container = connection.state.dishka_container
-    user_repo = await container.get(AsyncUserRepository)
-
-    user = await user_repo.get_one_or_none(api_token_hash=hash_api_token(token))
-    if user is None or not user.is_active:
-        return None
-
-    if user.api_token_expires_at is not None and utcnow() > user.api_token_expires_at:
-        return None
-
-    return user
+    return Tokens(await container.get(AsyncSession))

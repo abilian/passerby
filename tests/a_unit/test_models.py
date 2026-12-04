@@ -8,7 +8,7 @@ from ipaddress import ip_network
 import pytest
 from neozen.core.authz.models import ScopeType
 
-from passerby.accounts.models import User, hash_api_token
+from passerby.accounts.models import User
 from passerby.accounts.roles import Role
 from passerby.projects.models import (
     Project,
@@ -27,39 +27,6 @@ NOW = datetime(2026, 6, 15, 12, 0, tzinfo=UTC)
 
 def make_user() -> User:
     return User.new("u@example.com", "u")
-
-
-class TestApiToken:
-    def test_only_the_hash_is_stored(self) -> None:
-        user = make_user()
-
-        token = user.generate_api_token()
-
-        assert user.api_token_hash == hash_api_token(token)
-        assert token not in (user.api_token_hash or "")
-
-    def test_tokens_are_unique(self) -> None:
-        user = make_user()
-
-        assert user.generate_api_token() != user.generate_api_token()
-
-    def test_expiry_honours_the_requested_lifetime(self) -> None:
-        user = make_user()
-        before = datetime.now(tz=UTC)
-
-        user.generate_api_token(expires_in_days=30)
-
-        assert user.api_token_expires_at is not None
-        lifetime = user.api_token_expires_at - before
-        assert timedelta(days=30) <= lifetime < timedelta(days=30, minutes=1)
-
-    def test_revoke_clears_hash_and_expiry(self) -> None:
-        user = make_user()
-        user.generate_api_token()
-
-        user.revoke_api_token()
-
-        assert (user.api_token_hash, user.api_token_expires_at) == (None, None)
 
 
 class TestEmailValidation:

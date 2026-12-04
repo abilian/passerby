@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING
 from myxo.cli import main as myxo_main
 from myxo.layout import discover, load_layout
 from myxo.runtime import migrate
+from neozen.core.organizations import APPLICATION
 from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
@@ -28,6 +29,7 @@ from passerby.accounts.models import (
 )
 from passerby.accounts.roles import Permission
 from passerby.accounts.sessions import Sessions
+from passerby.accounts.tokens import Tokens
 from passerby.accounts.users import UserError, create_user, generated_password
 from passerby.config import get_settings
 from passerby.db import alembic_config, load_models, schema_is_current, utcnow
@@ -160,8 +162,11 @@ async def token_issue(session: AsyncSession, args: argparse.Namespace) -> None:
         msg = f"--days wants a number of days, 1 or more, not {args.days}"
         raise CommandError(msg)
     user = await _get_user(session, args.email)
-    token = user.generate_api_token(expires_in_days=args.days, writes=args.write)
-    print(token)
+    print(
+        await Tokens(session).issue(
+            user, days=args.days, writes=args.write, by=APPLICATION
+        )
+    )
 
 
 async def purge_data(session: AsyncSession, args: argparse.Namespace) -> None:

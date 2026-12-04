@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession  # noqa: TC002 - Dishka
 from passerby.accounts.models import User  # noqa: TC001 - Dishka
 from passerby.accounts.oidc import Identities  # noqa: TC001 - Dishka
 from passerby.accounts.sessions import Sessions  # noqa: TC001 - Dishka
+from passerby.accounts.tokens import Tokens
 from passerby.alerts.models import Frequency, ReportSubscription
 from passerby.db import utcnow
 from passerby.web.auth.guards import auth_guard
@@ -94,6 +95,7 @@ class AccountController(Controller):
                 "sidebar": sidebar,
                 "reports": reports,
                 "identity": await identities.linked(user),
+                "api_token": await Tokens(db).current(user),
                 **context,
             },
             status_code=status,
@@ -216,8 +218,12 @@ class AccountController(Controller):
         """A new API token, replacing any other, that writes if `writes` is
         checked. Shown once, on this answer: never in a URL, and only its
         hash is stored."""
-        writes = (await request.form()).get("writes") == "on"
-        token = user.generate_api_token(expires_in_days=TOKEN_DAYS, writes=writes)
+        token = await Tokens(db).issue(
+            user,
+            days=TOKEN_DAYS,
+            writes=(await request.form()).get("writes") == "on",
+            by=user.subject_id,
+        )
         return await self.page(db, user, sidebar, identities, token=token)
 
     @post("/reports")
@@ -265,6 +271,7 @@ class AccountController(Controller):
     async def revoke_token(
         self,
         user: FromDishka[User],
+        db: FromDishka[AsyncSession],
     ) -> Redirect:
-        user.revoke_api_token()
+        await Tokens(db).revoke(user)
         return Redirect(path="/account/", query_params={"done": "revoked"})

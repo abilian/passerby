@@ -5,7 +5,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-**Upgrading**: `passerby db upgrade` adds the projects' ignored paths; Hop3 runs it on release.
+**Upgrading**: `passerby db upgrade` adds the projects' ignored paths, and moves the API tokens into NeoZen's tables, where they keep working; Hop3 runs it on release.
 
 ### Added
 
@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **CSV files open in Excel** with their accents: the downloads start with a byte order mark. CSV files saved by Excel import too.
+- **API tokens are NeoZen's**, as the accounts are: issuing and revoking one goes in the audit log. A new token starts with `pby_`, so that it can be told from others; those issued before keep working.
 
 ### Security
 
