@@ -34,7 +34,10 @@ tasks:
       uv run ty check src
   - nox: |
       cd abilian-analytics*
-      uvx nox
+      # Alpine's uv lags: it knows no Python 3.15 but its betas. uv's own
+      # latest release runs the sessions.
+      uv tool install -q uv
+      PATH="$HOME/.local/bin:$PATH" uvx nox
   # The tests on PostgreSQL, in containers. The host network, since
   # creating a Docker network hangs on builds.sr.ht.
   - test-postgres: |
