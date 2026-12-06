@@ -40,6 +40,17 @@ To show visitors or clients whether the sites are up, turn on **Public pages** o
 
 The uptime is reckoned from the incidents, which are kept for good: the time from the start of an incident to the end counts as down, the rest as up, including any time before the site was monitored. The same card gives an **uptime badge** for a README or a site's footer, with the lowest uptime of the sites over 30 days; it says "down" while one is. The [other images](sharing.md#public-pages) give visit counts.
 
+## Letting the checks through
+
+A firewall or a bot protection may take the checks for a robot's requests and refuse them, which shows as an incident. What they look like:
+
+- a `GET` of the address checked, every 5 minutes, following redirects;
+- from the public address of the server that runs the app, the same each time;
+- with the user agent `Passerby liveness check`;
+- without cookies or JavaScript: a page that sends a challenge to prove a browser fails.
+
+If a site answers `HTTP 403 Forbidden` while it works in a browser, its protection refused the check. Allow the server's address, or the user agent, in the firewall or the protection's rules (on Cloudflare, a WAF custom rule that skips the checks for that user agent or address). Or check a page the protection leaves alone, such as a `/health` page. A user agent is easy to copy, so the server's address makes the safer rule.
+
 ## What a monitor can't see
 
 The checks run on the server that runs the app. If that server goes down, or loses its network, nothing checks the sites, and no alert leaves: a monitor can't watch itself. When the sites and the app share a server, the sites' outages that matter most go unseen.
