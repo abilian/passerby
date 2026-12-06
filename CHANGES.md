@@ -3,9 +3,9 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.10.0] - 2026-12-06
 
-**Upgrading**: `passerby db upgrade` adds the projects' ignored paths and the incidents' reminders, and moves the API tokens into NeoZen's tables, where they keep working; Hop3 runs it on release.
+**Upgrading**: back up first. `passerby db upgrade` adds the projects' ignored paths and the incidents' reminders, and moves the API tokens into NeoZen's tables, where they keep working; Hop3 runs it on release. NeoZen's own migrations drop the organizations' plans and the team scopes, which Passerby never used, and can't be undone: going back to 0.9.0 means restoring the backup.
 
 ### Added
 
@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **A site may be monitored at its `www.` address**, or without it: both are the same site.
 - **CSV files open in Excel** with their accents: the downloads start with a byte order mark. CSV files saved by Excel import too.
+- **NeoZen 0.16** or later.
 - **API tokens are NeoZen's**, as the accounts are: issuing and revoking one goes in the audit log. A new token starts with `pby_`, so that it can be told from others; those issued before keep working.
 
 ### Security

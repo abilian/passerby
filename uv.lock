@@ -2295,7 +2295,7 @@ sqlalchemy = [
 
 [[package]]
 name = "passerby"
-version = "0.9.0"
+version = "0.10.0"
 source = { editable = "." }
 dependencies = [
     { name = "advanced-alchemy" },
@@ -2356,7 +2356,7 @@ requires-dist = [
     { name = "geoip2", specifier = ">=5.2.0,<6.0.0" },
     { name = "litestar", extras = ["standard"], specifier = ">=2.21.0" },
     { name = "myxo", extras = ["postgresql"], specifier = ">=0.3" },
-    { name = "neozen", extras = ["oauth-client"], specifier = ">=0.15" },
+    { name = "neozen", extras = ["oauth-client"], specifier = ">=0.16" },
     { name = "pagebar", extras = ["sqlalchemy"], specifier = ">=0.2.0" },
     { name = "pillow", specifier = ">=11" },
     { name = "pycountry", specifier = ">=25.0.0" },

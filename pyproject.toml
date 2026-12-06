@@ -1,6 +1,6 @@
 [project]
 name = "passerby"
-version = "0.9.0"
+version = "0.10.0"
 description = "Privacy-friendly, cookie-free web analytics powered by Litestar."
 authors = [
     {name = "S. Fermigier", email = "sf@abilian.com"},
@@ -17,7 +17,7 @@ dependencies = [
     "pydantic-settings>=2.0.0",
     "uvicorn>=0.40.0",
     "myxo[postgresql]>=0.3",
-    "neozen[oauth-client]>=0.15",
+    "neozen[oauth-client]>=0.16",
     # Persistence
     # advanced-alchemy 1.11 fails on SQLAlchemy 2.1 (no util.portable_instancemethod)
     "sqlalchemy>=2.0.23,<2.1",
