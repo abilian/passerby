@@ -10,6 +10,8 @@ The overview lists your projects and those shared with you, with their visits, t
 
 The charts follow the period: visits per hour over a day, per day up to a few months, per month beyond. The period compared is drawn dashed beneath each line. A project with several sites lists them under it (click **2 sites**), with the figures and chart of each. A project without a visit in the period says when it had its last.
 
+Two columns appear when some project needs them. **Conversions** counts the visits that reached one of a project's [goals](#goals), with their share of the project's visits. **Uptime** shows the [watched sites](uptime.md): a dot for the state of the worst one (red when down, orange when the last check failed) and the lowest share of checks answered over 30 days. Point at it to see each site; it links to the report's Uptime card.
+
 - Click a column's title to sort by it, and again for the other way round.
 - Star a project with the **Star** button on the project's page to keep it at the top of the overview, where a small star marks it; **Starred** shows the starred projects alone. With more than 6 projects, the menu lists the starred ones only, the 6 latest starred, and **More projects** opens the others: type a few letters to narrow the list, then Enter to open the first one.
 - **CSV**, above the list, downloads it: a line per project, and one per site of those with several.

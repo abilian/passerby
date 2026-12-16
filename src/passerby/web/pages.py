@@ -203,7 +203,7 @@ async def report_page(
             for note in stats.annotations
         ]
         + downs,
-        "uptimes": await uptimes(db, project.id, now),
+        "uptimes": await uptimes(db, [project.id], now),
         "segments": await segments_of(db, project),
         "metric": query.metric,
         "pages": query.pages,

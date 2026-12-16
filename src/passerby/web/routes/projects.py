@@ -325,7 +325,7 @@ async def settings_page(
         or (FORMS[section](project, sidebar) if section in FORMS else None),
         "sites": sites,
         # The watched sites' status, by site.
-        "uptimes": {u.site.id: u for u in await uptimes(db, project.id, utcnow())},
+        "uptimes": {u.site.id: u for u in await uptimes(db, [project.id], utcnow())},
         # Whether the worker checks them at all.
         "monitoring": await monitoring(db, utcnow()),
         # The latest first.

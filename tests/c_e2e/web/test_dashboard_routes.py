@@ -6,7 +6,12 @@ from datetime import timedelta
 
 import pytest
 from litestar.testing import AsyncTestClient
+from sqlalchemy import select
 
+from passerby.db import utcnow
+from passerby.liveness.models import Incident, LivenessCheck
+from passerby.projects.models import Site
+from passerby.reporting.models import Goal, GoalKind
 from passerby.web.ui import MENU_PROJECTS
 from tests.c_e2e.conftest import add_visit, make_project
 
@@ -243,3 +248,92 @@ async def test_the_overview_as_csv(
     assert lines[1].startswith("Lab,,2,0,2,1,100,")
     assert lines[2].startswith("Lab,a.lab.example.com,1,0,1,1,100,")
     assert lines[4].startswith("Quiet,,0,0,0,,,,")
+
+
+async def test_the_uptime_of_watched_sites(
+    litestar_app, db_session, owner, owner_cookies
+) -> None:
+    """A dot in the worst site's tone, the lowest availability; each site
+    on its own row and in the tip; a column only when a site is watched."""
+    lab = make_project(db_session, owner, "*.lab.example.com", name="Lab")
+    for host in ("a", "b"):
+        add_visit(db_session, lab, f"{host}.lab.example.com", "/")
+    make_project(db_session, owner, "quiet.example.com", name="Quiet")
+
+    async with AsyncTestClient(app=litestar_app, cookies=owner_cookies) as client:
+        unwatched = (await client.get("/dashboard/")).text
+
+    now = utcnow()
+    sites = {
+        s.hostname: s
+        for s in db_session.scalars(select(Site).where(Site.project_id == lab.id))
+    }
+    for hostname, results in [
+        ("a.lab.example.com", [True, True]),
+        ("b.lab.example.com", [True, False, False, False]),
+    ]:
+        site = sites[hostname]
+        site.liveness_url = f"https://{hostname}/"
+        for minutes, ok in enumerate(results):
+            db_session.add(
+                LivenessCheck(
+                    site_id=site.id,
+                    checked_at=now - timedelta(minutes=5 * (len(results) - minutes)),
+                    ok=ok,
+                    reason="" if ok else "HTTP 502 Bad Gateway",
+                )
+            )
+    db_session.add(
+        Incident(
+            site_id=sites["b.lab.example.com"].id,
+            started_at=now - timedelta(minutes=15),
+            reason="HTTP 502 Bad Gateway",
+        )
+    )
+    db_session.commit()
+
+    async with AsyncTestClient(app=litestar_app, cookies=owner_cookies) as client:
+        page = (await client.get("/dashboard/")).text
+        csv = (await client.get("/dashboard/csv")).text.lstrip("﻿").splitlines()
+
+    assert ">Uptime</th>" not in unwatched
+    assert ">Uptime</th>" in page
+    assert 'class="abl-tip abl-status abl-tone-danger"' in page  # the project
+    assert (
+        "a.lab.example.com: up, 100.00% over 30 days. b.lab.example.com: down since"
+        in page
+    )
+    assert "25.00%" in page  # the lowest, b's: one check of four answered
+    assert 'class="abl-tip abl-status abl-tone-success"' in page  # a's row
+    assert "Average duration (s),Uptime over 30 days (%),Alerts" in csv[0]
+    assert csv[1].split(",")[-2] == "25"  # Lab, then its sites
+    assert csv[2].split(",")[-2] == "100"
+    assert csv[4].split(",")[-2] == ""  # Quiet watches nothing
+
+
+async def test_conversions_of_projects_with_goals(
+    litestar_app, db_session, owner, owner_cookies
+) -> None:
+    """A column once a project has a goal: its visits that reached one, and
+    their share of its visits."""
+    shop = make_project(db_session, owner, "*.shop.example.com", name="Shop")
+    add_visit(db_session, shop, "a.shop.example.com", "/pricing")
+    add_visit(db_session, shop, "b.shop.example.com", "/")
+    make_project(db_session, owner, "quiet.example.com", name="Quiet")
+
+    async with AsyncTestClient(app=litestar_app, cookies=owner_cookies) as client:
+        without = (await client.get("/dashboard/")).text
+
+    db_session.add(Goal(project_id=shop.id, kind=GoalKind.PAGE, value="/pricing"))
+    db_session.commit()
+
+    async with AsyncTestClient(app=litestar_app, cookies=owner_cookies) as client:
+        page = (await client.get("/dashboard/?sort=conversions")).text
+        csv = (await client.get("/dashboard/csv")).text.lstrip("﻿").splitlines()
+
+    assert "Conversions" not in without
+    assert "sort=-conversions" in page  # sorted by it, the other way next
+    assert '1 <span class="abl-muted">50.0%</span>' in page
+    assert "Average duration (s),Conversions,Alerts" in csv[0]
+    assert [line.split(",")[0] for line in csv[1:]] == ["Shop", "Shop", "Shop", "Quiet"]
+    assert [line.split(",")[-2] for line in csv[1:]] == ["1", "", "", ""]

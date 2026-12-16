@@ -16,6 +16,7 @@ from passerby.liveness.models import Incident, LivenessCheck
 from passerby.projects.models import Site, normalize_hostname
 
 if TYPE_CHECKING:
+    from collections.abc import Collection
     from datetime import datetime
     from uuid import UUID
 
@@ -61,12 +62,14 @@ def watchable(url: str, hostname: str) -> bool:
     )
 
 
-async def uptimes(db: AsyncSession, project_id: UUID, now: datetime) -> list[Uptime]:
-    """The project's watched sites, by hostname, with their figures."""
+async def uptimes(
+    db: AsyncSession, project_ids: Collection[UUID], now: datetime
+) -> list[Uptime]:
+    """The projects' watched sites, by hostname, with their figures."""
     sites = list(
         await db.scalars(
             select(Site)
-            .where(Site.project_id == project_id, Site.liveness_url != "")
+            .where(Site.project_id.in_(project_ids), Site.liveness_url != "")
             .order_by(Site.hostname)
         )
     )

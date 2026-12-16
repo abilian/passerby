@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 from zoneinfo import ZoneInfo
 
@@ -14,10 +15,12 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession  # noqa: TC002 - Dishka
 
 from passerby.accounts.models import User  # noqa: TC001 - Dishka
+from passerby.liveness.status import Uptime, uptimes
 from passerby.projects.models import ProjectStar
 from passerby.reporting.attention import Problem, find_attention, worst
 from passerby.reporting.periods import bucket_labels, choose_range
 from passerby.reporting.stats import AsyncStatsService, Overview, Summary
+from passerby.text import when
 from passerby.web.auth.guards import auth_guard
 from passerby.web.exports import csv_download, csv_line, csv_number, slugify
 from passerby.web.forms import (
@@ -66,6 +69,7 @@ SORTS: dict[str, Callable[[dict[str, Any]], Any]] = {
     "pages": _descending("pageviews_per_visit"),
     "bounce": _descending("bounce_rate_pct"),
     "duration": _descending("avg_visit_duration"),
+    "conversions": _descending("conversions"),
     "alerts": lambda row: (worst(row["problems"]), -row["stats"].visits),
 }
 DEFAULT_SORT = "visits"
@@ -117,6 +121,7 @@ def totals(overview: Sequence[Overview]) -> Overview:
     visits = sum(f.visits for f in overview)
     pageviews = sum(f.pageviews for f in overview)
     previous = [f.previous for f in overview]
+    converted = [f.conversions for f in overview if f.conversions is not None]
     return Overview(
         visits=visits,
         pageviews=pageviews,
@@ -135,6 +140,51 @@ def totals(overview: Sequence[Overview]) -> Overview:
         spark_previous=tuple(
             sum(day) for day in zip(*(f.spark_previous for f in overview), strict=True)
         ),
+        conversions=sum(converted) if converted else None,
+    )
+
+
+# The tones of a watched site's states, the worst first.
+WORST_FIRST = ["danger", "warning", "success", "neutral"]
+
+
+@dataclass(frozen=True)
+class Watch:
+    """Watched sites on the overview, a project's or one: the tone of the
+    worst, the lowest share of checks answered over 30 days, in %, and a
+    sentence per site."""
+
+    tone: str
+    availability: float | None
+    said: str
+
+
+def watch(ups: Sequence[Uptime], tz: str) -> Watch:
+    """How the sites `ups` are doing, the worst first: one down, one that
+    failed its last check, then those up; grey until a first check."""
+
+    def state(up: Uptime) -> tuple[str, str]:
+        if up.down_since:
+            return "danger", f"down since {when(up.down_since, tz)}"
+        if up.last and not up.last.ok:
+            return "warning", up.last.reason
+        return ("success", "up") if up.last else ("neutral", "not checked yet")
+
+    states = [state(up) for up in ups]
+    said = [
+        f"{up.site.hostname}: {text}"
+        + (
+            f", {up.availability:.2f}% over 30 days"
+            if up.availability is not None
+            else ""
+        )
+        for up, (_, text) in zip(ups, states, strict=True)
+    ]
+    rates = [up.availability for up in ups if up.availability is not None]
+    return Watch(
+        tone=min((tone for tone, _ in states), key=WORST_FIRST.index),
+        availability=min(rates, default=None),
+        said=". ".join(said),
     )
 
 
@@ -143,6 +193,7 @@ def overview_csv(context: dict[str, Any]) -> Stream:
     project, then one per site of those with several, in the page's order;
     rates in %, durations in seconds, figures held back left empty."""
     comparing = context["compare"] != "none"
+    converting = context["totals"].conversions is not None
     named = any(title for title, _ in context["groups"])
     header = [*(["Organization"] if named else []), "Project", "Site", "Visits"]
     if comparing:
@@ -152,6 +203,8 @@ def overview_csv(context: dict[str, Any]) -> Stream:
         "Pages per visit",
         "Bounce rate (%)",
         "Average duration (s)",
+        *(["Conversions"] if converting else []),
+        *(["Uptime over 30 days (%)"] if context["watching"] else []),
         "Alerts",
     ]
 
@@ -161,6 +214,8 @@ def overview_csv(context: dict[str, Any]) -> Stream:
         site: str,
         figures: Summary,
         before: int | None,
+        conversions: int | None,
+        watched: Watch | None,
         alerts: str,
     ) -> str:
         values: list[Any] = [*([title] if named else []), project, site, figures.visits]
@@ -173,6 +228,12 @@ def overview_csv(context: dict[str, Any]) -> Stream:
                 csv_number(figures.pageviews_per_visit),
                 csv_number(figures.bounce_rate_pct),
                 csv_number(figures.avg_visit_duration),
+                *([csv_number(conversions)] if converting else []),
+                *(
+                    [csv_number(watched.availability if watched else None)]
+                    if context["watching"]
+                    else []
+                ),
                 alerts,
             ]
         )
@@ -183,11 +244,29 @@ def overview_csv(context: dict[str, Any]) -> Stream:
             name, figures = row["project"].name, row["stats"]
             alerts = ". ".join(problem.title for problem in row["problems"])
             lines.append(
-                line(title, name, "", figures, figures.previous.visits, alerts)
+                line(
+                    title,
+                    name,
+                    "",
+                    figures,
+                    figures.previous.visits,
+                    figures.conversions,
+                    row["watch"],
+                    alerts,
+                )
             )
             if len(figures.sites) > 1:
                 lines += [
-                    line(title, name, site.hostname, site, site.prev_visits, "")
+                    line(
+                        title,
+                        name,
+                        site.hostname,
+                        site,
+                        site.prev_visits,
+                        None,
+                        row["site_watch"].get(site.hostname),
+                        "",
+                    )
                     for site in figures.sites
                 ]
     shown_as = context["shown_as"]
@@ -261,12 +340,23 @@ class DashboardController(Controller):
             await find_attention(stats_service, user, mine, is_staff=False)
         ).problems:
             problems[project.id].append(problem)
+        # The watched sites, as on the report; not those archived, nor
+        # those of archived projects, checked no more.
+        watched: dict[UUID, list[Uptime]] = defaultdict(list)
+        for up in [] if archived else await uptimes(db, [p.id for p in shown], now):
+            if not up.site.archived_at:
+                watched[up.site.project_id].append(up)
         rows = [
             {
                 "project": p,
                 "stats": overview[p.id],
                 "starred": p.id in stars,
                 "problems": problems.get(p.id, []),
+                "watch": watch(watched[p.id], tz.key) if p.id in watched else None,
+                "site_watch": {
+                    up.site.hostname: watch([up], tz.key)
+                    for up in watched.get(p.id, [])
+                },
             }
             for p in shown
         ]
@@ -284,6 +374,7 @@ class DashboardController(Controller):
             # The chart's points: the period's hours, days or months.
             "buckets": bucket_labels(choice.period, tz),
             **compare_context(compare),
+            "watching": bool(watched),
             "labels": sidebar.label_names(listed),
             "any_archived": bool(sidebar.archived),
             "any_star": bool(stars),

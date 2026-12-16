@@ -86,7 +86,7 @@ async def test_two_failures_open_an_incident_one_success_closes_it(
     assert opened.incident.reason == "HTTP 503 Service Unavailable"
     assert closed.event == "up"
     assert closed.incident.ended_at == first + 3 * FIVE_MINUTES
-    [up] = await uptimes(db_session, site.project_id, first + 3 * FIVE_MINUTES)
+    [up] = await uptimes(db_session, [site.project_id], first + 3 * FIVE_MINUTES)
     assert up.availability == pytest.approx(2 * 100 / 5)
     assert up.down_since is None
 

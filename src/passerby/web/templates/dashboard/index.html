@@ -19,6 +19,17 @@
 </th>
 {% endmacro %}
 
+{# Watched sites (a project's, or one): a dot in the worst one's tone, the lowest share of
+   checks answered; each site in the tip, and on the report's Uptime card. #}
+{% macro uptime(w, href) %}
+{% if w %}<a class="abl-tip abl-status {{ tones[w.tone] }}" href="{{ href }}#uptime" data-tip="{{ w.said }}" aria-label="{{ w.said }}"><span class="abl-status__dot"></span>{{ ("%.2f%%" | format(w.availability)) if w.availability is not none else "–" }}</a>{% endif %}
+{% endmacro %}
+
+{# Conversions: the visits that reached a goal, and their share of the visits. #}
+{% macro converted(figures) %}
+{% if figures.conversions is not none %}{{ num(figures.conversions) }} <span class="abl-muted">{{ "%.1f%%" | format(figures.conversions / figures.visits * 100) if figures.visits else "" }}</span>{% else %}–{% endif %}
+{% endmacro %}
+
 {% block body %}
 {{ m.period_bar() }}
 {% if groups or starred or label or organization %}
@@ -27,6 +38,7 @@
 {% if t %}
 {% set unit = range.period.unit %}
 {% set comparing = compare != "none" %}
+{% set converting = t.conversions is not none %}
 <div class="abl-card">
   <div class="abl-band">
     {% for title, value, delta in [
@@ -112,13 +124,15 @@
           {{ sort_th("pages", "Pages / visit", "abl-end abl-col--secondary") }}
           {{ sort_th("bounce", "Bounce", "abl-end abl-col--secondary") }}
           {{ sort_th("duration", "Duration", "abl-end abl-col--secondary") }}
+          {% if converting %}{{ sort_th("conversions", "Conversions", "abl-end abl-col--secondary") }}{% endif %}
+          {% if watching %}<th class="abl-col--secondary">Uptime</th>{% endif %}
           {{ sort_th("alerts", "Alerts") }}
         </tr>
       </thead>
       {# A body per organization, under its name; one alone, without. #}
       {% for title, rows in groups %}
       <tbody>
-        {% if title %}<tr><th colspan="9" scope="rowgroup">{{ title }}</th></tr>{% endif %}
+        {% if title %}<tr><th colspan="{{ 9 + (1 if converting else 0) + (1 if watching else 0) }}" scope="rowgroup">{{ title }}</th></tr>{% endif %}
         {% for row in rows %}
         {% set p, s = row.project, row.stats %}
         <tr>
@@ -143,6 +157,8 @@
           <td class="abl-end abl-col--secondary">{{ "%.1f" | format(s.pageviews_per_visit) if s.pageviews_per_visit else "–" }}</td>
           <td class="abl-end abl-col--secondary">{{ pct(s.bounce_rate_pct) }}</td>
           <td class="abl-end abl-col--secondary">{{ duration(s.avg_visit_duration) }}</td>
+          {% if converting %}<td class="abl-end abl-col--secondary">{{ converted(s) }}</td>{% endif %}
+          {% if watching %}<td class="abl-col--secondary">{{ uptime(row.watch, "/projects/" ~ p.id ~ "/") }}</td>{% endif %}
           {# One icon, in the worst alert's tone; the alerts in its tip, and on the report. #}
           {% set problems = row.problems %}
           <td>{% if problems %}{% set said = problems | map(attribute="title") | join(". ") %}<a class="abl-tip {{ tones[problems[0].tone] }} aa-alert-icon" href="/projects/{{ p.id }}/" data-tip="{{ said }}" aria-label="{{ said }}">{{ icon("alert-triangle") }}</a>{% endif %}</td>
@@ -159,6 +175,8 @@
           <td class="abl-end abl-col--secondary">{{ "%.1f" | format(site.pageviews_per_visit) if site.pageviews_per_visit else "–" }}</td>
           <td class="abl-end abl-col--secondary">{{ pct(site.bounce_rate_pct) }}</td>
           <td class="abl-end abl-col--secondary">{{ duration(site.avg_visit_duration) }}</td>
+          {% if converting %}<td class="abl-col--secondary"></td>{% endif %}
+          {% if watching %}<td class="abl-col--secondary">{{ uptime(row.site_watch.get(site.hostname), "/projects/" ~ p.id ~ "/") }}</td>{% endif %}
           <td></td>
         </tr>
         {% endfor %}
@@ -176,6 +194,8 @@
           <td class="abl-end abl-col--secondary">{{ "%.1f" | format(t.pageviews_per_visit) if t.pageviews_per_visit else "–" }}</td>
           <td class="abl-end abl-col--secondary">{{ pct(t.bounce_rate_pct) }}</td>
           <td class="abl-end abl-col--secondary">{{ duration(t.avg_visit_duration) }}</td>
+          {% if converting %}<td class="abl-end abl-col--secondary">{{ converted(t) }}</td>{% endif %}
+          {% if watching %}<td class="abl-col--secondary"></td>{% endif %}
           <td></td>
         </tr>
       </tfoot>

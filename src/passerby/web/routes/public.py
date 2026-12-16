@@ -110,7 +110,7 @@ async def statuses(
 ) -> tuple[list[SiteStatus], list[tuple[Site, Incident]]]:
     """The watched sites, and their incidents over the longest span."""
     watched: list[Uptime] = [
-        up for up in await uptimes(db, project.id, now) if not up.site.archived_at
+        up for up in await uptimes(db, [project.id], now) if not up.site.archived_at
     ]
     start = now - max(SPANS.values())
     rows = (

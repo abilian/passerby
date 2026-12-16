@@ -25,6 +25,7 @@ from sqlalchemy import (
     exists,
     func,
     literal_column,
+    or_,
     select,
 )
 
@@ -314,7 +315,7 @@ class Overview(Summary):
     nothing is), the visits left out of both, who is online, when it was
     last visited, the network most of its left-out visits came from, its
     addresses not found, its visits per hour, day or month (Period.unit) of
-    both periods, and its sites."""
+    both periods, its sites, and its conversions."""
 
     previous: Summary = Summary()
     excluded: int = 0
@@ -328,6 +329,9 @@ class Overview(Summary):
     spark: tuple[int, ...] = ()
     spark_previous: tuple[int, ...] = ()
     sites: tuple[SiteShare, ...] = ()
+    # The counted visits that reached one of its goals; None without a goal,
+    # or held back.
+    conversions: int | None = None
     # Counted visits in the last DAY, and in the WEEK before it, whatever
     # the period: what a spike is judged on.
     last_day: int = 0
@@ -657,6 +661,7 @@ class AsyncStatsService:
         top_network = await self._top_excluded_networks(ids, period)
         not_found = await self._not_found_counts(ids, period)
         last_day = await self._last_day(ids)
+        conversions = await self._conversions(ids, period)
         return {
             pid: Overview(
                 **vars(current[pid]),
@@ -672,6 +677,9 @@ class AsyncStatsService:
                 sites=self._shown_sites(by_id[pid], sites[pid]),
                 last_day=last_day.get(pid, (0, 0))[0],
                 week_before=last_day.get(pid, (0, 0))[1],
+                conversions=self.shown(by_id[pid], conversions[pid])
+                if pid in conversions
+                else None,
             )
             for pid in ids
         }
@@ -722,6 +730,25 @@ class AsyncStatsService:
             .group_by(Visit.project_id)
         )
         return dict(rows.tuples().all())
+
+    async def _conversions(self, ids: list[UUID], period: Period) -> dict[UUID, int]:
+        """The counted visits in the period that reached one of their
+        project's goals, for each project with a goal."""
+        goals = list(
+            await self.session.scalars(select(Goal).where(Goal.project_id.in_(ids)))
+        )
+        if not goals:
+            return {}
+        reached = exists().where(
+            Event.visit_id == Visit.id,
+            or_(*(and_(Event.project_id == g.project_id, reaches(g)) for g in goals)),
+        )
+        rows = await self.session.execute(
+            self._visits(select(Visit.project_id, func.count(Visit.id)), period)
+            .where(Visit.project_id.in_(ids), reached)
+            .group_by(Visit.project_id)
+        )
+        return {goal.project_id: 0 for goal in goals} | dict(rows.tuples().all())
 
     async def _online(self, ids: list[UUID]) -> dict[UUID, int]:
         """Each project's counted visits seen in the last ONLINE_WINDOW."""

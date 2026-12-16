@@ -715,6 +715,31 @@ async def test_goals(world, stats, db_session) -> None:
     assert {r["goal"].value: r["visits"] for r in from_docs.goals}["/pricing"] == 0
 
 
+async def test_overview_counts_conversions(world, stats, db_session) -> None:
+    """The counted visits that reached any of their own project's goals,
+    once each; None for a project without a goal."""
+    shop, blog, docs = [await world.project(name) for name in ("Shop", "Blog", "Docs")]
+    day = NOW - timedelta(days=1)
+    shop_site = await world.site(shop, "shop.example.com")
+    both = await world.visit(shop_site, day, "/pricing")
+    await world.event(both, "Signup", day)
+    await world.visit(shop_site, day, "/")
+    await world.visit(shop_site, day, "/pricing", excluded=ExcludedReason.BOT_UA)
+    await world.visit(await world.site(blog, "blog.example.com"), day, "/pricing")
+    await world.visit(await world.site(docs, "docs.example.com"), day, "/pricing")
+    for project, kind, value in [
+        (shop, GoalKind.PAGE, "/pricing"),
+        (shop, GoalKind.EVENT, "Signup"),
+        (docs, GoalKind.PAGE, "/install"),
+    ]:
+        db_session.add(Goal(project_id=project.id, kind=kind, value=value))
+    await db_session.flush()
+
+    overview = await stats.get_overview([shop, blog, docs], WEEK, ZoneInfo("UTC"))
+
+    assert [overview[p.id].conversions for p in (shop, blog, docs)] == [1, None, 0]
+
+
 async def test_a_consent_exempt_report_holds_back_small_figures(
     world, stats, db_session
 ) -> None:
