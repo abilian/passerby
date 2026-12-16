@@ -22,7 +22,8 @@ from passerby.reporting.periods import Period
 from passerby.text import num, when
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Mapping, Sequence
+    from uuid import UUID
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -224,13 +225,17 @@ async def find_attention(
     owned: Sequence[Project],
     *,
     is_staff: bool,
+    overview: Mapping[UUID, Overview] | None = None,
 ) -> Attention:
     """What needs the user's look over the last WATCHED, now, in the active
-    projects they set up: those of one they only read aren't theirs to fix."""
+    projects they set up: those of one they only read aren't theirs to fix.
+    `overview`, of those projects over that period compared with the one
+    before, if the caller has it already."""
     db, now = stats.session, stats.now
-    overview = await stats.get_overview(
-        owned, Period(now - WATCHED, now), ZoneInfo(user.timezone)
-    )
+    if overview is None:
+        overview = await stats.get_overview(
+            owned, Period.last(WATCHED, now), ZoneInfo(user.timezone)
+        )
     hidden = await dismissed(db, user, now)
     found = [
         (project, problem)

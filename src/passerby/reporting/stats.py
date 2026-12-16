@@ -52,7 +52,9 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
     from uuid import UUID
 
+    from sqlalchemy import ColumnElement
     from sqlalchemy.ext.asyncio import AsyncSession
+    from sqlalchemy.orm import InstrumentedAttribute
 
 UTC_ZONE = ZoneInfo("UTC")
 RESULTS_LIMIT = 10
@@ -296,7 +298,7 @@ class Live:
 type SiteKey = tuple[UUID, str]
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class SiteShare(Summary):
     """A site's part of its project's traffic: the figures of the visits
     with a page view on it, in the period, their number per hour, day or
@@ -305,10 +307,10 @@ class SiteShare(Summary):
     holds back such a period compared (None), and draws no site's trend:
     an hour of it could hold a single visit."""
 
-    hostname: str = ""
-    prev_visits: int | None = 0
-    spark: tuple[int, ...] = ()
-    spark_previous: tuple[int, ...] = ()
+    hostname: str
+    prev_visits: int | None
+    spark: tuple[int, ...]
+    spark_previous: tuple[int, ...]
 
 
 @dataclass(frozen=True)
@@ -397,7 +399,7 @@ class AsyncStatsService:
     ) -> Report:
         """Every figure of a project's report, and those of the period it
         is compared with (Period.compared), if any."""
-        before = period.compared(compare)
+        before = period.compared(compare, tz)
         current, previous = await self._headlines(project, period, before, filters)
         if (
             project.consent_exempt
@@ -651,7 +653,7 @@ class AsyncStatsService:
             return {}
         ids = [project.id for project in projects]
         by_id = {project.id: project for project in projects}
-        before = period.compared(compare) or period.previous
+        before = period.compared(compare, tz) or period.previous
         current = await self.get_summaries(projects, period)
         previous = await self.get_summaries(projects, before)
         excluded = await self._excluded(ids, period)
@@ -700,15 +702,13 @@ class AsyncStatsService:
         ids = [project.id for project in projects]
         weeks = []
         for back in range(1, USUAL_WEEKS + 1):
-            shift = back * WEEK
-            series = await self._series(
-                ids, Period(period.start - shift, period.end - shift), tz
-            )
+            series = await self._series(ids, period.earlier(back * WEEK, tz), tz)
             week = [sum(counts) for counts in zip(*series.values(), strict=True)]
             if any(week):
                 weeks.append(week)
         if len(weeks) < USUAL_MIN_WEEKS:
             return []
+        # An hourly range across a change of time has an hour more or fewer.
         return [(min(counts), max(counts)) for counts in zip(*weeks, strict=False)]
 
     async def _last_day(self, ids: list[UUID]) -> dict[UUID, tuple[int, int]]:
@@ -768,8 +768,13 @@ class AsyncStatsService:
         ids = [project.id for project in projects]
         exempt = [project.id for project in projects if project.consent_exempt]
 
-        async def top(stmt: Select[Any], project: Any, visits: Any) -> Table:
-            if exempt:
+        async def top(
+            stmt: Select[Any],
+            project: InstrumentedAttribute[UUID],
+            visits: ColumnElement[int],
+        ) -> Table:
+            stmt = stmt.add_columns(project).where(project.in_(ids)).group_by(project)
+            if exempt:  # _held_back, per project
                 stmt = stmt.having(or_(project.not_in(exempt), visits >= MIN_VISITS))
             each = stmt.subquery()
             rows = await self.session.execute(
@@ -780,39 +785,20 @@ class AsyncStatsService:
             )
             return [{"value": value, "count": count} for value, count in rows.tuples()]
 
-        def views(value: Any) -> Select[Any]:
-            return (
-                self._events(
-                    select(value.label("value"), func.count(Event.id).label("count")),
-                    period,
-                )
-                .where(Event.project_id.in_(ids))
-                .group_by(Event.project_id, value)
-            )
-
-        page = Site.hostname + Event.path
-        visits = func.count(distinct(Event.visit_id))
+        views = func.count(distinct(Event.visit_id))
         return {
             "pages": await top(
-                views(page).join(Site, Site.id == Event.site_id),
+                self._event_counts(Site.hostname + Event.path, None, period),
                 Event.project_id,
-                visits,
+                views,
             ),
             "referrers": await top(
-                views(Event.referrer_host).where(Event.referrer_host != ""),
+                self._event_counts(EVENT_COLUMNS["referrers"], None, period),
                 Event.project_id,
-                visits,
+                views,
             ),
             "countries": await top(
-                self._visits(
-                    select(
-                        Visit.country.label("value"),
-                        func.count(Visit.id).label("count"),
-                    ),
-                    period,
-                )
-                .where(Visit.project_id.in_(ids), Visit.country.is_not(None))
-                .group_by(Visit.project_id, Visit.country),
+                self._visit_counts(VISIT_COLUMNS["countries"], None, period),
                 Visit.project_id,
                 func.count(Visit.id),
             ),
@@ -1178,15 +1164,17 @@ class AsyncStatsService:
         compare: Compare = "previous",
         *,
         every_row: bool = False,
+        tz: ZoneInfo = UTC_ZONE,
     ) -> Breakdown:
         """One of the report's tables in full: a page of BREAKDOWN_PAGE rows
         (or `every_row`, for a CSV) whose value contains `search`, the most
-        frequent first, each with its count over the compared period (None
-        without one); and the total of all its rows."""
+        frequent first, each with its count over the compared period
+        (Period.compared, in `tz`; None without one); and the total of all
+        its rows."""
         per_page = None if every_row else BREAKDOWN_PAGE
         skipped = (page - 1) * (per_page or 0)
         end = skipped + per_page if per_page is not None else None
-        compared = period.compared(compare)
+        compared = period.compared(compare, tz)
         if table in CAMPAIGN_TABLES:  # named in Python, from the query strings
             counts = (await self._campaign_counts(project, period, filters))[table]
             before = (
@@ -1565,17 +1553,17 @@ class AsyncStatsService:
         return None if project.consent_exempt and 0 < count < MIN_VISITS else count
 
     def _event_counts(
-        self, column: Any, project: Project, period: Period, filters: Filters
+        self,
+        column: Any,
+        project: Project | None,
+        period: Period,
+        filters: Filters = NO_FILTERS,
     ) -> Select[Any]:
         """Page views per value of `column`, those without one left out
-        (page views with no referrer)."""
-        stmt = self._events(
-            select(column.label("value"), func.count(Event.id).label("count")),
-            period,
-            project,
-            filters,
-        )
-        if column.class_ is Site:
+        (page views with no referrer); of every project without `project`."""
+        counted = select(column.label("value"), func.count(Event.id).label("count"))
+        stmt = self._events(counted, period, project, filters)
+        if Site.__table__ in counted.columns_clause_froms:
             stmt = stmt.join(Site, Site.id == Event.site_id)
         return stmt.where(column != "").group_by(column)
 
@@ -1726,10 +1714,15 @@ class AsyncStatsService:
         ]
 
     def _visit_counts(
-        self, column: Any, project: Project, period: Period, filters: Filters
+        self,
+        column: Any,
+        project: Project | None,
+        period: Period,
+        filters: Filters = NO_FILTERS,
     ) -> Select[Any]:
         """Visits per value of `column`, those without one left out (no
-        entry page: a visit of custom events only)."""
+        entry page: a visit of custom events only); of every project
+        without `project`."""
         return (
             self._visits(
                 select(column.label("value"), func.count(Visit.id).label("count")),

@@ -13,6 +13,7 @@ from sqlalchemy import func, select
 from passerby.tracking.models import Visit
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from zoneinfo import ZoneInfo
 
     from sqlalchemy.ext.asyncio import AsyncSession
@@ -66,17 +67,30 @@ class Period:
         """The period of the same length just before this one."""
         return Period(self.start - (self.end - self.start), self.start)
 
-    def compared(self, compare: Compare) -> Period | None:
+    def compared(self, compare: Compare, tz: ZoneInfo) -> Period | None:
         """The period a report compares this one with (Compare). A year
         earlier is 52 weeks earlier, weekdays matching, unless the chart
-        counts months: then it's the same dates of the year before."""
+        counts months: then it's the same dates of the year before; both
+        on the clocks of `tz` (see earlier)."""
         if compare == "none":
             return None
         if compare == "previous":
             return self.previous
         if self.unit == "month":
-            return Period(year_before(self.start), year_before(self.end))
-        return Period(self.start - YEAR_OF_WEEKS, self.end - YEAR_OF_WEEKS)
+            return self._moved(year_before, tz)
+        return self.earlier(YEAR_OF_WEEKS, tz)
+
+    def earlier(self, back: timedelta, tz: ZoneInfo) -> Period:
+        """This period `back` earlier on the clocks of `tz`: a range from
+        midnight starts at midnight still across a change of time, so that
+        its days are the same weekdays."""
+        return self._moved(lambda moment: moment - back, tz)
+
+    def _moved(self, move: Callable[[datetime], datetime], tz: ZoneInfo) -> Period:
+        return Period(
+            move(self.start.astimezone(tz)).astimezone(UTC),
+            move(self.end.astimezone(tz)).astimezone(UTC),
+        )
 
     @property
     def with_previous(self) -> Period:

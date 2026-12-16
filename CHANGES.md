@@ -24,6 +24,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A project without a visit in the period** shows the date of the last one, on the overview, in place of the change.
 - **The overview's alerts are the bell's**, over the last 7 days, whatever the period shown.
 
+### Fixed
+
+- **Comparing with a year earlier** across a change of time: a period from midnight is compared with one from midnight too, not from an hour before or after.
+
 ## [0.10.0] - 2026-12-06
 
 **Upgrading**: back up first. `passerby db upgrade` adds the projects' ignored paths and the incidents' reminders, and moves the API tokens into NeoZen's tables, where they keep working; Hop3 runs it on release. NeoZen's own migrations drop the organizations' plans and the team scopes, which Passerby never used, and can't be undone: going back to 0.9.0 means restoring the backup.

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal
 from zoneinfo import ZoneInfo
 
 from dishka.integrations.litestar import FromDishka, inject
@@ -17,8 +17,8 @@ from sqlalchemy.ext.asyncio import AsyncSession  # noqa: TC002 - Dishka
 from passerby.accounts.models import User  # noqa: TC001 - Dishka
 from passerby.liveness.status import Uptime, uptimes
 from passerby.projects.models import ProjectStar
-from passerby.reporting.attention import Problem, find_attention, worst
-from passerby.reporting.periods import bucket_labels, choose_range
+from passerby.reporting.attention import WATCHED, Problem, find_attention, worst
+from passerby.reporting.periods import Period, bucket_labels, choose_range
 from passerby.reporting.stats import AsyncStatsService, Overview, Summary
 from passerby.text import when
 from passerby.web.auth.guards import auth_guard
@@ -145,7 +145,8 @@ def totals(overview: Sequence[Overview]) -> Overview:
 
 
 # The tones of a watched site's states, the worst first.
-WORST_FIRST = ["danger", "warning", "success", "neutral"]
+WatchTone = Literal["danger", "warning", "success", "neutral"]
+WORST_FIRST: list[WatchTone] = ["danger", "warning", "success", "neutral"]
 
 
 @dataclass(frozen=True)
@@ -154,7 +155,7 @@ class Watch:
     worst, the lowest share of checks answered over 30 days, in %, and a
     sentence per site."""
 
-    tone: str
+    tone: WatchTone
     availability: float | None
     said: str
 
@@ -163,7 +164,7 @@ def watch(ups: Sequence[Uptime], tz: str) -> Watch:
     """How the sites `ups` are doing, the worst first: one down, one that
     failed its last check, then those up; grey until a first check."""
 
-    def state(up: Uptime) -> tuple[str, str]:
+    def state(up: Uptime) -> tuple[WatchTone, str]:
         if up.down_since:
             return "danger", f"down since {when(up.down_since, tz)}"
         if up.last and not up.last.ok:
@@ -331,21 +332,27 @@ class DashboardController(Controller):
         overview = await stats_service.get_overview(shown, choice.period, tz, compare)
         # The bell's, whatever the period: for those who set a project up to
         # fix; who only reads it sees the figures only, and an archived one
-        # records nothing to fix.
-        # ponytail: a second overview, of the last WATCHED; reuse the first
-        # when they're the same period, if the page gets slow.
+        # records nothing to fix. Its figures are the page's on the default
+        # range, the last WATCHED compared with the one before.
         mine = [] if archived else [p for p in shown if p in sidebar.projects]
+        same = choice.period == Period.last(WATCHED, now) and compare == "previous"
         problems: dict[UUID, list[Problem]] = defaultdict(list)
         for project, problem in (
-            await find_attention(stats_service, user, mine, is_staff=False)
+            await find_attention(
+                stats_service,
+                user,
+                mine,
+                is_staff=False,
+                overview=overview if same else None,
+            )
         ).problems:
             problems[project.id].append(problem)
         # The watched sites, as on the report; not those archived, nor
         # those of archived projects, checked no more.
-        watched: dict[UUID, list[Uptime]] = defaultdict(list)
+        watched: dict[UUID, list[Uptime]] = {}
         for up in [] if archived else await uptimes(db, [p.id for p in shown], now):
             if not up.site.archived_at:
-                watched[up.site.project_id].append(up)
+                watched.setdefault(up.site.project_id, []).append(up)
         rows = [
             {
                 "project": p,

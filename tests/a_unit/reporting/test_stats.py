@@ -14,7 +14,7 @@ from passerby.reporting.periods import (
     resolve_range,
     time_buckets,
 )
-from passerby.reporting.stats import campaign_name, took_in_order
+from passerby.reporting.stats import UTC_ZONE, campaign_name, took_in_order
 
 PARIS = ZoneInfo("Europe/Paris")
 KOLKATA = ZoneInfo("Asia/Kolkata")  # UTC+5:30
@@ -43,15 +43,34 @@ class TestPeriod:
         years = Period(utc(2023, 2, 1), utc(2026, 6, 17))  # charted by month
         leap = Period(utc(2022, 1, 1), utc(2024, 2, 29))
 
-        assert week.compared("previous") == week.previous
-        assert week.compared("none") is None
+        assert week.compared("previous", UTC_ZONE) == week.previous
+        assert week.compared("none", UTC_ZONE) is None
         # 52 weeks earlier: a Wednesday still.
-        earlier = week.compared("year")
+        earlier = week.compared("year", UTC_ZONE)
         assert earlier == Period(utc(2025, 6, 11), utc(2025, 6, 18))
         assert earlier.start.weekday() == week.start.weekday()
         # By month: the same dates.
-        assert years.compared("year") == Period(utc(2022, 2, 1), utc(2025, 6, 17))
-        assert leap.compared("year") == Period(utc(2021, 1, 1), utc(2023, 2, 28))
+        assert years.compared("year", UTC_ZONE) == Period(
+            utc(2022, 2, 1), utc(2025, 6, 17)
+        )
+        assert leap.compared("year", UTC_ZONE) == Period(
+            utc(2021, 1, 1), utc(2023, 2, 28)
+        )
+
+    def test_earlier_keeps_midnight_across_a_change_of_time(self) -> None:
+        # April 1 to 11, 2026, from midnight in Paris (summer time, UTC+2).
+        april = Period(utc(2026, 3, 31, 22), utc(2026, 4, 10, 22))
+
+        week_before = april.earlier(timedelta(weeks=1), PARIS)
+        year_before = april.compared("year", PARIS)
+
+        # From midnight still, in winter time (UTC+1) for March 25: a
+        # Wednesday, as April 1.
+        assert week_before == Period(utc(2026, 3, 24, 23), utc(2026, 4, 3, 22))
+        assert week_before.start.astimezone(PARIS).weekday() == 2
+        assert year_before is not None
+        assert year_before.start.astimezone(PARIS).hour == 0
+        assert len(time_buckets(week_before, PARIS)) == len(time_buckets(april, PARIS))
 
     def test_last(self) -> None:
         now = utc(2026, 6, 17, 12)

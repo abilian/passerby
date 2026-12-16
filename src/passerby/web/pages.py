@@ -348,6 +348,7 @@ async def details_page(
         query.page,
         query.compare,
         every_row=every_row,
+        tz=tz,
     )
     return {
         "project": project,
