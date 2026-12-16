@@ -307,8 +307,8 @@ class DashboardController(Controller):
         ("-" reverses it); `starred` keeps the starred projects only;
         `archived` shows the archived ones instead, their figures alone;
         `label` keeps those of the user's that have it; `organization` (an
-        id), those of one they belong to. The totals and the chart are those
-        of the projects shown. Under /csv, the table as CSV (overview_csv)."""
+        id), those of one they belong to. The totals, the chart and the top
+        pages, referrers and countries are those of the projects shown. Under /csv, the table as CSV (overview_csv)."""
         if sort.removeprefix("-") not in SORTS:
             sort = DEFAULT_SORT
         label = sidebar.label_named(label.strip())
@@ -379,6 +379,10 @@ class DashboardController(Controller):
             "any_archived": bool(sidebar.archived),
             "any_star": bool(stars),
             "totals": totals([overview[p.id] for p in shown]) if shown else None,
+            # Their top pages, referrers and countries, together.
+            "combined": await stats_service.get_combined(shown, choice.period)
+            if shown
+            else {},
             **range_context(
                 choice,
                 now,

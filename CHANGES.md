@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The overview as CSV**: a line per project, and per site of those with several.
 - **Compare with**, on the overview as on a report: the period before, a year earlier, or no comparison.
 - **Conversions** on the overview, for projects with goals: the visits that reached one, and their share of the visits.
+- **Top pages, referrers and countries** of the projects listed on the overview, taken together: of all your projects, of a label's or of an organization's.
 - **Uptime** on the overview, for projects with watched sites: whether they are up, with their share of checks answered over 30 days.
 
 ### Changed

@@ -731,6 +731,66 @@ class AsyncStatsService:
         )
         return dict(rows.tuples().all())
 
+    async def get_combined(
+        self, projects: Sequence[Project], period: Period
+    ) -> dict[str, Table]:
+        """The projects' top pages (named with their site's hostname),
+        referrers and countries together, as the overview shows them: page
+        views, and visits for countries. A consent-exempt project's rows of
+        fewer than MIN_VISITS visits are left out, as on its report."""
+        ids = [project.id for project in projects]
+        exempt = [project.id for project in projects if project.consent_exempt]
+
+        async def top(stmt: Select[Any], project: Any, visits: Any) -> Table:
+            if exempt:
+                stmt = stmt.having(or_(project.not_in(exempt), visits >= MIN_VISITS))
+            each = stmt.subquery()
+            rows = await self.session.execute(
+                select(each.c.value, func.sum(each.c.count).label("count"))
+                .group_by(each.c.value)
+                .order_by(func.sum(each.c.count).desc(), each.c.value)
+                .limit(RESULTS_LIMIT)
+            )
+            return [{"value": value, "count": count} for value, count in rows.tuples()]
+
+        def views(value: Any) -> Select[Any]:
+            return (
+                self._events(
+                    select(value.label("value"), func.count(Event.id).label("count")),
+                    period,
+                )
+                .where(Event.project_id.in_(ids))
+                .group_by(Event.project_id, value)
+            )
+
+        page = Site.hostname + Event.path
+        visits = func.count(distinct(Event.visit_id))
+        return {
+            "pages": await top(
+                views(page).join(Site, Site.id == Event.site_id),
+                Event.project_id,
+                visits,
+            ),
+            "referrers": await top(
+                views(Event.referrer_host).where(Event.referrer_host != ""),
+                Event.project_id,
+                visits,
+            ),
+            "countries": await top(
+                self._visits(
+                    select(
+                        Visit.country.label("value"),
+                        func.count(Visit.id).label("count"),
+                    ),
+                    period,
+                )
+                .where(Visit.project_id.in_(ids), Visit.country.is_not(None))
+                .group_by(Visit.project_id, Visit.country),
+                Visit.project_id,
+                func.count(Visit.id),
+            ),
+        }
+
     async def _conversions(self, ids: list[UUID], period: Period) -> dict[UUID, int]:
         """The counted visits in the period that reached one of their
         project's goals, for each project with a goal."""

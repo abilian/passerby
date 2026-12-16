@@ -210,6 +210,21 @@
   {% endif %}
   <div class="abl-card__foot abl-muted">Changes under 5% or on fewer than 20 visits stay grey. Excluded traffic (bots, hosting networks, spam) is not counted anywhere on this page, except under "Left out by filters".</div>
 </div>
+
+{# The projects' top pages, referrers and countries, together; each project's are on its report. #}
+{% if groups and t.visits %}
+<div class="abl-grid abl-col-lg">
+  {% for title, table, key, counted in [("Top pages", "pages", "page", "Page views"), ("Referrers", "referrers", "referrer", "Page views"), ("Countries", "countries", "country", "Visits")] %}
+  <div class="abl-card">
+    <div class="abl-card__head"><div>
+      <h2 class="abl-card__title">{{ title }}</h2>
+      <p class="abl-card__subtitle">{{ counted }}, {{ range.label | lower }}</p>
+    </div></div>
+    <div class="abl-card__body">{{ m.breakdown(combined[table], key, link=false) }}</div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
 {% else %}
 {{ m.empty("No projects yet", "A project groups the sites you track, by hostname: create one, then put the tracking code on its sites.", "/projects/create/", "Create a project") }}
 {% endif %}

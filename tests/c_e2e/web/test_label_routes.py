@@ -100,7 +100,7 @@ async def test_a_new_project_with_labels(
 async def test_the_overview_of_a_label(
     litestar_app, db_session, owner, owner_cookies
 ) -> None:
-    """Its projects, and totals of theirs alone."""
+    """Its projects, and totals and top pages of theirs alone."""
     shop = make_project(db_session, owner, "shop.example.com", name="Shop")
     lab = make_project(db_session, owner, "lab.example.com", name="Lab")
     for host in ("a", "b", "c"):
@@ -120,6 +120,10 @@ async def test_the_overview_of_a_label(
     assert figure.format(4) not in clients.text
     assert "<strong>Shop</strong>" in clients.text
     assert "<strong>Lab</strong>" not in clients.text
+    assert '<h2 class="abl-card__title">Top pages</h2>' in clients.text
+    assert 'title="a.shop.example.com/"' in clients.text
+    assert 'title="lab.example.com/"' in every.text
+    assert 'title="lab.example.com/"' not in clients.text
     # The menu's entry is the current one, and the period's links keep the label.
     assert 'href="/dashboard/?label=Own"' in every.text
     menu = clients.text.split('id="content"')[0]

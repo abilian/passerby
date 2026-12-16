@@ -740,6 +740,40 @@ async def test_overview_counts_conversions(world, stats, db_session) -> None:
     assert [overview[p.id].conversions for p in (shop, blog, docs)] == [1, None, 0]
 
 
+async def test_overview_combines_top_tables(world, stats) -> None:
+    """Pages under their site's hostname, referrers and countries summed
+    across projects; a consent-exempt project's small rows left out."""
+    shop, blog = await world.project("Shop"), await world.project("Blog")
+    private = await world.project("Private", consent_exempt=True)
+    shop_site = await world.site(shop, "shop.example.com")
+    blog_site = await world.site(blog, "blog.example.com")
+    await world.visit(shop_site, NOW - timedelta(days=1), "/", "/cart")
+    await world.visit(shop_site, NOW - timedelta(days=1), "/", country="DE")
+    await world.visit(blog_site, NOW - timedelta(days=1), "/", referrer_host="")
+    await world.visit(
+        shop_site, NOW - timedelta(days=1), "/", excluded=ExcludedReason.BOT_UA
+    )
+    await world.visit(shop_site, NOW - timedelta(days=9), "/")  # before
+    private_site = await world.site(private, "private.example.com")
+    for _ in range(MIN_VISITS):
+        await world.visit(private_site, NOW - timedelta(days=1), "/")
+    await world.visit(private_site, NOW - timedelta(days=1), "/rare", country="LU")
+
+    tables = await stats.get_combined([shop, blog, private], WEEK)
+
+    rows = {name: [(r["value"], r["count"]) for r in t] for name, t in tables.items()}
+    assert rows["pages"] == [
+        ("private.example.com/", MIN_VISITS),
+        ("shop.example.com/", 2),
+        ("blog.example.com/", 1),
+        ("shop.example.com/cart", 1),
+    ]
+    assert rows["referrers"] == [
+        ("ref.example.org", MIN_VISITS + 3)
+    ]  # first page views
+    assert rows["countries"] == [("FR", MIN_VISITS + 2), ("DE", 1)]
+
+
 async def test_a_consent_exempt_report_holds_back_small_figures(
     world, stats, db_session
 ) -> None:
