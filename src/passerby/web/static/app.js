@@ -412,8 +412,12 @@ document.querySelectorAll("[data-aa-chart]").forEach((plot) => {
 
   function show(i) {
     shown = i;
-    const [name, , , value, before] = points[i];
+    const [name, , , value, before, usual] = points[i];
     const lines = [name, `${count(value)} ${what}`];
+    if (usual) {
+      const [low, high] = usual;
+      lines.push(`Usually ${low === high ? count(low) : `${count(low)}–${count(high)}`}`);
+    }
     if (compared && before !== null) {
       const change = before
         ? ` (${value >= before ? "+" : "−"}${Math.abs(Math.round(((value - before) / before) * 100))}%)`

@@ -206,6 +206,22 @@ async def test_the_chart_and_trends_follow_the_period(
     assert "data-aa-chart" in week
 
 
+async def test_the_usual_range_once_there_are_weeks_to_take_it_from(
+    litestar_app, db_session, owner, owner_cookies
+) -> None:
+    project = make_project(db_session, owner, "*.lab.example.com", name="Lab")
+    add_visit(db_session, project, "a.lab.example.com", "/", ago=timedelta(days=8))
+
+    async with AsyncTestClient(app=litestar_app, cookies=owner_cookies) as client:
+        one_week = (await client.get("/dashboard/?range=7d")).text
+        add_visit(db_session, project, "b.lab.example.com", "/", ago=timedelta(days=15))
+        db_session.commit()
+        two_weeks = (await client.get("/dashboard/?range=7d")).text
+
+    assert "Usual range" not in one_week
+    assert "Usual range: the same day in the 4 weeks before" in two_weeks
+
+
 async def test_compared_with_a_year_earlier_or_nothing(
     litestar_app, db_session, owner, owner_cookies
 ) -> None:

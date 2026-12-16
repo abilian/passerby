@@ -144,15 +144,26 @@ def test_chart_gives_its_points_to_the_script() -> None:
         buckets=["2026-03-02", "2026-03-03"],
         compared="the period before",
         partial_last=True,
+        usual=[(2, 6)],
     )
     found = re.search(r'data-aa-chart="([^"]*)"', drawn)
     assert found
     data = json.loads(html.unescape(found.group(1)))
     assert data["compared"] == "the period before"
     assert data["points"] == [
-        ["Mon 2 Mar 2026", "2026-03-02", "2026-03-02", 3, 4],
-        ["Tue 3 Mar 2026 (so far)", "2026-03-03", "2026-03-03", 5, None],
+        ["Mon 2 Mar 2026", "2026-03-02", "2026-03-02", 3, 4, [2, 6]],
+        ["Tue 3 Mar 2026 (so far)", "2026-03-03", "2026-03-03", 5, None, None],
     ]
+
+
+def test_chart_draws_the_usual_range_behind_its_lines() -> None:
+    """A band along the highs, back along the lows, on a scale that holds
+    them; none for a single point."""
+    drawn = chart([10, 10], [], [], usual=[(20, 100), (40, 60)])
+    assert '<path d="M0.0,0.0 L1000.0,96.0 L1000.0,144.0 L0.0,192.0 Z"' in drawn
+    assert '<span style="--at: 0%">100</span>' in drawn  # the top: the band's
+    alone = chart([10], [], [], usual=[(20, 100)])
+    assert alone.count('fill-opacity=".12"') == 1  # the area only
 
 
 def test_chart_without_buckets_has_nothing_to_point_at() -> None:

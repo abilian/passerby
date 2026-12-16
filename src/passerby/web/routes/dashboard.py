@@ -373,6 +373,8 @@ class DashboardController(Controller):
             "shown_as": label or (org.name if org else ""),
             # The chart's points: the period's hours, days or months.
             "buckets": bucket_labels(choice.period, tz),
+            # Its band: what the weeks before make usual (get_usual).
+            "usual": await stats_service.get_usual(shown, choice.period, tz),
             **compare_context(compare),
             "watching": bool(watched),
             "labels": sidebar.label_names(listed),

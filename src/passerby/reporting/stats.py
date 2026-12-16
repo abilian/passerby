@@ -86,6 +86,9 @@ BreakdownTable = Literal[
 SECONDS_PER_DAY = 86400.0
 ONLINE_WINDOW = timedelta(minutes=5)
 DAY, WEEK = timedelta(days=1), timedelta(days=7)
+# The weeks a usual range is taken from (get_usual), and how many of them
+# must have had visits.
+USUAL_WEEKS, USUAL_MIN_WEEKS = 4, 2
 # What the live page counts: the visits and page views of this long ago.
 LIVE_WINDOW = timedelta(minutes=30)
 # The visits the live page lists, the most recent first.
@@ -683,6 +686,30 @@ class AsyncStatsService:
             )
             for pid in ids
         }
+
+    async def get_usual(
+        self, projects: Sequence[Project], period: Period, tz: ZoneInfo
+    ) -> list[tuple[int, int]]:
+        """The usual range of the projects' visits together, per hour or day
+        of the period: the fewest and the most at the same hour or day of
+        the USUAL_WEEKS weeks before, those without a visit left out (not
+        tracked yet). Empty when counted per month, or with fewer than
+        USUAL_MIN_WEEKS weeks of visits."""
+        if period.unit == "month":
+            return []
+        ids = [project.id for project in projects]
+        weeks = []
+        for back in range(1, USUAL_WEEKS + 1):
+            shift = back * WEEK
+            series = await self._series(
+                ids, Period(period.start - shift, period.end - shift), tz
+            )
+            week = [sum(counts) for counts in zip(*series.values(), strict=True)]
+            if any(week):
+                weeks.append(week)
+        if len(weeks) < USUAL_MIN_WEEKS:
+            return []
+        return [(min(counts), max(counts)) for counts in zip(*weeks, strict=False)]
 
     async def _last_day(self, ids: list[UUID]) -> dict[UUID, tuple[int, int]]:
         """Each project's counted visits in the last DAY, and in the WEEK

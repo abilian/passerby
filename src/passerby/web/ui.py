@@ -403,6 +403,7 @@ def chart(
     marks: Sequence[tuple[float, str]] = (),
     buckets: Sequence[str] = (),
     compared: str = "",
+    usual: Sequence[tuple[float, float]] = (),
 ) -> Markup:
     """The main chart, drawn on the server: no chart library, no third-party
     request.
@@ -417,11 +418,14 @@ def chart(
     `buckets` are the points' ISO dates (or hours): with them, `app.js`
     names the point under the pointer, and a drag across the chart opens
     the days it spans (`bucket_span`). `compared` names the ghost line.
+    `usual` is a range per point, the fewest and the most expected: a band
+    behind the lines.
     """
     width, height = 1000, 240
     # A scale of four steps, each a round number, the highest value under the top.
     # Counts are whole: a step under 1 would label fractions of a visit.
-    scale = max(1, nice_step(max([*current, *previous], default=0) / 4))
+    highest = max([*current, *previous, *(high for _, high in usual)], default=0)
+    scale = max(1, nice_step(highest / 4))
     top = scale * 4
     step = width / max(len(current) - 1, 1)
 
@@ -434,6 +438,14 @@ def chart(
         )
 
     now, ghost = xy(current), xy(previous)
+    lows, highs = xy([low for low, _ in usual]), xy([high for _, high in usual])
+    band = (
+        Markup('<path d="{d} Z" fill="currentColor" fill-opacity=".12"/>').format(
+            d=path(highs + lows[::-1])
+        )
+        if len(usual) > 1
+        else ""
+    )
     solid, tail = (now[:-1], now[-2:]) if partial_last and len(now) > 2 else (now, [])
     area = path(solid) + f" L{solid[-1][0]:.1f},{height} L0,{height} Z" if solid else ""
     grid = Markup("").join(
@@ -462,7 +474,12 @@ def chart(
         name, first, last = spans[-1]
         spans[-1] = (f"{name} (so far)", first, last)
     points = [
-        [*span, value, previous[i] if i < len(previous) else None]
+        [
+            *span,
+            value,
+            previous[i] if i < len(previous) else None,
+            list(usual[i]) if i < len(usual) else None,
+        ]
         for i, (span, value) in enumerate(zip(spans, current, strict=False))
     ]
     data = {
@@ -476,7 +493,7 @@ def chart(
         '<svg class="abl-full" viewBox="0 0 {w} {h}" height="{h}" width="100%" '
         'preserveAspectRatio="none" role="img" '
         'aria-label="{what} per {unit}, this period and the previous one">'
-        '<g class="abl-muted">{grid}{ghost}</g>'
+        '<g class="abl-muted">{grid}{band}{ghost}</g>'
         '<g class="abl-toned abl-tone-info">'
         '<path d="{area}" fill="currentColor" fill-opacity=".12"/>'
         "{solid}{tail}</g>"
@@ -487,6 +504,7 @@ def chart(
         unit=unit,
         what=what.capitalize(),
         grid=grid,
+        band=band,
         ghost=ghost_path,
         area=area,
         solid=line.format(d=path(solid), w=2, dash="none"),

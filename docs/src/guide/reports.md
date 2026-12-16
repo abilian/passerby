@@ -8,7 +8,7 @@ The overview lists your projects and those shared with you, with their visits, t
 
 ![The overview: the totals and chart of three projects, then their visits over 7 days, the change on the week before, their visits per day, and alerts](../images/screenshots/overview.png)
 
-The charts follow the period: visits per hour over a day, per day up to a few months, per month beyond. The period compared is drawn dashed beneath each line. A project with several sites lists them under it (click **2 sites**), with the figures and chart of each. A project without a visit in the period says when it had its last.
+The charts follow the period: visits per hour over a day, per day up to a few months, per month beyond. The period compared is drawn dashed beneath each line. Behind the chart of all the projects, a grey band shows the usual range: for each hour or day, the fewest and the most visits at the same hour or day in the 4 weeks before. Weeks without any visit don't count. The band needs two weeks with visits, and charts by month have none. Point at the chart to read the range. A project with several sites lists them under it (click **2 sites**), with the figures and chart of each. A project without a visit in the period says when it had its last.
 
 Two columns appear when some project needs them. **Conversions** counts the visits that reached one of a project's [goals](#goals), with their share of the project's visits. **Uptime** shows the [watched sites](uptime.md): a dot for the state of the worst one (red when down, orange when the last check failed) and the lowest share of checks answered over 30 days. Point at it to see each site; it links to the report's Uptime card.
 

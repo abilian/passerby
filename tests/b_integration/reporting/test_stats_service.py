@@ -774,6 +774,38 @@ async def test_overview_combines_top_tables(world, stats) -> None:
     assert rows["countries"] == [("FR", MIN_VISITS + 2), ("DE", 1)]
 
 
+async def test_overview_usual_range(world, stats) -> None:
+    """Per day, the fewest and the most visits of the projects together on
+    the same day of the 4 weeks before; a week without any left out."""
+    shop, blog = await world.project("Shop"), await world.project("Blog")
+    shop_site, blog_site = await world.site(shop), await world.site(blog)
+    yesterday = NOW - timedelta(days=1)
+    # The same day 1, 2 and 3 weeks before: 3, 1 and 2 visits; none 4 weeks before.
+    for weeks, site, count in [
+        (1, shop_site, 2),
+        (1, blog_site, 1),
+        (2, shop_site, 1),
+        (3, blog_site, 2),
+    ]:
+        for _ in range(count):
+            await world.visit(site, yesterday - timedelta(weeks=weeks), "/")
+    new = await world.project("New")
+    await world.visit(await world.site(new), yesterday - timedelta(weeks=1), "/")
+    tz = ZoneInfo("UTC")
+
+    usual = await stats.get_usual([shop, blog], WEEK, tz)
+    one_week = await stats.get_usual([new], WEEK, tz)
+    by_month = await stats.get_usual(
+        [shop, blog], Period(NOW - timedelta(days=800), NOW), tz
+    )
+
+    assert len(usual) == len(time_buckets(WEEK, tz))
+    assert usual[-2] == (1, 3)  # yesterday's
+    assert usual[0] == (0, 0)
+    assert one_week == []  # a week of visits only
+    assert by_month == []
+
+
 async def test_a_consent_exempt_report_holds_back_small_figures(
     world, stats, db_session
 ) -> None:

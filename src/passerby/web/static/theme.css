@@ -115,6 +115,8 @@
 
 /* A row's trend (ui.spark): the period's line, the compared period's dashed under it. */
 .aa-spark { display: inline-block; vertical-align: middle; overflow: visible; }
+/* The usual range's key: a pale swatch, as the band behind the chart's lines is. */
+.aa-swatch--band { background: var(--abl-tone-tint); }
 
 /* The main chart: its scale in a gutter on the left (labels placed by `--at`, from the
    top), the dates under the plot. */

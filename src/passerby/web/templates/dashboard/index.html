@@ -63,8 +63,9 @@
     <ul class="abl-legend">
       <li><span class="abl-legend__swatch abl-tone-info"></span>Visits per {{ unit }} to {{ shown_as or "all projects" }}, {{ range.label | lower }}</li>
       {% if comparing %}<li><span class="abl-legend__swatch abl-tone-neutral"></span>{{ compared_with | capitalize }}</li>{% endif %}
+      {% if usual %}<li><span class="abl-legend__swatch abl-tone-neutral aa-swatch--band"></span>Usual range: the same {{ unit }} in the 4 weeks before</li>{% endif %}
     </ul>
-    {{ chart(t.spark, t.spark_previous if comparing else [], chart_ticks(buckets, unit, live=live), unit=unit, partial_last=live, buckets=buckets, compared=compared_with if comparing else "") }}
+    {{ chart(t.spark, t.spark_previous if comparing else [], chart_ticks(buckets, unit, live=live), unit=unit, partial_last=live, buckets=buckets, compared=compared_with if comparing else "", usual=usual) }}
   </div>
 </div>
 {% endif %}
