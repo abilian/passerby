@@ -13,15 +13,13 @@ from sqlalchemy import update
 from passerby.filtering.models import ExcludedReason
 from passerby.reporting.filters import AI_ASSISTANTS, Filters
 from passerby.reporting.models import Funnel, Goal, GoalKind
-from passerby.reporting.periods import Period, choose_range
+from passerby.reporting.periods import Period, choose_range, time_buckets
 from passerby.reporting.stats import (
     MIN_VISITS,
-    SPARK_DAYS,
     AsyncStatsService,
     Engagement,
     Flow,
     NotFound,
-    SiteShare,
     Step,
     Summary,
 )
@@ -253,7 +251,7 @@ async def test_summaries_cover_every_project(world, stats) -> None:
     assert summaries[empty.id] == Summary()
 
 
-async def test_overview_compares_periods_and_draws_a_month(world, stats) -> None:
+async def test_overview_compares_periods_and_draws_them(world, stats) -> None:
     lab = await world.project("Lab")
     empty = await world.project("Empty")
     site = await world.site(lab, "lab.example.com")
@@ -264,22 +262,21 @@ async def test_overview_compares_periods_and_draws_a_month(world, stats) -> None
     await world.visit(site, NOW - timedelta(days=8), excluded=ExcludedReason.BOT_UA)
     await world.visit(site, NOW - timedelta(days=8), excluded=ExcludedReason.BOT_UA)
 
-    overview = await stats.get_overview(
-        [lab, empty], Period.last(timedelta(days=7), NOW), ZoneInfo("UTC")
-    )
+    week = Period.last(timedelta(days=7), NOW)
+    overview = await stats.get_overview([lab, empty], week, ZoneInfo("UTC"))
 
     figures = overview[lab.id]
     assert (figures.visits, figures.pageviews) == (2, 3)
     assert figures.previous.visits == 1
     assert (figures.excluded, figures.prev_excluded) == (1, 2)
     assert figures.online == 1
-    spark = figures.spark
-    assert len(spark) == SPARK_DAYS
-    # Today, two days ago, nine days ago (in the sparkline, not the period);
-    # excluded visits don't count.
-    assert (spark[-1], spark[-3], spark[-10]) == (1, 1, 1)
-    assert sum(spark) == 3
-    assert overview[empty.id].spark == (0,) * SPARK_DAYS
+    # Per day of the period, the eight it touches: today and two days ago;
+    # nine days ago, in the period before. Excluded visits don't count.
+    spark, before = figures.spark, figures.spark_previous
+    assert len(spark) == len(before) == len(time_buckets(week, ZoneInfo("UTC"))) == 8
+    assert (spark[-1], spark[-3], sum(spark)) == (1, 1, 2)
+    assert (before[-3], sum(before)) == (1, 1)
+    assert overview[empty.id].spark == (0,) * 8
     assert overview[empty.id].online == 0
 
 
@@ -332,10 +329,36 @@ async def test_overview_splits_a_project_by_site(world, stats) -> None:
         [lab], Period.last(timedelta(days=7), NOW), ZoneInfo("UTC")
     )
 
-    assert overview[lab.id].sites == (
-        SiteShare("a.example.com", visits=2, prev_visits=0, pageviews=3),
-        SiteShare("b.example.com", visits=1, prev_visits=1, pageviews=1),
-    )
+    a_site, b_site = overview[lab.id].sites
+    assert [
+        (s.hostname, s.visits, s.prev_visits, s.pageviews) for s in (a_site, b_site)
+    ] == [
+        ("a.example.com", 2, 0, 3),
+        ("b.example.com", 1, 1, 1),
+    ]
+    assert (a_site.bounce_rate_pct, b_site.bounce_rate_pct) == (50, 100)
+    assert (sum(a_site.spark), sum(a_site.spark_previous)) == (2, 0)
+    assert (sum(b_site.spark), sum(b_site.spark_previous)) == (1, 1)
+    assert len(a_site.spark) == len(b_site.spark_previous) == 8
+
+
+async def test_overview_compared_with_a_year_earlier(world, stats) -> None:
+    """The figures before, the left out and the trend of 52 weeks earlier."""
+    lab = await world.project("Lab")
+    site = await world.site(lab, "lab.example.com")
+    year, day = timedelta(weeks=52), timedelta(days=1)
+    await world.visit(site, NOW - timedelta(days=1), "/")
+    await world.visit(site, NOW - timedelta(days=9), "/")  # the week before
+    for _ in range(2):
+        await world.visit(site, NOW - year - day, "/")
+    await world.visit(site, NOW - year - day, excluded=ExcludedReason.BOT_UA)
+    week = Period.last(timedelta(days=7), NOW)
+
+    figures = (await stats.get_overview([lab], week, ZoneInfo("UTC"), "year"))[lab.id]
+
+    assert (figures.visits, figures.previous.visits, figures.prev_excluded) == (1, 2, 1)
+    assert (figures.spark_previous[-2], sum(figures.spark_previous)) == (2, 2)
+    assert figures.sites[0].prev_visits == 2
 
 
 async def test_a_site_that_moved_keeps_its_history_in_its_project(world, stats) -> None:
@@ -349,9 +372,9 @@ async def test_a_site_that_moved_keeps_its_history_in_its_project(world, stats) 
 
     overview = await stats.get_overview([lab], WEEK, ZoneInfo("UTC"))
 
-    assert overview[lab.id].sites == (
-        SiteShare("a.example.com", visits=1, prev_visits=0, pageviews=1),
-    )
+    assert [(s.hostname, s.visits, s.prev_visits) for s in overview[lab.id].sites] == [
+        ("a.example.com", 1, 0)
+    ]
 
 
 async def test_visit_paths(world, stats) -> None:

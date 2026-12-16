@@ -2,32 +2,37 @@
 
 from __future__ import annotations
 
+from collections import defaultdict
 from typing import TYPE_CHECKING, Any
 from zoneinfo import ZoneInfo
 
 from dishka.integrations.litestar import FromDishka, inject
-from litestar import Controller, get
+from litestar import Controller, Request, get
 from litestar.params import FromQuery  # noqa: TC002 - Litestar reads it at runtime
-from litestar.response import Template
+from litestar.response import Stream, Template
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession  # noqa: TC002 - Dishka
 
 from passerby.accounts.models import User  # noqa: TC001 - Dishka
 from passerby.projects.models import ProjectStar
-from passerby.reporting.attention import (
-    dismissed,
-    project_problems,
-    site_problems,
-    worst,
-)
-from passerby.reporting.periods import choose_range
+from passerby.reporting.attention import Problem, find_attention, worst
+from passerby.reporting.periods import bucket_labels, choose_range
 from passerby.reporting.stats import AsyncStatsService, Overview, Summary
 from passerby.web.auth.guards import auth_guard
-from passerby.web.forms import RangeKey, RememberedRange, range_context
+from passerby.web.exports import csv_download, csv_line, csv_number, slugify
+from passerby.web.forms import (
+    RangeKey,
+    RememberedCompare,
+    RememberedRange,
+    chosen_compare,
+    range_context,
+)
+from passerby.web.pages import compare_context
 from passerby.web.ui import Sidebar  # noqa: TC001 - Dishka
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
+    from uuid import UUID
 
 
 def change_ratio(figures: Overview) -> float:
@@ -57,6 +62,7 @@ SORTS: dict[str, Callable[[dict[str, Any]], Any]] = {
     "name": lambda row: row["project"].name.casefold(),
     "visits": _descending("visits"),
     "change": lambda row: -abs(change_ratio(row["stats"]) - 1),
+    "pageviews": _descending("pageviews"),
     "pages": _descending("pageviews_per_visit"),
     "bounce": _descending("bounce_rate_pct"),
     "duration": _descending("avg_visit_duration"),
@@ -126,6 +132,67 @@ def totals(overview: Sequence[Overview]) -> Overview:
         prev_excluded=sum(f.prev_excluded for f in overview),
         online=sum(f.online or 0 for f in overview),  # those held back left out
         spark=tuple(sum(day) for day in zip(*(f.spark for f in overview), strict=True)),
+        spark_previous=tuple(
+            sum(day) for day in zip(*(f.spark_previous for f in overview), strict=True)
+        ),
+    )
+
+
+def overview_csv(context: dict[str, Any]) -> Stream:
+    """The overview's table as CSV, from its page's context: a line per
+    project, then one per site of those with several, in the page's order;
+    rates in %, durations in seconds, figures held back left empty."""
+    comparing = context["compare"] != "none"
+    named = any(title for title, _ in context["groups"])
+    header = [*(["Organization"] if named else []), "Project", "Site", "Visits"]
+    if comparing:
+        header.append(f"Visits, {context['compared_with']}")
+    header += [
+        "Page views",
+        "Pages per visit",
+        "Bounce rate (%)",
+        "Average duration (s)",
+        "Alerts",
+    ]
+
+    def line(
+        title: str,
+        project: str,
+        site: str,
+        figures: Summary,
+        before: int | None,
+        alerts: str,
+    ) -> str:
+        values: list[Any] = [*([title] if named else []), project, site, figures.visits]
+        if comparing:
+            values.append("" if before is None else before)
+        return csv_line(
+            [
+                *values,
+                figures.pageviews,
+                csv_number(figures.pageviews_per_visit),
+                csv_number(figures.bounce_rate_pct),
+                csv_number(figures.avg_visit_duration),
+                alerts,
+            ]
+        )
+
+    lines = [csv_line(header)]
+    for title, rows in context["groups"]:
+        for row in rows:
+            name, figures = row["project"].name, row["stats"]
+            alerts = ". ".join(problem.title for problem in row["problems"])
+            lines.append(
+                line(title, name, "", figures, figures.previous.visits, alerts)
+            )
+            if len(figures.sites) > 1:
+                lines += [
+                    line(title, name, site.hostname, site, site.prev_visits, "")
+                    for site in figures.sites
+                ]
+    shown_as = context["shown_as"]
+    return csv_download(
+        lines, f"{slugify(shown_as)}-overview.csv" if shown_as else "overview.csv"
     )
 
 
@@ -134,10 +201,11 @@ class DashboardController(Controller):
     guards = [auth_guard]  # noqa: RUF012
     include_in_schema = False  # pages, not the API: /docs is the API's
 
-    @get("/")
+    @get(["/", "/csv"])
     @inject
     async def dashboard_view(
         self,
+        request: Request,
         user: FromDishka[User],
         sidebar: FromDishka[Sidebar],
         stats_service: FromDishka[AsyncStatsService],
@@ -150,13 +218,18 @@ class DashboardController(Controller):
         starred: FromQuery[str] = "",
         archived: FromQuery[str] = "",
         label: FromQuery[str] = "",
-    ) -> Template:
+        organization: FromQuery[str] = "",
+        compare: FromQuery[str] = "",
+        remembered_compare: RememberedCompare = "",
+    ) -> Template | Stream:
         """The user's projects, and those shared with them, and their figures
-        over a range, compared with the period before. `sort` names a column
+        over a range, compared as chosen (`compare`, as on a report), with the
+        alerts the bell counts. `sort` names a column
         ("-" reverses it); `starred` keeps the starred projects only;
         `archived` shows the archived ones instead, their figures alone;
-        `label` keeps those of the user's that have it. The totals are those
-        of the projects shown."""
+        `label` keeps those of the user's that have it; `organization` (an
+        id), those of one they belong to. The totals and the chart are those
+        of the projects shown. Under /csv, the table as CSV (overview_csv)."""
         if sort.removeprefix("-") not in SORTS:
             sort = DEFAULT_SORT
         label = sidebar.label_named(label.strip())
@@ -167,28 +240,27 @@ class DashboardController(Controller):
             )
         )
         projects = sidebar.labelled(listed, label) if label else listed
+        org = next((o for o in sidebar.organizations if o.id == organization), None)
+        if org:
+            projects = [p for p in projects if p.organization_id == org.id]
         shown = [p for p in projects if p.id in stars or not starred]
         tz = ZoneInfo(user.timezone)
         now = stats_service.now  # one clock for the period, the alerts, "live"
         key = range_key or remembered or DASHBOARD_RANGE
         choice = await choose_range(db, shown, key, tz, now, start, end)
-        overview = await stats_service.get_overview(shown, choice.period, tz)
-        hidden = await dismissed(db, user, now)
-        # For those who set a project up to fix: who only reads it sees the
-        # figures only, and an archived one records nothing to fix.
+        compare = chosen_compare(compare, remembered_compare)
+        overview = await stats_service.get_overview(shown, choice.period, tz, compare)
+        # The bell's, whatever the period: for those who set a project up to
+        # fix; who only reads it sees the figures only, and an archived one
+        # records nothing to fix.
+        # ponytail: a second overview, of the last WATCHED; reuse the first
+        # when they're the same period, if the page gets slow.
         mine = [] if archived else [p for p in shown if p in sidebar.projects]
-        problems = {
-            p.id: project_problems(overview[p.id], now, user.timezone) for p in mine
-        }
-        for project, problem in await site_problems(db, mine, now, user.timezone):
+        problems: dict[UUID, list[Problem]] = defaultdict(list)
+        for project, problem in (
+            await find_attention(stats_service, user, mine, is_staff=False)
+        ).problems:
             problems[project.id].append(problem)
-        problems = {
-            pid: sorted(
-                (p for p in found if p.key(pid) not in hidden),
-                key=lambda problem: worst([problem]),
-            )
-            for pid, found in problems.items()
-        }
         rows = [
             {
                 "project": p,
@@ -206,6 +278,12 @@ class DashboardController(Controller):
             "starred": bool(starred),
             "archived": bool(archived),
             "label": label,
+            "organization": org,
+            # What the page shows, when not all: a label's, an organization's.
+            "shown_as": label or (org.name if org else ""),
+            # The chart's points: the period's hours, days or months.
+            "buckets": bucket_labels(choice.period, tz),
+            **compare_context(compare),
             "labels": sidebar.label_names(listed),
             "any_archived": bool(sidebar.archived),
             "any_star": bool(stars),
@@ -219,6 +297,9 @@ class DashboardController(Controller):
                 starred=starred,
                 archived=archived,
                 label=label,
+                organization=org.id if org else "",
             ),
         }
+        if request.url.path.endswith("/csv"):
+            return overview_csv(context)
         return Template("dashboard/index.html", context=context)

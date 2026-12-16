@@ -24,7 +24,7 @@ On a project's pages, the menu lists them under the project's name: **Report**, 
 
 Labels sort projects into sets: your own sites and your clients', say. Set them on the **General** page of a project's settings, or when you create it: tick those already in use, or type new ones, separated by commas. A project has up to ten, and a label up to 50 characters. "clients" and "Clients" are the same label.
 
-The menu lists the labels under **Overview**. Each opens an overview of the projects that have it, with totals for those alone. The **Label** menu above the list does the same, and combines with **Starred** and **Archived**. The address can be bookmarked. You can also type a label in the search box to find the projects that have it.
+The menu lists the labels under **Overview**. Each opens an overview of the projects that have it, with their totals and their visits together on one chart. The **Label** menu above the list does the same, and combines with **Starred** and **Archived**. The address can be bookmarked. You can also type a label in the search box to find the projects that have it.
 
 Only a project's owners and editors see the labels: viewers and share links don't. A label goes once no project has it.
 

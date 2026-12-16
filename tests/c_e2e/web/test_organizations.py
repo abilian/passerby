@@ -367,6 +367,22 @@ async def test_several_organizations_group_the_overview(
     assert "Lab" not in body.split("</tbody>")[0]
 
 
+async def test_the_overview_of_one_organization(client, db_session, agency) -> None:
+    """Its projects alone, under its name, their visits together on a chart."""
+    editor = agency.person("ed", "editor")
+    make_project(db_session, editor, "own.example.com", name="Own")
+    as_device(client, agency.cookies(editor))
+
+    everything = (await client.get("/dashboard/")).text
+    page = (await client.get(f"/dashboard/?organization={agency.id}")).text
+
+    assert f'&amp;organization={agency.id}"' in everything  # its menu
+    assert "<strong>Lab</strong>" in page
+    assert "<strong>Own</strong>" not in page
+    assert "Visits per day to owner, last 7 days" in page
+    assert "data-aa-chart" in page
+
+
 async def test_change_a_members_role_one_at_a_time(client, agency) -> None:
     person = agency.person("vi", "viewer")
     as_device(client, agency.cookies(agency.owner))

@@ -25,7 +25,7 @@ from passerby.reporting.periods import (  # Compare: read by Litestar at runtime
     time_buckets,
 )
 from passerby.text import lasted, when
-from passerby.web.exports import csv_download, csv_line, slugify
+from passerby.web.exports import csv_download, csv_line, csv_number, slugify
 from passerby.web.forms import (
     COMPARED_WITH,
     RangeKey,
@@ -429,7 +429,7 @@ def details_csv(project: Project, table: str, page: dict[str, Any]) -> Stream:
         if engagement:
             measured = engagement[row["value"]]
             return values + [
-                _rounded(getattr(measured, name)) for name, _ in ENGAGEMENT_CSV
+                csv_number(getattr(measured, name)) for name, _ in ENGAGEMENT_CSV
             ]
         values.append(round(row["count"] * 100 / total, 1) if total else "")
         if compare != "none":
@@ -471,12 +471,3 @@ ENGAGEMENT_CSV = (
     ("cls", "CLS, 75th percentile"),
     ("load_time", "Load time, 75th percentile (ms)"),
 )
-
-
-def _rounded(value: float | None) -> float | int | str:
-    """A measure as the CSV writes it: two decimals at most, a whole number
-    without any, or empty."""
-    if value is None:
-        return ""
-    rounded = round(value, 2)
-    return int(rounded) if rounded.is_integer() else rounded

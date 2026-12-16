@@ -323,19 +323,50 @@ def points_change(
     )
 
 
-def spark(values: list[float], tone: str = "info", label: str = "") -> Markup:
-    """ADS's bar sparkline: each bar's height arrives through `--v`, 0 to 1."""
-    top = max(values, default=0) or 1
-    bars = Markup("").join(
-        Markup('<i style="--v: {:.2f}"></i>').format(v / top) for v in values
+def spark(
+    values: Sequence[float], previous: Sequence[float] = (), label: str = ""
+) -> Markup:
+    """A trend small enough for a table cell: the period's line over its
+    area, the compared period's dashed under it, on one scale. An SVG of
+    fixed size, whatever the number of points: an hour's 24, a quarter's 91."""
+    width, height = 100, 24
+    top = max([*values, *previous], default=0) or 1
+
+    def points(series: Sequence[float]) -> str:
+        series = [*series] * 2 if len(series) == 1 else series  # a level line
+        step = width / max(len(series) - 1, 1)
+        return " ".join(
+            f"{i * step:.1f},{height - v / top * (height - 1):.1f}"
+            for i, v in enumerate(series)
+        )
+
+    line = Markup(
+        '<polyline points="{}" fill="none" stroke="currentColor" '
+        'stroke-width="{}" stroke-dasharray="{}" vector-effect="non-scaling-stroke"/>'
     )
+    ghost = line.format(points(previous), 1, "2 2") if previous else ""
+    now = points(values) if values else ""
     aria = (
-        Markup(' role="img" aria-label="{}"').format(label)
+        Markup('role="img" aria-label="{}"').format(label)
         if label
-        else Markup(' aria-hidden="true"')
+        else Markup('aria-hidden="true"')
     )
-    return Markup('<span class="abl-sparkline {}"{}>{}</span>').format(
-        TONES[tone], aria, bars
+    return Markup(
+        '<svg class="aa-spark" viewBox="0 0 {w} {h}" width="{w}" height="{h}" '
+        'preserveAspectRatio="none" {aria}><g class="abl-muted">{ghost}</g>'
+        '<g class="abl-toned abl-tone-info">{area}{line}</g></svg>'
+    ).format(
+        w=width,
+        h=height,
+        aria=aria,
+        ghost=ghost,
+        area=Markup(
+            '<polygon points="0,{h} {now} {w},{h}" fill="currentColor" '
+            'fill-opacity=".12"/>'
+        ).format(h=height, now=now, w=width)
+        if now
+        else "",
+        line=line.format(now, 1.5, "none") if now else "",
     )
 
 

@@ -83,17 +83,18 @@ def test_points_change() -> None:
     assert points_change(None, 64, up_is_good=False) == ""
 
 
-def test_spark_scales_to_its_peak() -> None:
-    html = spark([0, 5, 10])
-    assert "--v: 0.00" in html
-    assert "--v: 1.00" in html
-    assert 'aria-hidden="true"' in html
-    assert 'aria-label="Visits &lt;14 days&gt;"' in spark([1], label="Visits <14 days>")
+def test_spark_draws_both_periods_on_one_scale() -> None:
+    lines = re.findall(r'polyline points="([^"]+)"', spark([0, 5, 10], [20, 0]))
+    # The period before first, under the period's: the highest value of
+    # either is the top, the bottom is 0.
+    assert lines == ["0.0,1.0 100.0,24.0", "0.0,24.0 50.0,18.2 100.0,12.5"]
+    assert 'aria-hidden="true"' in spark([1])
+    assert 'aria-label="Visits &lt;7 days&gt;"' in spark([1], label="Visits <7 days>")
 
 
-def test_spark_of_nothing() -> None:
-    assert "abl-sparkline" in spark([])
-    assert "--v: 0.00" in spark([0, 0])
+def test_spark_of_one_point_or_none() -> None:
+    assert 'points="0.0,1.0 100.0,1.0"' in spark([3])  # a level line
+    assert "polyline" not in spark([])
 
 
 def test_chart_escapes_its_labels() -> None:

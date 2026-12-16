@@ -3,6 +3,23 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **A chart of all the projects' visits**, on the overview, under their totals, against the period compared: of all your projects, of a label's, or of an organization's.
+- **An Organization menu** on the overview, for those who belong to several, showing one organization's projects alone.
+- **Page views** on the overview, as a column to sort by.
+- **The overview as CSV**: a line per project, and per site of those with several.
+- **Compare with**, on the overview as on a report: the period before, a year earlier, or no comparison.
+
+### Changed
+
+- **The overview's small charts follow the period**, per hour, day or month, with the period compared dashed beneath: they showed the last 30 days, whatever the period.
+- **A project's sites, on the overview**, show their bounce rate, visit duration and chart, as the project does.
+- **A project without a visit in the period** shows the date of the last one, on the overview, in place of the change.
+- **The overview's alerts are the bell's**, over the last 7 days, whatever the period shown.
+
 ## [0.10.0] - 2026-12-06
 
 **Upgrading**: back up first. `passerby db upgrade` adds the projects' ignored paths and the incidents' reminders, and moves the API tokens into NeoZen's tables, where they keep working; Hop3 runs it on release. NeoZen's own migrations drop the organizations' plans and the team scopes, which Passerby never used, and can't be undone: going back to 0.9.0 means restoring the backup.

@@ -114,10 +114,14 @@ async def test_a_silent_project_is_marked(
 
     async with AsyncTestClient(app=litestar_app, cookies=owner_cookies) as client:
         response = await client.get("/dashboard/")
+        today = await client.get("/dashboard/?range=today")
 
     # An icon, which says it in its tip and leads to the report.
     assert 'aria-label="No traffic for 3 days"' in response.text
     assert "<strong>No traffic" not in response.text
+    # Without a visit in the period, when it had its last.
+    assert "Last visit " not in response.text
+    assert "Last visit " in today.text
 
 
 def order(html: str, *names: str) -> list[str]:
@@ -167,6 +171,7 @@ async def test_sort_by_a_column(litestar_app, db_session, owner, owner_cookies) 
         by_visits = await client.get("/dashboard/?range=7d")
         reversed_ = await client.get("/dashboard/?range=7d&sort=-visits")
         by_name = await client.get("/dashboard/?range=7d&sort=-name")
+        by_views = await client.get("/dashboard/?range=7d&sort=-pageviews")
         nonsense = await client.get("/dashboard/?range=7d&sort=drop table")
 
     assert order(by_visits.text, "Big", "Small") == ["Big", "Small"]
@@ -174,4 +179,67 @@ async def test_sort_by_a_column(litestar_app, db_session, owner, owner_cookies) 
     assert "sort=-visits" in by_visits.text  # its title reverses it
     assert order(reversed_.text, "Big", "Small") == ["Small", "Big"]
     assert order(by_name.text, "Big", "Small") == ["Small", "Big"]
+    assert order(by_views.text, "Big", "Small") == ["Small", "Big"]
     assert nonsense.status_code == 200
+
+
+async def test_the_chart_and_trends_follow_the_period(
+    litestar_app, db_session, owner, owner_cookies
+) -> None:
+    """Per hour over a day, per day over a week: on the chart of all the
+    projects, and on each one's trend."""
+    project = make_project(db_session, owner, "lab.example.com", name="Lab")
+    add_visit(db_session, project, "lab.example.com", "/")
+
+    async with AsyncTestClient(app=litestar_app, cookies=owner_cookies) as client:
+        day = (await client.get("/dashboard/?range=24h")).text
+        week = (await client.get("/dashboard/?range=7d")).text
+
+    assert "Visits per hour to all projects, last 24 hours" in day
+    assert "Visits per hour; dashed, the period before" in day
+    assert "Visits per day to all projects, last 7 days" in week
+    assert "data-aa-chart" in week
+
+
+async def test_compared_with_a_year_earlier_or_nothing(
+    litestar_app, db_session, owner, owner_cookies
+) -> None:
+    """As chosen, and remembered, as on a report."""
+    project = make_project(db_session, owner, "lab.example.com", name="Lab")
+    add_visit(db_session, project, "lab.example.com", "/")
+
+    async with AsyncTestClient(app=litestar_app, cookies=owner_cookies) as client:
+        year = (await client.get("/dashboard/?compare=year")).text
+        remembered = (await client.get("/dashboard/")).text
+        nothing = (await client.get("/dashboard/?compare=none")).text
+
+    assert "Last 7 days, compared with a year earlier." in year
+    assert "Last 7 days, compared with a year earlier." in remembered
+    assert "Last 7 days. Click" in nothing
+    assert "sort=change" not in nothing
+
+
+async def test_the_overview_as_csv(
+    litestar_app, db_session, owner, owner_cookies
+) -> None:
+    """A line per project, and per site of one with several."""
+    lab = make_project(db_session, owner, "*.lab.example.com", name="Lab")
+    for host in ("a", "b"):
+        add_visit(db_session, lab, f"{host}.lab.example.com", "/")
+    make_project(db_session, owner, "quiet.example.com", name="Quiet")
+
+    async with AsyncTestClient(app=litestar_app, cookies=owner_cookies) as client:
+        page = (await client.get("/dashboard/")).text
+        response = await client.get("/dashboard/csv?range=7d")
+
+    assert 'href="csv?range=7d' in page
+    assert "overview.csv" in response.headers["content-disposition"]
+    lines = response.text.lstrip("\ufeff").splitlines()
+    assert lines[0] == (
+        "Project,Site,Visits,"
+        '"Visits, the period before",'
+        "Page views,Pages per visit,Bounce rate (%),Average duration (s),Alerts"
+    )
+    assert lines[1].startswith("Lab,,2,0,2,1,100,")
+    assert lines[2].startswith("Lab,a.lab.example.com,1,0,1,1,100,")
+    assert lines[4].startswith("Quiet,,0,0,0,,,,")

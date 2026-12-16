@@ -40,8 +40,8 @@ from passerby.reporting.models import Annotation, Funnel, Goal, GoalKind
 from passerby.reporting.periods import (
     Compare,
     Period,
+    bucket_labels,
     chart_position,
-    local_midnight,
     regroup,
     time_buckets,
 )
@@ -89,8 +89,6 @@ DAY, WEEK = timedelta(days=1), timedelta(days=7)
 LIVE_WINDOW = timedelta(minutes=30)
 # The visits the live page lists, the most recent first.
 LIVE_VISITS = 20
-# The overview's sparklines: visits per day over this many days.
-SPARK_DAYS = 30
 # A visit's page views happen within this long of its start (the daily salt
 # ends native visits at midnight UTC). Bounds the filters' subqueries.
 MAX_VISIT_LENGTH = timedelta(days=1)
@@ -290,26 +288,33 @@ class Live:
     paths: dict[UUID, dict[str, Any]] = field(default_factory=dict)
 
 
-@dataclass(frozen=True)
-class SiteShare:
-    """A site's part of its project's traffic: the visits with a page view
-    on it, in the period and the one before, and its page views. A
-    consent-exempt project lists no site of fewer than MIN_VISITS visits,
-    and holds back such a period before (None)."""
+# A site, by its project's id and its hostname.
+type SiteKey = tuple[UUID, str]
 
-    hostname: str
-    visits: int
-    prev_visits: int | None
-    pageviews: int
+
+@dataclass(frozen=True)
+class SiteShare(Summary):
+    """A site's part of its project's traffic: the figures of the visits
+    with a page view on it, in the period, their number per hour, day or
+    month (Period.unit), and the same in the period compared. A
+    consent-exempt project lists no site of fewer than MIN_VISITS visits,
+    holds back such a period compared (None), and draws no site's trend:
+    an hour of it could hold a single visit."""
+
+    hostname: str = ""
+    prev_visits: int | None = 0
+    spark: tuple[int, ...] = ()
+    spark_previous: tuple[int, ...] = ()
 
 
 @dataclass(frozen=True)
 class Overview(Summary):
     """What the overview shows of a project, besides its headline figures:
-    the period before, the visits left out of both, who is online, when it
-    was last visited, the network most of its left-out visits came from,
-    its addresses not found, its visits per day (SPARK_DAYS of them), and
-    its sites."""
+    those of the period compared (Period.compared; the period before when
+    nothing is), the visits left out of both, who is online, when it was
+    last visited, the network most of its left-out visits came from, its
+    addresses not found, its visits per hour, day or month (Period.unit) of
+    both periods, and its sites."""
 
     previous: Summary = Summary()
     excluded: int = 0
@@ -321,6 +326,7 @@ class Overview(Summary):
     # views (at most RESULTS_LIMIT).
     not_found: tuple[tuple[str, int], ...] = ()
     spark: tuple[int, ...] = ()
+    spark_previous: tuple[int, ...] = ()
     sites: tuple[SiteShare, ...] = ()
     # Counted visits in the last DAY, and in the WEEK before it, whatever
     # the period: what a spike is judged on.
@@ -627,21 +633,26 @@ class AsyncStatsService:
         return summaries
 
     async def get_overview(
-        self, projects: Sequence[Project], period: Period, tz: ZoneInfo
+        self,
+        projects: Sequence[Project],
+        period: Period,
+        tz: ZoneInfo,
+        compare: Compare = "previous",
     ) -> dict[UUID, Overview]:
-        """What the overview shows of each project (see Overview). The visits
-        per day cover the last SPARK_DAYS days, whatever the period: a trend
-        for the eye, not a figure to read."""
+        """What the overview shows of each project (see Overview)."""
         if not projects:
             return {}
         ids = [project.id for project in projects]
         by_id = {project.id: project for project in projects}
+        before = period.compared(compare) or period.previous
         current = await self.get_summaries(projects, period)
-        previous = await self.get_summaries(projects, period.previous)
+        previous = await self.get_summaries(projects, before)
         excluded = await self._excluded(ids, period)
+        prev_excluded = await self._excluded(ids, before)
         online = await self._online(ids)
-        spark = await self._spark(ids, tz)
-        sites = await self._sites(ids, period)
+        spark = await self._series(ids, period, tz)
+        spark_previous = await self._series(ids, before, tz)
+        sites = await self._sites(ids, period, before, tz)
         last_seen = await self._last_seen(ids)
         top_network = await self._top_excluded_networks(ids, period)
         not_found = await self._not_found_counts(ids, period)
@@ -650,13 +661,14 @@ class AsyncStatsService:
             pid: Overview(
                 **vars(current[pid]),
                 previous=previous[pid],
-                excluded=excluded.get(pid, (0, 0))[0],
-                prev_excluded=excluded.get(pid, (0, 0))[1],
+                excluded=excluded.get(pid, 0),
+                prev_excluded=prev_excluded.get(pid, 0),
                 online=self.shown(by_id[pid], online.get(pid, 0)),
                 last_seen=last_seen.get(pid),
                 top_excluded_network=top_network.get(pid),
                 not_found=tuple(not_found[pid][:RESULTS_LIMIT]),
                 spark=spark[pid],
+                spark_previous=spark_previous[pid],
                 sites=self._shown_sites(by_id[pid], sites[pid]),
                 last_day=last_day.get(pid, (0, 0))[0],
                 week_before=last_day.get(pid, (0, 0))[1],
@@ -690,30 +702,26 @@ class AsyncStatsService:
         if not project.consent_exempt:
             return sites
         return tuple(
-            replace(site, prev_visits=self.shown(project, site.prev_visits or 0))
+            replace(
+                site,
+                prev_visits=self.shown(project, site.prev_visits or 0),
+                spark=(),
+                spark_previous=(),
+            )
             for site in sites
             if self.shown(project, site.visits) is not None
         )
 
-    async def _excluded(
-        self, ids: list[UUID], period: Period
-    ) -> dict[UUID, tuple[int, int]]:
-        """Each project's visits left out, in the period and the one before,
-        in one pass."""
-        both = period.with_previous
-        now = Visit.started_at >= period.start
+    async def _excluded(self, ids: list[UUID], period: Period) -> dict[UUID, int]:
+        """Each project's visits left out in the period."""
         rows = await self.session.execute(
-            select(
-                Visit.project_id,
-                func.count(case((now, Visit.id))),
-                func.count(case((~now, Visit.id))),
+            self._visits(
+                select(Visit.project_id, func.count(Visit.id)), period, excluded=True
             )
             .where(Visit.project_id.in_(ids))
-            .where(Visit.excluded_reason.is_not(None))
-            .where(Visit.started_at >= both.start, Visit.started_at < both.end)
             .group_by(Visit.project_id)
         )
-        return {pid: (n, prev) for pid, n, prev in rows.tuples()}
+        return dict(rows.tuples().all())
 
     async def _online(self, ids: list[UUID]) -> dict[UUID, int]:
         """Each project's counted visits seen in the last ONLINE_WINDOW."""
@@ -726,60 +734,109 @@ class AsyncStatsService:
         )
         return dict(rows.tuples().all())
 
-    async def _spark(
-        self, ids: list[UUID], tz: ZoneInfo
+    async def _series(
+        self, ids: list[UUID], period: Period, tz: ZoneInfo
     ) -> dict[UUID, tuple[int, ...]]:
-        """Each project's visits per local day, over the last SPARK_DAYS."""
-        today = self.now.astimezone(tz).date()
-        spark_period = Period(
-            local_midnight(today - timedelta(days=SPARK_DAYS - 1), tz), self.now
-        )
-        hour = self._utc_slot(Visit.started_at)
+        """Each project's visits per hour, day or month of the period
+        (Period.unit), zeros included."""
+        slot = self._utc_slot(Visit.started_at)
         rows = await self.session.execute(
-            self._visits(
-                select(Visit.project_id, hour, func.count(Visit.id)), spark_period
-            )
+            self._visits(select(Visit.project_id, slot, func.count(Visit.id)), period)
             .where(Visit.project_id.in_(ids))
-            .group_by(Visit.project_id, hour)
+            .group_by(Visit.project_id, slot)
         )
-        hourly: dict[UUID, dict[datetime, int]] = {pid: {} for pid in ids}
-        for pid, utc_hour, count in rows.tuples():
-            hourly[pid][_as_utc(utc_hour)] = count
-        days = time_buckets(spark_period, tz)
-        spark = {}
+        slots: dict[UUID, dict[datetime, int]] = {pid: {} for pid in ids}
+        for pid, utc_slot, count in rows.tuples():
+            slots[pid][_as_utc(utc_slot)] = count
+        buckets = time_buckets(period, tz)
+        series = {}
         for pid in ids:
-            daily = regroup(hourly[pid], tz, "day")
-            spark[pid] = tuple(daily.get(day, 0) for day in days)
-        return spark
+            counts = regroup(slots[pid], tz, period.unit)
+            series[pid] = tuple(counts.get(bucket, 0) for bucket in buckets)
+        return series
 
     async def _sites(
-        self, ids: list[UUID], period: Period
+        self, ids: list[UUID], period: Period, before: Period, tz: ZoneInfo
     ) -> dict[UUID, tuple[SiteShare, ...]]:
         """Each project's sites, the busiest first."""
-        both = period.with_previous
-        event_now = Event.occurred_at >= period.start
-        rows = await self.session.execute(
+        now = await self._site_figures(ids, period, tz)
+        then = await self._site_figures(ids, before, tz)
+        nothing = (Summary(), (0,) * len(time_buckets(period, tz)))
+        nothing_before = (Summary(), (0,) * len(time_buckets(before, tz)))
+        sites: dict[UUID, list[SiteShare]] = {pid: [] for pid in ids}
+        for pid, hostname in now.keys() | then.keys():
+            figures, spark = now.get((pid, hostname), nothing)
+            prev, spark_previous = then.get((pid, hostname), nothing_before)
+            sites[pid].append(
+                SiteShare(
+                    **vars(figures),
+                    hostname=hostname,
+                    prev_visits=prev.visits,
+                    spark=spark,
+                    spark_previous=spark_previous,
+                )
+            )
+        return {
+            pid: tuple(sorted(found, key=lambda site: (-site.visits, site.hostname)))
+            for pid, found in sites.items()
+        }
+
+    async def _site_figures(
+        self, ids: list[UUID], period: Period, tz: ZoneInfo
+    ) -> dict[SiteKey, tuple[Summary, tuple[int, ...]]]:
+        """Each site's figures in the period, by project and hostname: those
+        of the visits with a page view on it, and their number per hour, day
+        or month."""
+        seen = (
             self._events(
-                select(
-                    Event.project_id,
-                    Site.hostname,
-                    func.count(distinct(case((event_now, Event.visit_id)))),
-                    func.count(distinct(case((~event_now, Event.visit_id)))),
-                    func.count(case((event_now, Event.id))),
-                ),
-                both,
+                select(Event.project_id, Event.site_id, Event.visit_id), period
+            )
+            .where(Event.project_id.in_(ids))
+            .distinct()
+            .subquery()
+        )
+        slot = self._utc_slot(Visit.started_at)
+        rows = await self.session.execute(
+            select(
+                seen.c.project_id,
+                Site.hostname,
+                slot,
+                func.count(Visit.id),
+                func.sum(case((Visit.is_bounce, 1), else_=0)),
+                func.sum(self._duration_seconds()),
+            )
+            .join(Visit, Visit.id == seen.c.visit_id)
+            .join(Site, Site.id == seen.c.site_id)
+            .group_by(seen.c.project_id, Site.hostname, slot)
+        )
+        visits: Counter[SiteKey] = Counter()
+        bounces: Counter[SiteKey] = Counter()
+        seconds: dict[SiteKey, float] = defaultdict(float)
+        slots: dict[SiteKey, dict[datetime, int]] = defaultdict(dict)
+        for pid, hostname, utc_slot, count, bounced, lasted in rows.tuples():
+            key = (pid, hostname)
+            visits[key] += count
+            bounces[key] += bounced or 0
+            seconds[key] += lasted or 0
+            slots[key][_as_utc(utc_slot)] = count
+        pageviews = await self.session.execute(
+            self._events(
+                select(Event.project_id, Site.hostname, func.count(Event.id)), period
             )
             .join(Site, Site.id == Event.site_id)
             .where(Event.project_id.in_(ids))
             .group_by(Event.project_id, Site.hostname)
         )
-        sites: dict[UUID, list[SiteShare]] = {pid: [] for pid in ids}
-        for pid, hostname, visits, prev_visits, pageviews in rows.tuples():
-            sites[pid].append(SiteShare(hostname, visits, prev_visits, pageviews))
-        return {
-            pid: tuple(sorted(found, key=lambda site: (-site.visits, site.hostname)))
-            for pid, found in sites.items()
-        }
+        views = {(pid, hostname): n for pid, hostname, n in pageviews.tuples()}
+        buckets = time_buckets(period, tz)
+        figures = {}
+        for key, count in visits.items():
+            counts = regroup(slots[key], tz, period.unit)
+            figures[key] = (
+                summarize(count, bounces[key], seconds[key] / count, views.get(key, 0)),
+                tuple(counts.get(bucket, 0) for bucket in buckets),
+            )
+        return figures
 
     async def _last_seen(self, ids: list[UUID]) -> dict[UUID, datetime]:
         """When each project was last visited, whatever the period: a tracker
@@ -1621,11 +1678,7 @@ class AsyncStatsService:
         by_bucket_pageviews = regroup(pageviews, tz, period.unit)
         return {
             "granularity": period.unit,
-            # Hours are UTC instants, shown in local time.
-            "labels": [
-                (b.astimezone(tz) if isinstance(b, datetime) else b).isoformat()
-                for b in buckets
-            ],
+            "labels": bucket_labels(period, tz),
             "visits": [by_bucket_visits.get(bucket, 0) for bucket in buckets],
             "pageviews": [by_bucket_pageviews.get(bucket, 0) for bucket in buckets],
         }

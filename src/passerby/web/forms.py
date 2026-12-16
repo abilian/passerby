@@ -331,5 +331,5 @@ def range_context(
         "filters": filters,
         "url_with": url_with,
         # what the custom-dates form carries along, as hidden fields
-        "kept_params": {**filters.active(), **kept},
+        "kept_params": {k: v for k, v in {**filters.active(), **kept}.items() if v},
     }

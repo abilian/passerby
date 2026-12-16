@@ -267,6 +267,15 @@ def time_buckets(period: Period, tz: ZoneInfo) -> list[datetime | date]:
     return list(buckets)
 
 
+def bucket_labels(period: Period, tz: ZoneInfo) -> list[str]:
+    """The period's buckets (time_buckets) as a chart names them: ISO dates,
+    or local ISO times for hours."""
+    return [
+        (b.astimezone(tz) if isinstance(b, datetime) else b).isoformat()
+        for b in time_buckets(period, tz)
+    ]
+
+
 def chart_position(
     moment: datetime, buckets: list[datetime | date], tz: ZoneInfo
 ) -> float:

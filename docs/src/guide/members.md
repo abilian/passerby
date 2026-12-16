@@ -31,6 +31,6 @@ Invite someone as a viewer or an editor; once they are a member, the menu next t
 
 ## Belonging to several
 
-With your own organization and another's, the menu lists both under **Organizations**, the overview groups the projects by organization, and a new project asks which it goes to. Its owners name it, on its members' page.
+With your own organization and another's, the menu lists both under **Organizations**, the overview groups the projects by organization, and a new project asks which it goes to. The overview's **Organization** menu shows one organization's projects alone, with their totals and their visits together on one chart. Its owners name it, on its members' page.
 
 **Leave**, in the menu next to your name, closes the organization's projects to you, those shared with you one by one included. Being removed does the same.

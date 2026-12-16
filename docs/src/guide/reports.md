@@ -4,12 +4,15 @@ The overview shows all your projects at a glance. A project's report says how ma
 
 ## The overview
 
-The overview lists your projects and those shared with you, with their visits, the change from the period before, the visits per day over the last 30 days, pages per visit, bounce rate, visit duration, and alerts.
+The overview lists your projects and those shared with you, with their visits, the change from the period compared, page views, a small chart of their visits, pages per visit, bounce rate, visit duration, and alerts. Above the list are their totals, and a chart of all their visits together. With a label or an organization chosen, the list, the totals and that chart show the projects in it alone.
 
-![The overview: three projects, with their visits over 7 days, the change on the week before, the visits per day over 30 days, and alerts](../images/screenshots/overview.png)
+![The overview: the totals and chart of three projects, then their visits over 7 days, the change on the week before, their visits per day, and alerts](../images/screenshots/overview.png)
+
+The charts follow the period: visits per hour over a day, per day up to a few months, per month beyond. The period compared is drawn dashed beneath each line. A project with several sites lists them under it (click **2 sites**), with the figures and chart of each. A project without a visit in the period says when it had its last.
 
 - Click a column's title to sort by it, and again for the other way round.
 - Star a project with the **Star** button on the project's page to keep it at the top of the overview, where a small star marks it; **Starred** shows the starred projects alone. With more than 6 projects, the menu lists the starred ones only, the 6 latest starred, and **More projects** opens the others: type a few letters to narrow the list, then Enter to open the first one.
+- **CSV**, above the list, downloads it: a line per project, and one per site of those with several.
 - The search box in the top bar finds a project, or a page of the menu, as you type: by name, or by any of the project's hostnames, archived projects included. Press ⌘K (Ctrl K on Windows and Linux) or / to get there, the arrows to choose, Enter to open. Enter with nothing chosen lists every match.
 
 ## Needs attention
@@ -26,7 +29,7 @@ The bell in the top bar counts what needs your look in your own projects, and le
 
 ![Needs attention: two addresses not found, each in its project, with a link to look and a cross to dismiss it](../images/screenshots/attention.png)
 
-**Dismiss all**, or the ✕ on a row, hides them for a week; those still there then show again. The count can take up to 5 minutes to show a new alert. On the overview, an icon marks a project with alerts, judged over the overview's period, and names them when you point at it. Above the figures, a project's report lists the alerts of that project over the last 7 days.
+**Dismiss all**, or the ✕ on a row, hides them for a week; those still there then show again. The count can take up to 5 minutes to show a new alert. On the overview, an icon marks a project with the alerts the bell counts, whatever the period shown, and names them when you point at it. Above the figures, a project's report lists the alerts of that project over the last 7 days.
 
 To have them come to you, give a project a **webhook** on the **Alerts** page of its settings: a Slack, Mattermost or Discord incoming webhook, or any public address taking JSON. For Pushover, the address is `https://api.pushover.net/1/messages.json?token=…&user=…`, with your application's token and your user key. Any other address gets the message as `text`, which Mattermost shows, with its parts: `subject`, `event` (`silence`, `drop`, `spike`, `surge`, `not-found`, `down`, `still-down`, `up`, or `test`), `project` (`id` and `name`) and `link`.
 
@@ -111,7 +114,7 @@ A report compares the figures with the period before, of the same length. **Comp
 - **A year earlier, same weekdays**: the same period 52 weeks back, so that a Monday is drawn against a Monday. Over more than two years, charted by month, the same dates of the year before.
 - **No comparison**: the changes, the chart's dashed line and the tables' earlier columns go.
 
-The overview and the email reports always compare with the period before. On a report, the figures' changes, the chart's dashed line, the goals and the tables in full follow the choice, which holds from one project to the next in a second cookie, as the range does.
+The email reports always compare with the period before. On a report, the choice applies to the figures' changes, the chart's dashed line, the goals and the tables in full; on the overview, to the changes and the dashed lines. It holds from one page to the next in a second cookie, as the range does.
 
 ## Tables in full
 

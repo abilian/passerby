@@ -130,7 +130,7 @@ async def shoot(base: str, shop: str, organization: str) -> None:
     share link's report, as anyone does."""
     # A name, the page, and the part of it shown (the window, or an element).
     owner = (
-        ("overview", "/dashboard/", None),
+        ("overview", "/dashboard/", "main"),  # the chart, then the list
         ("report", f"/projects/{shop}/", None),
         ("uptime", f"/projects/{shop}/", "#uptime"),
         ("attention", "/attention/", "main .abl-card"),

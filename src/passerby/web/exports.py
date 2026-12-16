@@ -38,6 +38,15 @@ def csv_line(values: Sequence[Any]) -> str:
     return out.getvalue()
 
 
+def csv_number(value: float | None) -> float | int | str:
+    """A measure as the CSV writes it: two decimals at most, a whole number
+    without any, or empty."""
+    if value is None:
+        return ""
+    rounded = round(value, 2)
+    return int(rounded) if rounded.is_integer() else rounded
+
+
 # Without a byte order mark, Excel reads a CSV file in the system's code
 # page: accented letters come out garbled.
 BOM = "\ufeff"
