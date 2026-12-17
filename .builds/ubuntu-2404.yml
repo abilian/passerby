@@ -15,28 +15,21 @@ packages:
   - nodejs
   - npm
 
-# The repository is private: the SSH key to clone it.
-secrets:
-  - b88a4c2c-944c-42a6-9fbb-7483049c458a
-
-# No sources: builds.sr.ht clones the repository pushed to, named
-# abilian-analytics or abilian-analytics-private, hence `cd abilian-analytics*`.
-
 tasks:
   - setup: |
       echo "Building on Ubuntu 2404"
       sudo pip install -q --break-system-packages -U uv nox
-      cd abilian-analytics*
+      cd passerby*
       uv sync -q
       make tracker
 
   - test: |
-      cd abilian-analytics*
+      cd passerby*
       uv run pytest -q --tb=short
   - lint: |
-      cd abilian-analytics*
+      cd passerby*
       uv run ruff check
       # uv run ty check src
   - nox: |
-      cd abilian-analytics*
+      cd passerby*
       uvx nox

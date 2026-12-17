@@ -11,29 +11,23 @@ packages:
   - docker-cli-compose
   - make
 
-secrets:
-  - b88a4c2c-944c-42a6-9fbb-7483049c458a
-
-# No sources: builds.sr.ht clones the repository pushed to, named
-# abilian-analytics or abilian-analytics-private, hence `cd abilian-analytics*`.
-
 tasks:
   - install: |
-      cd abilian-analytics*
+      cd passerby*
       uv sync -q
       make tracker
       # Each task is a new login, so the group applies from the next task on.
       sudo addgroup build docker
       sudo service docker start
   - test: |
-      cd abilian-analytics*
+      cd passerby*
       uv run pytest -q --tb=short
   - lint: |
-      cd abilian-analytics*
+      cd passerby*
       uv run ruff check
       uv run ty check src
   - nox: |
-      cd abilian-analytics*
+      cd passerby*
       # Alpine's uv lags: it knows no Python 3.15 but its betas. uv's own
       # latest release runs the sessions.
       uv tool install -q uv
@@ -41,6 +35,6 @@ tasks:
   # The tests on PostgreSQL, in containers. The host network, since
   # creating a Docker network hangs on builds.sr.ht.
   - test-postgres: |
-      cd abilian-analytics*
+      cd passerby*
       make test-postgres-docker DOCKER_COMPOSE="docker compose" \
         DOCKER_TESTS_EXTRA="-f tests/docker/compose.host-network.yaml"
