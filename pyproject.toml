@@ -1,6 +1,6 @@
 [project]
 name = "passerby"
-version = "0.10.0"
+version = "0.11.0"
 description = "Privacy-friendly, cookie-free web analytics powered by Litestar."
 authors = [
     {name = "S. Fermigier", email = "sf@abilian.com"},
